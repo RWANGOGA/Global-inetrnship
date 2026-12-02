@@ -631,6 +631,7 @@ class BillingService:
         terms_accepted: bool,
         idempotency_key: str,
         payment_gateway: str = "stripe",
+        payment_details: dict | None = None,
     ) -> dict:
         """Charge and activate Student Plus through the configured billing gateway."""
         if not terms_accepted:
@@ -721,6 +722,7 @@ class BillingService:
             user_id,
             idempotency_key=key,
             payment_gateway=payment_gateway,
+            payment_details=payment_details,
         )
         return {
             "plan": self.get_student_plan(user_id),
@@ -1021,6 +1023,7 @@ class BillingService:
         user_id: str,
         idempotency_key: Optional[str] = None,
         payment_gateway: Optional[str] = None,
+        payment_details: dict | None = None,
     ) -> Transaction:
         """Pay a student invoice through the configured payment gateway."""
         invoice = self._invoices.get(invoice_id)
@@ -1059,8 +1062,17 @@ class BillingService:
             invoice = replace(invoice, payment_gateway=gateway_id, gateway_invoice_id=gateway_invoice_id)
             self._invoices.save(invoice)
 
-        test_method = gateway.create_payment_method(customer.id, "card", {"last4": "4242"})
-        payment = gateway.pay_invoice(gateway_invoice_id, test_method.id)
+        instrument = payment_details or {}
+        instrument_type = instrument.get("method", "card")
+        gateway_method = gateway.create_payment_method(
+            customer.id,
+            instrument_type,
+            instrument or {"last4": "4242"},
+        )
+        payment = gateway.pay_invoice(gateway_invoice_id, gateway_method.id)
+        receipt_metadata = (
+            {"payment_method": instrument} if instrument else {}
+        )
         transaction = existing or Transaction(
             id=f"txn_{uuid4().hex[:12]}",
             org_id=None,
@@ -1076,6 +1088,7 @@ class BillingService:
                 if invoice.invoice_metadata.get("type") == "student_subscription"
                 else f"Student overage invoice {invoice.invoice_number}"
             ),
+            transaction_metadata=receipt_metadata,
         )
         transaction = replace(
             transaction,
@@ -1083,6 +1096,7 @@ class BillingService:
             payment_gateway=gateway_id,
             gateway_transaction_id=payment.id,
             gateway_response=payment.raw_response,
+            transaction_metadata={**transaction.transaction_metadata, **receipt_metadata},
             processed_at=datetime.utcnow(),
         )
         if payment.status == "succeeded":

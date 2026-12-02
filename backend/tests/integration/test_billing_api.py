@@ -287,6 +287,74 @@ def test_student_checkout_records_flutterwave_for_admin_audit(client: TestClient
     assert any(item["id"] == result["invoice"]["id"] for item in invoices.json())
 
 
+def test_student_checkout_records_the_payment_instrument_summary(client: TestClient):
+    """The receipt keeps brand/last four, never the full card number."""
+    headers = _login(client, STUDENT)
+    user_id = client.get("/auth/me", headers=headers).json()["id"]
+
+    checkout = client.post(
+        "/billing/student/checkout",
+        json={
+            "billing_email": STUDENT,
+            "idempotency_key": f"student-card-details-{user_id}",
+            "terms_accepted": True,
+            "payment_gateway": "stripe",
+            "payment_details": {
+                "method": "card",
+                "brand": "Visa",
+                "last4": "4242",
+                "cardholder": "Amina Nakato",
+                "expiry": "12/30",
+            },
+        },
+        headers=headers,
+    )
+
+    assert checkout.status_code == 200, checkout.text
+    instrument = checkout.json()["transaction"]["metadata"]["payment_method"]
+    assert instrument == {
+        "method": "card",
+        "brand": "Visa",
+        "last4": "4242",
+        "cardholder": "Amina Nakato",
+        "expiry": "12/30",
+    }
+    assert "card_number" not in instrument
+    assert "cvc" not in instrument
+
+
+def test_student_overage_invoice_records_mobile_money_summary(client: TestClient, session):
+    from app.presentation.deps import get_billing_service
+
+    headers = _login(client, STUDENT)
+    user_id = client.get("/auth/me", headers=headers).json()["id"]
+    service = get_billing_service(session)
+    for _ in range(service.STUDENT_FREE_APPS + 1):
+        service.record_student_application(user_id)
+
+    invoice = client.get("/billing/student/invoices", headers=headers).json()[0]
+    payment = client.post(
+        f"/billing/student/invoices/{invoice['id']}/pay",
+        json={
+            "payment_method_id": "sandbox-student-card",
+            "terms_accepted": True,
+            "payment_gateway": "flutterwave",
+            "payment_details": {
+                "method": "mobile_money",
+                "network": "MTN Mobile Money",
+                "phone_last4": "3456",
+            },
+        },
+        headers=headers,
+    )
+
+    assert payment.status_code == 200, payment.text
+    instrument = payment.json()["metadata"]["payment_method"]
+    assert instrument["method"] == "mobile_money"
+    assert instrument["network"] == "MTN Mobile Money"
+    assert instrument["phone_last4"] == "3456"
+
+
 def test_student_plus_limit_cancellation_and_resume(client: TestClient, session):
     from app.presentation.deps import get_billing_service
 

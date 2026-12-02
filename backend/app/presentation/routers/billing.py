@@ -35,10 +35,27 @@ class InvoiceCreate(BaseModel):
     description: Optional[str] = None
 
 
+class PaymentDetails(BaseModel):
+    """Non-sensitive summary of a payment instrument.
+
+    Raw card numbers and CVCs never reach the API: the browser validates them
+    and sends only what a receipt needs (brand, last four, cardholder, type).
+    """
+
+    method: Literal["card", "mobile_money"] = "card"
+    brand: Optional[str] = Field(default=None, max_length=32)
+    last4: Optional[str] = Field(default=None, max_length=4)
+    cardholder: Optional[str] = Field(default=None, max_length=120)
+    expiry: Optional[str] = Field(default=None, max_length=7)
+    network: Optional[str] = Field(default=None, max_length=32)
+    phone_last4: Optional[str] = Field(default=None, max_length=4)
+
+
 class PaymentRequest(BaseModel):
     payment_method_id: str
     terms_accepted: bool = False
     payment_gateway: Optional[Literal["stripe", "flutterwave"]] = None
+    payment_details: Optional[PaymentDetails] = None
 
 
 class InvoiceResponse(BaseModel):
@@ -114,6 +131,7 @@ class StudentCheckoutRequest(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=128)
     terms_accepted: bool = False
     payment_gateway: Literal["stripe", "flutterwave"] = "stripe"
+    payment_details: Optional[PaymentDetails] = None
 
 
 class CheckoutPreviewRequest(BaseModel):
@@ -742,6 +760,15 @@ def checkout_student_plan(
             terms_accepted=payload.terms_accepted,
             idempotency_key=payload.idempotency_key,
             payment_gateway=payload.payment_gateway,
+            payment_details=(
+                {
+                    key: value
+                    for key, value in payload.payment_details.model_dump().items()
+                    if value is not None
+                }
+                if payload.payment_details
+                else None
+            ),
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -828,6 +855,15 @@ def pay_student_invoice(
             invoice_id,
             current_user.id,
             payment_gateway=payload.payment_gateway,
+            payment_details=(
+                {
+                    key: value
+                    for key, value in payload.payment_details.model_dump().items()
+                    if value is not None
+                }
+                if payload.payment_details
+                else None
+            ),
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
