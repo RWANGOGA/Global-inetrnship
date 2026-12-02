@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../../../../context/AppContext";
 import {
-  fetchSubscription,
   fetchGateways,
   fetchPaymentMethods,
   addPaymentMethodApi,
@@ -47,7 +46,7 @@ export function Checkout({
   initialPlan?: string;
   initialBillingCycle?: "monthly" | "annual";
 } = {}) {
-  const { toast, role } = useApp();
+  const { toast, role, applySubscription } = useApp();
   const [gateways, setGateways] = useState<GatewayOption[]>([]);
   const [methods, setMethods] = useState<PaymentMethodResponse[]>([]);
   const [preview, setPreview] = useState<CheckoutPreviewResponse | null>(null);
@@ -168,13 +167,17 @@ export function Checkout({
           ? { id: result.transaction.id, amount_cents: result.transaction.amount_cents }
           : null,
       });
+      // The server has already activated the subscription. Push that exact
+      // record into the shared account state so the rest of the workspace
+      // stops treating this organisation as Free.
+      if (result.subscription) applySubscription(result.subscription);
       toast("Order placed · receipt ready");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout failed — please try again.");
     } finally {
       setPlacing(false);
     }
-  }, [plan, cycle, gateway, selectedPaymentMethod, preview, billingEmail, taxId, billingAddress, done, termsAccepted]);
+  }, [plan, cycle, gateway, selectedPaymentMethod, preview, billingEmail, taxId, billingAddress, done, termsAccepted, applySubscription]);
 
   const hostedGateway = gateway === "flutterwave";
   const canPayHosted = Boolean(

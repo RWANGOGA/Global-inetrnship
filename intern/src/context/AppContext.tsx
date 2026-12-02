@@ -305,6 +305,8 @@ interface AppContextType {
     payment_gateway: string,
     seats: number
   ) => void;
+  applySubscription: (subscription: SubscriptionDto) => void;
+  refreshSubscription: () => Promise<void>;
   cancelPlan: () => void;
 
   // Saved placements (bookmark, persisted to localStorage)
@@ -1366,6 +1368,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     "",
   ] as const;
 
+  // Keep the signed-in account's plan in one place. Every checkout path
+  // funnels the authoritative server subscription through here so the whole
+  // workspace (placement limits, billing banners, sidebar) flips from Free to
+  // the paid plan immediately — no reload required.
+  const applySubscription = useCallback((dto: SubscriptionDto) => {
+    setSubscription(toLocalSubscription(dto));
+  }, []);
+
+  const refreshSubscription = useCallback(async () => {
+    if (!isApiEnabled) return;
+    // The org is derived from the Bearer token, so only an employer has a
+    // subscription record to load. Other roles have no plan to refresh.
+    if (!session || session.role !== "employer" || !session.org_id) return;
+    try {
+      applySubscription(await fetchSubscription());
+    } catch {
+      /* backend unreachable — fall back to any stored plan */
+      try {
+        const raw = window.localStorage.getItem(SUBSCRIPTION_KEY);
+        if (raw) setSubscription(JSON.parse(raw) as Subscription);
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [isApiEnabled, session, applySubscription]);
+
   const activatePlan = useCallback(
     (plan: string, billing_cycle: "monthly" | "annual", payment_gateway: string, seats: number) => {
       const now = new Date().toISOString();
@@ -1390,12 +1418,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast(`${plan} plan active (${billing_cycle}) · placement fee applied`);
       if (!isApiEnabled) return;
       createSubscriptionApi(plan, billing_cycle, payment_gateway)
-        .then((s) => setSubscription(toLocalSubscription(s)))
+        .then((s) => applySubscription(s))
         .catch(() => {
           /* server unreachable — keep the optimistic plan for this session */
         });
     },
-    [toast]
+    [toast, isApiEnabled, applySubscription]
   );
 
   const cancelPlan = useCallback(() => {
@@ -1413,30 +1441,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toast("Moved to Free · posting capped at 3 placements");
     if (!isApiEnabled) return;
     cancelSubscriptionApi()
-      .then((s) => setSubscription(toLocalSubscription(s)))
+      .then((s) => applySubscription(s))
       .catch(() => {
         /* server unreachable — keep the optimistic Free plan */
       });
-  }, [toast]);
+  }, [toast, isApiEnabled, applySubscription]);
 
   // Hydrate the live plan once: from the API when configured, otherwise from
   // localStorage. When the API owns the record we don't mirror to storage.
   useEffect(() => {
     if (isApiEnabled) {
-      // The org is derived from the Bearer token, so hydrate the plan only for a
-      // signed-in employer. Other roles have no subscription record to load.
-      if (!session || session.role !== "employer" || !session.org_id) return;
-      fetchSubscription()
-        .then((s) => setSubscription(toLocalSubscription(s)))
-        .catch(() => {
-          /* backend unreachable — fall back to any stored plan */
-          try {
-            const raw = window.localStorage.getItem(SUBSCRIPTION_KEY);
-            if (raw) setSubscription(JSON.parse(raw) as Subscription);
-          } catch {
-            /* ignore */
-          }
-        });
+      void refreshSubscription();
       return;
     }
     try {
@@ -1445,7 +1460,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore malformed storage */
     }
-  }, [session]);
+  }, [isApiEnabled, refreshSubscription]);
 
   useEffect(() => {
     if (!isApiEnabled || !session || role !== "student") {
@@ -2309,6 +2324,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         freeAllowance: FREE_ALLOWANCE,
         employerLiveCount,
         activatePlan,
+        applySubscription,
+        refreshSubscription,
         cancelPlan,
 
         saved,

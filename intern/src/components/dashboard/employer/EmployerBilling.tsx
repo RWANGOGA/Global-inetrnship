@@ -38,7 +38,7 @@ function getLimit(plan: string) {
 }
 
 export function EmployerBilling() {
-  const { student, isApiEnabled, toast } = useApp();
+  const { student, isApiEnabled, toast, applySubscription } = useApp();
   const [invoices, setInvoices] = useState<InvoiceResponse[]>([]);
   const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
   const [gateways, setGateways] = useState<GatewayOption[]>([]);
@@ -75,23 +75,30 @@ export function EmployerBilling() {
   }, [isApiEnabled, student]);
 
   const loadData = async () => {
-    try {
-      const [inv, txn, gw, sub, usage] = await Promise.all([
-        fetchInvoices(),
-        fetchTransactions(),
-        fetchGateways(),
-        fetchSubscription(),
-        fetchEmployerBillingUsage(),
-      ]);
-      setInvoices(Array.isArray(inv) ? inv : []);
-      setTransactions(Array.isArray(txn) ? txn : []);
-      setGateways(Array.isArray(gw) ? gw : []);
-      setSubscription(sub);
-      setPlacementUsage(usage);
-    } catch (e) {
-      toast("Failed to load billing data");
-      setInvoices([]); setTransactions([]); setGateways([]); setSubscription(null);
-    } finally { setLoading(false); }
+    // Load each panel independently: a slow or failed usage query must not
+    // wipe the plan back to Free in the UI.
+    const [inv, txn, gw, sub, usage] = await Promise.allSettled([
+      fetchInvoices(),
+      fetchTransactions(),
+      fetchGateways(),
+      fetchSubscription(),
+      fetchEmployerBillingUsage(),
+    ]);
+    if (inv.status === "fulfilled") setInvoices(Array.isArray(inv.value) ? inv.value : []);
+    if (txn.status === "fulfilled") setTransactions(Array.isArray(txn.value) ? txn.value : []);
+    if (gw.status === "fulfilled") setGateways(Array.isArray(gw.value) ? gw.value : []);
+    if (sub.status === "fulfilled") {
+      setSubscription(sub.value);
+      // Keep the shared account plan in step with the authoritative record so
+      // placement limits and banners flip as soon as billing loads or an
+      // upgrade completes.
+      if (sub.value) applySubscription(sub.value);
+    }
+    if (usage.status === "fulfilled") setPlacementUsage(usage.value);
+    if ([inv, txn, gw, sub, usage].some((r) => r.status === "rejected")) {
+      toast("Some billing data could not be loaded");
+    }
+    setLoading(false);
   };
 
   const handleUpgrade = (billingCycle: "monthly" | "annual") => {
