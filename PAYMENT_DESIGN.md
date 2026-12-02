@@ -12,6 +12,8 @@
 
 Student Plus and overage checkout offer Card (Stripe) and Flutterwave in development/test mode. The selected gateway, student ID, invoice, and gateway transaction reference are persisted for administrator review. These are mock checkouts only; production payments remain disabled until live provider integrations and credentials are configured.
 
+In development and test the upgrade and invoice screens show an in-app sandbox form: card number, expiry, CVC and cardholder for cards, or network and mobile-money number for Flutterwave. Card numbers are validated in the browser (Luhn, expiry, CVC length) and never leave it. The API receives only a non-sensitive summary — method, brand, last four digits, cardholder, expiry, network and phone last four — which is written to the transaction metadata for receipts and administrator drill-down. In production the same flows hand off to the provider's hosted checkout, so no card data touches the application server.
+
 ---
 
 ## Database Schema (PostgreSQL)
