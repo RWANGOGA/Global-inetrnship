@@ -608,7 +608,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } else if (raw.startsWith("dashboard")) {
       const parts = raw.split("-");
       const r = (parts[1] as UserRole) || "student";
-      const d = (parts[2] as DashboardView) || "overview";
+      // View ids can contain hyphens (action-logs, talent-search), so join
+      // everything after the role instead of reading only the third segment.
+      const d = (parts.slice(2).join("-") as DashboardView) || "overview";
       setRole(r);
       setDash(d);
       setPortal(r === "jobseeker" ? "jobs" : "internships");

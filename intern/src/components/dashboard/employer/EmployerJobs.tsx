@@ -284,7 +284,7 @@ export function EmployerJobs() {
       <div className="panel">
         <div className="pb" style={{ padding: 0 }}>
           <div style={{ overflowX: "auto" }}>
-            <table className="dtable">
+            <table className="dtable cards">
               <thead>
                 <tr>
                   <th>Role</th>

@@ -740,7 +740,7 @@ export function EmployerPlacements() {
         boxShadow: "0 1px 3px var(--shadow-1)",
       }}>
         <div style={{ overflowX: "auto" }}>
-          <table className="dtable" style={{ width: "100%" }}>
+          <table className="dtable cards" style={{ width: "100%" }}>
             <thead style={{ background: "var(--paper-2)" }}>
               <tr>
                 <th style={{ padding: "16px 20px", fontWeight: 600, fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--muted)" }}>Placement</th>

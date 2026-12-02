@@ -112,6 +112,7 @@ export function AdminReports() {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState<string | null>(null);
+  const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
 
   const loadReport = async (type: ReportType) => {
     setStatus("loading");
@@ -140,6 +141,7 @@ export function AdminReports() {
         }
       }
       setStatus("ready");
+      setLastLoadedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
     } catch (cause) {
       setError(
         cause instanceof ApiError ? cause.message : `Unable to load ${type} report`
@@ -299,14 +301,25 @@ export function AdminReports() {
   };
 
   const renderTable = () => {
+    const colSpan =
+      activeTab === "placements" ? 11 : activeTab === "applications" ? 7 : activeTab === "hires" ? 7 : 6;
+    if (status === "error") {
+      return (
+        <tr>
+          <td colSpan={colSpan} style={{ color: "var(--muted)", padding: "18px 16px" }}>
+            Report unavailable. Use Retry above to load it again.
+          </td>
+        </tr>
+      );
+    }
     switch (activeTab) {
       case "placements": {
         const items = placementsData?.items || [];
         if (status === "loading") {
-          return <tr><td colSpan={10}>Loading placements report...</td></tr>;
+          return <tr><td colSpan={11}>Loading placements report...</td></tr>;
         }
         if (items.length === 0) {
-          return <tr><td colSpan={10}>No placements found for the selected filters.</td></tr>;
+          return <tr><td colSpan={11}>No placements found for the selected filters.</td></tr>;
         }
         return items.map((p: PlacementReportItem) => (
           <tr key={p.placement_id}>
@@ -334,10 +347,10 @@ export function AdminReports() {
       case "applications": {
         const items = applicationsData?.items || [];
         if (status === "loading") {
-          return <tr><td colSpan={9}>Loading applications report...</td></tr>;
+          return <tr><td colSpan={7}>Loading applications report...</td></tr>;
         }
         if (items.length === 0) {
-          return <tr><td colSpan={9}>No applications found for the selected filters.</td></tr>;
+          return <tr><td colSpan={7}>No applications found for the selected filters.</td></tr>;
         }
         return items.map((a: ApplicationReportItem) => (
           <tr key={a.application_id}>
@@ -357,10 +370,10 @@ export function AdminReports() {
       case "hires": {
         const items = hiresData?.items || [];
         if (status === "loading") {
-          return <tr><td colSpan={8}>Loading hires report...</td></tr>;
+          return <tr><td colSpan={7}>Loading hires report...</td></tr>;
         }
         if (items.length === 0) {
-          return <tr><td colSpan={8}>No hires found for the selected filters.</td></tr>;
+          return <tr><td colSpan={7}>No hires found for the selected filters.</td></tr>;
         }
         return items.map((h: HireReportItem) => (
           <tr key={h.application_id}>
@@ -384,10 +397,10 @@ export function AdminReports() {
       case "verification": {
         const items = verificationData?.items || [];
         if (status === "loading") {
-          return <tr><td colSpan={8}>Loading verification report...</td></tr>;
+          return <tr><td colSpan={6}>Loading verification report...</td></tr>;
         }
         if (items.length === 0) {
-          return <tr><td colSpan={8}>No documents found for the selected filters.</td></tr>;
+          return <tr><td colSpan={6}>No documents found for the selected filters.</td></tr>;
         }
         return items.map((v: VerificationReportItem) => (
           <tr key={v.document_id}>
@@ -471,6 +484,15 @@ export function AdminReports() {
         );
     }
   };
+
+  const recordCount =
+    activeTab === "placements"
+      ? placementsData?.items.length ?? 0
+      : activeTab === "applications"
+        ? applicationsData?.items.length ?? 0
+        : activeTab === "hires"
+          ? hiresData?.items.length ?? 0
+          : verificationData?.items.length ?? 0;
 
   return (
     <>
@@ -574,6 +596,20 @@ export function AdminReports() {
         </div>
       )}
 
+      {status === "error" && (
+        <div className="panel" style={{ marginBottom: "14px", borderColor: "var(--red)" }}>
+          <div className="pb" style={{ padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            <div>
+              <strong style={{ display: "block", fontSize: "12px", color: "var(--red)" }}>Could not load this report</strong>
+              <span style={{ fontSize: "11px", color: "var(--ink-2)" }}>{error}</span>
+            </div>
+            <button type="button" className="btn btn-sm btn-blue" onClick={() => loadReport(activeTab)}>
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Summary Cards */}
       <div className="kpis" style={{ marginBottom: "14px" }}>
         {renderSummaryCards()}
@@ -582,6 +618,9 @@ export function AdminReports() {
       {/* Data Table */}
       <div className="panel">
         <div className="pb" style={{ padding: 0 }}>
+          <div className="only-xs" style={{ padding: "9px 16px", borderBottom: "1px solid var(--rule)", fontFamily: "var(--mono)", fontSize: "9px", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--blue)" }}>
+            Swipe sideways to see every column
+          </div>
           <div style={{ overflowX: "auto" }}>
             <table className="dtable">
               {renderTableHeaders()}
@@ -589,6 +628,10 @@ export function AdminReports() {
                 {renderTable()}
               </tbody>
             </table>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", padding: "10px 16px", borderTop: "1px solid var(--rule)", fontFamily: "var(--mono)", fontSize: "9px", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>
+            <span>{recordCount} record{recordCount === 1 ? "" : "s"}</span>
+            <span>{status === "loading" ? "Refreshing…" : lastLoadedAt ? `Updated ${lastLoadedAt}` : "Not yet loaded"}</span>
           </div>
         </div>
       </div>

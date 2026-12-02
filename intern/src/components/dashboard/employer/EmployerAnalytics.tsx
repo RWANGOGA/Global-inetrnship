@@ -122,7 +122,7 @@ export function EmployerAnalytics() {
       </div>
 
       {/* Applications by Status & Type */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(400px, 1fr))", gap: "24px", marginBottom: "24px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 400px), 1fr))", gap: "24px", marginBottom: "24px" }}>
         <DataTable
           title="Applications by Status"
           columns={["Status", "Count", "% of Total"]}
@@ -154,7 +154,7 @@ export function EmployerAnalytics() {
       </div>
 
       {/* Top Skills & Conversion */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(400px, 1fr))", gap: "24px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 400px), 1fr))", gap: "24px" }}>
         <DataTable
           title="Top Skills in Demand"
           columns={["Skill", "Postings Requiring"]}

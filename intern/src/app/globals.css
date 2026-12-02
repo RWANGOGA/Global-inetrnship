@@ -191,6 +191,7 @@ svg{display:block}
 
 /* ---------------- header ---------------- */
 .util{background:var(--ink);color:#A1A1AA;font-size:11px}
+.only-xs{display:none}
 .util .wrap{display:flex;justify-content:space-between;align-items:center;height:30px;gap:20px}
 .util a{color:#D4D4D8}
 .util a:hover{color:#fff}
@@ -766,19 +767,45 @@ rhythm survives descenders and longer labels. */
 /* ================ MOBILE TABLE RESPONSIVE ================ */
 /* Card-based layout for tables on mobile (max-width: 620px) */
 @media (max-width: 620px) {
+  /* Wide data tables scroll inside their panel; only tables that carry
+     per-cell data-labels switch to the stacked card layout. */
+  .panel .pb {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Data tables stay compact and scroll sideways rather than wrapping every
+     cell into a tall stack. */
+  .dtable:not(.cards) td,
+  .ptable:not(.cards) td {
+    white-space: nowrap;
+  }
+
+  .only-xs {
+    display: inline;
+  }
+
+  /* Card tables must not inherit the wide-table min-width, otherwise the
+     value side of every row is pushed outside the phone screen. */
+  .dtable.cards,
+  .ptable.cards {
+    min-width: 0;
+    width: 100%;
+  }
+
   /* Hide table headers and use card layout */
-  .dtable thead,
-  .ptable thead {
+  .dtable.cards thead,
+  .ptable.cards thead {
     display: none;
   }
   
-  .dtable tbody,
-  .ptable tbody {
+  .dtable.cards tbody,
+  .ptable.cards tbody {
     display: block;
   }
   
-  .dtable tr,
-  .ptable tr {
+  .dtable.cards tr,
+  .ptable.cards tr {
     display: block;
     border: 1px solid var(--rule);
     border-radius: var(--r-md);
@@ -787,23 +814,27 @@ rhythm survives descenders and longer labels. */
     background: var(--white);
   }
   
-  .dtable td,
-  .ptable td {
+  .dtable.cards td,
+  .ptable.cards td {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     padding: 8px 4px;
     border: none;
     border-bottom: 1px solid var(--rule-2);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: right;
   }
   
-  .dtable td:last-child,
-  .ptable td:last-child {
+  .dtable.cards td:last-child,
+  .ptable.cards td:last-child {
     border-bottom: none;
   }
   
-  .dtable td::before,
-  .ptable td::before {
+  .dtable.cards td::before,
+  .ptable.cards td::before {
     content: attr(data-label);
     font-family: var(--mono);
     font-size: 9px;
@@ -816,58 +847,58 @@ rhythm survives descenders and longer labels. */
   }
   
   /* Actions column - stack buttons */
-  .dtable .act,
-  .ptable .act {
+  .dtable.cards .act,
+  .ptable.cards .act {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-end;
   }
   
-  .dtable .act .btn,
-  .ptable .act .btn {
+  .dtable.cards .act .btn,
+  .ptable.cards .act .btn {
     flex: 1;
     min-width: 120px;
   }
   
   /* Hide columns marked with hide-xs on mobile card view */
-  .dtable .hide-xs,
-  .ptable .hide-xs {
+  .dtable.cards .hide-xs,
+  .ptable.cards .hide-xs {
     display: none;
   }
   
   /* Who column styling in card view */
-  .dtable .who,
-  .ptable .who {
+  .dtable.cards .who,
+  .ptable.cards .who {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
   }
   
-  .dtable .who::before,
-  .ptable .who::before {
+  .dtable.cards .who::before,
+  .ptable.cards .who::before {
     display: none;
   }
   
-  .dtable .who b,
-  .ptable .who b {
+  .dtable.cards .who b,
+  .ptable.cards .who b {
     font-size: 14px;
   }
   
-  .dtable .who span,
-  .ptable .who span {
+  .dtable.cards .who span,
+  .ptable.cards .who span {
     font-size: 11px;
   }
   
   /* Number columns */
-  .dtable .num,
-  .ptable .num {
+  .dtable.cards .num,
+  .ptable.cards .num {
     font-family: var(--mono);
   }
   
   /* Status badges */
-  .dtable .tg,
-  .ptable .tg {
+  .dtable.cards .tg,
+  .ptable.cards .tg {
     white-space: nowrap;
   }
 }
