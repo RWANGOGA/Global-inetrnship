@@ -143,6 +143,13 @@ class SqlAlchemyPlacementRepository(AutocommitMixin, PlacementRepository):
             return None
         return self._to_domain(row[0], row[1])
 
+    def get_many(self, placement_ids: "list[str]") -> "dict[str, Placement]":
+        """Hydrate a batch of placements in a single query (admin listings)."""
+        if not placement_ids:
+            return {}
+        rows = self._base_query().filter(PlacementORM.id.in_(placement_ids)).all()
+        return {row[0].id: self._to_domain(row[0], row[1]) for row in rows}
+
     def update(self, placement_id: str, changes: PlacementUpdate) -> Optional[Placement]:
         row = (
             self._session.query(PlacementORM)

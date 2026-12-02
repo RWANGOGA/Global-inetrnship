@@ -23,6 +23,8 @@ from app.infrastructure.orm import (
     PlacementORM,
     JobORM,
     StudentDocumentORM,
+    SubscriptionORM,
+    TransactionORM,
     UserORM,
 )
 from app.infrastructure.repositories import SqlAlchemyPlacementRepository
@@ -506,11 +508,8 @@ def list_placements(
     rows = query.order_by(PlacementORM.published_at.desc()).offset(offset).limit(page_size).all()
 
     repo = SqlAlchemyPlacementRepository(session)
-    items = []
-    for row in rows:
-        placement = repo.get(row.id)
-        if placement:
-            items.append(placement)
+    found = repo.get_many([row.id for row in rows])
+    items = [found[row.id] for row in rows if row.id in found]
 
     return PlacementListResponse(total=total, items=items)
 
@@ -588,57 +587,9 @@ def list_organizations(
     
     offset = (page - 1) * page_size
     orgs = query.offset(offset).limit(page_size).all()
-    
+
     items = []
     for org in orgs:
-        # Calculate stats for each org
-        active_placements = session.query(PlacementORM).filter(
-            PlacementORM.org_id == org.id,
-            PlacementORM.review_status == "approved",
-            PlacementORM.status == "Open"
-        ).count()
-        
-        total_hired = session.query(ApplicationORM).filter(
-            ApplicationORM.placement_id.in_(
-                session.query(PlacementORM.id).filter(PlacementORM.org_id == org.id)
-            ),
-            ApplicationORM.status == "Accepted"
-        ).count()
-        
-        active_postings = session.query(PlacementORM).filter(
-            PlacementORM.org_id == org.id,
-            PlacementORM.review_status == "approved",
-            PlacementORM.status == "Open"
-        ).count()
-        
-        # Revenue from this org
-        from app.infrastructure.orm import TransactionORM
-        total_revenue = session.query(func.sum(TransactionORM.amount_cents)).filter(
-            TransactionORM.org_id == org.id,
-            TransactionORM.type == "payment",
-            TransactionORM.status == "succeeded"
-        ).scalar() or 0
-        
-        # Compliance score based on document verification rate
-        total_docs = session.query(StudentDocumentORM).join(ApplicationORM, StudentDocumentORM.user_id == ApplicationORM.user_id).join(PlacementORM, ApplicationORM.placement_id == PlacementORM.id).filter(
-            PlacementORM.org_id == org.id
-        ).count()
-        verified_docs = session.query(StudentDocumentORM).join(ApplicationORM, StudentDocumentORM.user_id == ApplicationORM.user_id).join(PlacementORM, ApplicationORM.placement_id == PlacementORM.id).filter(
-            PlacementORM.org_id == org.id,
-            StudentDocumentORM.status == "verified"
-        ).count()
-        compliance_score = int((verified_docs / total_docs * 100)) if total_docs > 0 else 100
-        
-        # Subscription info
-        from app.infrastructure.orm import SubscriptionORM
-        sub = session.query(SubscriptionORM).filter(SubscriptionORM.org_id == org.id).first()
-        subscription = {
-            "plan": sub.plan if sub else "Free",
-            "billing": sub.billing if sub else "",
-            "seats": sub.seats if sub else 1,
-            "status": sub.status if sub else "active",
-        }
-        
         items.append(OrganizationRead(
             id=org.id,
             name=org.name,
@@ -1355,7 +1306,9 @@ def get_placements_report(
 ) -> PlacementReportResponse:
     _require_admin(current_user)
     
-    query = session.query(PlacementORM).join(OrganisationORM, PlacementORM.org_id == OrganisationORM.id)
+    query = session.query(PlacementORM, OrganisationORM).join(
+        OrganisationORM, PlacementORM.org_id == OrganisationORM.id
+    )
     
     if filters.start_date:
         query = query.filter(PlacementORM.published_at >= filters.start_date)
@@ -1367,14 +1320,22 @@ def get_placements_report(
         query = query.filter(PlacementORM.id == filters.placement_id)
     
     rows = query.order_by(PlacementORM.published_at.desc()).all()
+    placement_ids = [p.id for p, _ in rows]
+    # One grouped query instead of a COUNT per placement: the report screen is
+    # opened often and each round trip to a hosted database is expensive.
+    filled_by_placement = dict(
+        session.query(ApplicationORM.placement_id, func.count(ApplicationORM.id))
+        .filter(
+            ApplicationORM.placement_id.in_(placement_ids),
+            ApplicationORM.status == "Accepted",
+        )
+        .group_by(ApplicationORM.placement_id)
+        .all()
+    ) if placement_ids else {}
     
     items = []
-    for p in rows:
-        org = session.query(OrganisationORM).filter_by(id=p.org_id).first()
-        filled = session.query(ApplicationORM).filter(
-            ApplicationORM.placement_id == p.id,
-            ApplicationORM.status == "Accepted"
-        ).count()
+    for p, org in rows:
+        filled = filled_by_placement.get(p.id, 0)
         items.append(PlacementReportItem(
             placement_id=p.id,
             title=p.title,
@@ -1423,7 +1384,12 @@ def get_applications_report(
     _require_admin(current_user)
     
     # Internship applications
-    internship_query = session.query(ApplicationORM).join(UserORM, ApplicationORM.user_id == UserORM.id)
+    internship_query = (
+        session.query(ApplicationORM, UserORM, PlacementORM, OrganisationORM)
+        .join(UserORM, ApplicationORM.user_id == UserORM.id)
+        .outerjoin(PlacementORM, ApplicationORM.placement_id == PlacementORM.id)
+        .outerjoin(OrganisationORM, PlacementORM.org_id == OrganisationORM.id)
+    )
     if filters.start_date:
         internship_query = internship_query.filter(ApplicationORM.created_at >= filters.start_date)
     if filters.end_date:
@@ -1434,7 +1400,12 @@ def get_applications_report(
     internship_apps = internship_query.order_by(ApplicationORM.created_at.desc()).all()
     
     # Job applications
-    job_query = session.query(JobApplicationORM).join(UserORM, JobApplicationORM.user_id == UserORM.id)
+    job_query = (
+        session.query(JobApplicationORM, UserORM, JobORM, OrganisationORM)
+        .join(UserORM, JobApplicationORM.user_id == UserORM.id)
+        .outerjoin(JobORM, JobApplicationORM.job_id == JobORM.id)
+        .outerjoin(OrganisationORM, JobORM.org_id == OrganisationORM.id)
+    )
     if filters.start_date:
         job_query = job_query.filter(JobApplicationORM.created_at >= filters.start_date)
     if filters.end_date:
@@ -1444,13 +1415,8 @@ def get_applications_report(
     
     job_apps = job_query.order_by(JobApplicationORM.created_at.desc()).all()
     
-    users = {u.id: u for u in session.query(UserORM).all()}
-    
     items = []
-    for app in internship_apps:
-        user = users.get(app.user_id)
-        placement = session.query(PlacementORM).filter_by(id=app.placement_id).first()
-        org = session.query(OrganisationORM).filter_by(id=placement.org_id).first() if placement else None
+    for app, user, placement, org in internship_apps:
         items.append(ApplicationReportItem(
             application_id=app.id,
             type="internship",
@@ -1468,10 +1434,7 @@ def get_applications_report(
             updated_at=app.updated_at,
         ))
     
-    for app in job_apps:
-        user = users.get(app.user_id)
-        job = session.query(JobORM).filter_by(id=app.job_id).first()
-        org = session.query(OrganisationORM).filter_by(id=job.org_id).first() if job else None
+    for app, user, job, org in job_apps:
         items.append(ApplicationReportItem(
             application_id=app.id,
             type="job",
@@ -1518,9 +1481,13 @@ def get_hires_report(
 ) -> HireReportResponse:
     _require_admin(current_user)
     
-    query = session.query(ApplicationORM).join(UserORM, ApplicationORM.user_id == UserORM.id).join(
+    query = session.query(ApplicationORM, UserORM, PlacementORM, OrganisationORM).join(
+        UserORM, ApplicationORM.user_id == UserORM.id
+    ).join(
         PlacementORM, ApplicationORM.placement_id == PlacementORM.id
-    ).join(OrganisationORM, PlacementORM.org_id == OrganisationORM.id).filter(
+    ).join(
+        OrganisationORM, PlacementORM.org_id == OrganisationORM.id
+    ).filter(
         ApplicationORM.status == "Accepted"
     )
     
@@ -1536,10 +1503,7 @@ def get_hires_report(
     rows = query.order_by(ApplicationORM.updated_at.desc()).all()
     
     items = []
-    for app in rows:
-        user = session.query(UserORM).filter_by(id=app.user_id).first()
-        placement = session.query(PlacementORM).filter_by(id=app.placement_id).first()
-        org = session.query(OrganisationORM).filter_by(id=placement.org_id).first() if placement else None
+    for app, user, placement, org in rows:
         items.append(HireReportItem(
             application_id=app.id,
             user_id=app.user_id,
@@ -1577,7 +1541,9 @@ def get_verification_report(
 ) -> VerificationReportResponse:
     _require_admin(current_user)
     
-    query = session.query(StudentDocumentORM).join(UserORM, StudentDocumentORM.user_id == UserORM.id)
+    query = session.query(StudentDocumentORM, UserORM).join(
+        UserORM, StudentDocumentORM.user_id == UserORM.id
+    )
     
     if filters.start_date:
         query = query.filter(StudentDocumentORM.uploaded_at >= filters.start_date)
@@ -1593,8 +1559,7 @@ def get_verification_report(
     rows = query.order_by(StudentDocumentORM.uploaded_at.desc()).all()
     
     items = []
-    for doc in rows:
-        user = session.query(UserORM).filter_by(id=doc.user_id).first()
+    for doc, user in rows:
         items.append(VerificationReportItem(
             document_id=doc.id,
             user_id=doc.user_id,
