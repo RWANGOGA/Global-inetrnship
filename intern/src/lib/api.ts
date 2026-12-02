@@ -1444,17 +1444,29 @@ export async function fetchStudentUsage(): Promise<StudentUsageDto> {
   return getJson<StudentUsageDto>("/billing/student/usage");
 }
 
+export interface PaymentDetailsPayload {
+  method: "card" | "mobile_money";
+  brand?: string;
+  last4?: string;
+  cardholder?: string;
+  expiry?: string;
+  network?: string;
+  phone_last4?: string;
+}
+
 export async function checkoutStudentPlan(
   billing_email: string,
   idempotency_key: string,
   terms_accepted: boolean,
-  payment_gateway: "stripe" | "flutterwave" = "stripe"
+  payment_gateway: "stripe" | "flutterwave" = "stripe",
+  payment_details?: PaymentDetailsPayload,
 ): Promise<StudentCheckoutResponse> {
   return postJson<StudentCheckoutResponse>("/billing/student/checkout", {
     billing_email,
     idempotency_key,
     terms_accepted,
     payment_gateway,
+    ...(payment_details ? { payment_details } : {}),
   });
 }
 
@@ -1473,12 +1485,14 @@ export async function fetchStudentInvoices(): Promise<StudentInvoiceResponse[]> 
 export async function payStudentInvoiceApi(
   invoice_id: string,
   payment_method_id: string,
-  payment_gateway: "stripe" | "flutterwave" = "stripe"
+  payment_gateway: "stripe" | "flutterwave" = "stripe",
+  payment_details?: PaymentDetailsPayload,
 ): Promise<TransactionResponse> {
   return postJson<TransactionResponse>(`/billing/student/invoices/${invoice_id}/pay`, {
     payment_method_id,
     terms_accepted: true,
     payment_gateway,
+    ...(payment_details ? { payment_details } : {}),
   });
 }
 

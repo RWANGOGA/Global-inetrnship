@@ -5,6 +5,13 @@ import { useApp } from "../../../context/AppContext";
 import { Icon } from "../../icons/Icons";
 import { InvoicePayment } from "../common/checkout/InvoicePayment";
 import { BillingStatusBanner } from "../common/BillingStatusBanner";
+import {
+  EMPTY_PAYMENT_DETAILS,
+  PaymentDetailsFields,
+  toPaymentDetailsPayload,
+  validatePaymentDetails,
+  type PaymentDetailsValue,
+} from "../common/checkout/PaymentDetailsFields";
 import billingStyles from "../common/Billing.module.css";
 import {
   cancelStudentSubscription,
@@ -65,6 +72,8 @@ export function StudentBilling() {
   const [checkoutKey, setCheckoutKey] = useState("");
   const [billingEmail, setBillingEmail] = useState(session?.email ?? "");
   const [paymentGateway, setPaymentGateway] = useState<"stripe" | "flutterwave">("stripe");
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsValue>(EMPTY_PAYMENT_DETAILS);
+  const [paymentTouched, setPaymentTouched] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
@@ -121,16 +130,27 @@ export function StudentBilling() {
     setCheckoutKey(crypto.randomUUID());
     setCheckoutError("");
     setPaymentGateway("stripe");
+    setPaymentDetails(EMPTY_PAYMENT_DETAILS);
+    setPaymentTouched(false);
     setTermsAccepted(false);
     setCheckoutOpen(true);
   };
 
   const submitCheckout = async () => {
     if (!isApiEnabled) return;
+    if (!termsAccepted) {
+      setCheckoutError("Authorize the monthly charge before continuing.");
+      return;
+    }
+    if (!hostedCheckout && paymentProblem) {
+      setPaymentTouched(true);
+      setCheckoutError(paymentProblem);
+      return;
+    }
     setCheckoutBusy(true);
     setCheckoutError("");
     try {
-      if (process.env.NODE_ENV === "production" || usage?.checkout_enabled) {
+      if (hostedCheckout) {
         const result = await startStudentPlusSession({
           billing_email: billingEmail.trim(),
           idempotency_key: checkoutKey,
@@ -141,15 +161,30 @@ export function StudentBilling() {
           window.location.href = result.session.hosted_url;
           return;
         }
-        toast("Student Plus checkout started");
+        throw new Error("The payment provider did not return a checkout link.");
       }
       await checkoutStudentPlan(
         billingEmail.trim(),
         checkoutKey,
         termsAccepted,
-        paymentGateway
+        paymentGateway,
+        toPaymentDetailsPayload(paymentDetails, paymentGateway),
       );
       setCheckoutOpen(false);
+      // Reflect the new plan immediately; the reload below reconciles the
+      // authoritative period dates and invoice list.
+      setUsage((current) =>
+        current
+          ? {
+              ...current,
+              plan: "Student Plus",
+              subscription_status: "active",
+              application_limit: 60,
+              price_cents: 1000,
+              checkout_enabled: true,
+            }
+          : current,
+      );
       toast("Student Plus is active");
       await loadData();
     } catch (error) {
@@ -222,6 +257,13 @@ export function StudentBilling() {
   const over = usage?.overage_apps ?? Math.max(0, used - limit);
   const isPlus = plan === "Student Plus";
   const checkoutEnabled = isApiEnabled && Boolean(usage?.checkout_enabled);
+  // Live deployments collect card and mobile-money details on the provider's
+  // hosted page. Development uses the in-app sandbox form, which validates the
+  // instrument locally so the flow can be exercised end to end.
+  const hostedCheckout = process.env.NODE_ENV === "production";
+  const paymentProblem = hostedCheckout
+    ? null
+    : validatePaymentDetails(paymentDetails, paymentGateway);
   const pct = Math.min(100, (used / limit) * 100);
   const overdue = invoices.some((inv) => inv.status === "open" && inv.due_date && new Date(inv.due_date) < new Date());
 
@@ -254,7 +296,7 @@ export function StudentBilling() {
           </div>
           <div className="pb" style={{ padding: "18px 20px 20px" }}>
             <div aria-label="Checkout steps" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px", marginBottom: "20px" }}>
-              {["Plan", "Billing details", "Review"].map((label, index) => (
+              {["Plan", "Billing details", "Payment"].map((label, index) => (
                 <button
                   type="button"
                   key={label}
@@ -307,15 +349,17 @@ export function StudentBilling() {
                   <span>Student Plus · monthly</span><strong>$10.00</strong>
                 </div>
                 <p style={{ margin: "0 0 14px", fontSize: "11px", color: "var(--muted)", lineHeight: 1.6 }}>
-                  Select a payment option. Checkout is in sandbox mode: no real payment details or charges are used.
+                  {hostedCheckout
+                    ? "You'll enter your card or mobile-money details on Flutterwave's secure checkout page. BrighterWorks never stores your full card number."
+                    : "Sandbox checkout: enter the card or mobile-money details below. No real money is charged."}
                 </p>
                 <fieldset style={{ display: "grid", gap: "8px", margin: "0 0 14px", padding: 0, border: 0 }}>
                   <legend style={{ marginBottom: "8px", color: "var(--ink)", fontSize: "12px", fontWeight: 700 }}>
                     Payment option
                   </legend>
                   {([
-                    ["stripe", "Card", "Card checkout via the Stripe test gateway"],
-                    ["flutterwave", "Flutterwave", "Flutterwave test checkout"],
+                    ["stripe", "Card", "Pay with a debit or credit card"],
+                    ["flutterwave", "Flutterwave", "Card or mobile money (MTN, Airtel, M-Pesa)"],
                   ] as const).map(([gateway, label, description]) => (
                     <label
                       key={gateway}
@@ -336,7 +380,14 @@ export function StudentBilling() {
                         name="student-payment-gateway"
                         value={gateway}
                         checked={paymentGateway === gateway}
-                        onChange={() => setPaymentGateway(gateway)}
+                        onChange={() => {
+                          setPaymentGateway(gateway);
+                          setPaymentDetails((current) => ({
+                            ...current,
+                            method: gateway === "stripe" ? "card" : current.method,
+                          }));
+                          setPaymentTouched(false);
+                        }}
                       />
                       <span>
                         <strong style={{ display: "block", fontSize: "12px" }}>{label}</strong>
@@ -345,6 +396,28 @@ export function StudentBilling() {
                     </label>
                   ))}
                 </fieldset>
+
+                {!hostedCheckout && (
+                  <div style={{ marginBottom: "14px" }}>
+                    <PaymentDetailsFields
+                      gateway={paymentGateway}
+                      value={paymentDetails}
+                      onChange={(next) => {
+                        setPaymentDetails(next);
+                        setPaymentTouched(true);
+                        setCheckoutError("");
+                      }}
+                      disabled={checkoutBusy}
+                      idPrefix="student-plus"
+                    />
+                    {paymentTouched && paymentProblem && (
+                      <p role="alert" style={{ margin: "8px 0 0", color: "var(--red)", fontSize: "11px" }}>
+                        {paymentProblem}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <label style={{ display: "flex", alignItems: "flex-start", gap: "8px", fontSize: "12px", lineHeight: 1.5, color: "var(--ink-2)" }}>
                   <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
                   I authorize the $10 monthly Student Plus charge and agree to the subscription terms.
@@ -365,8 +438,8 @@ export function StudentBilling() {
                   Continue
                 </button>
               ) : (
-                <button type="button" className="btn btn-sm btn-blue" disabled={!termsAccepted || checkoutBusy} onClick={submitCheckout}>
-                  {checkoutBusy ? "Processing…" : "Authorize $10/month"}
+                <button type="button" className="btn btn-sm btn-blue" disabled={!termsAccepted || checkoutBusy || (!hostedCheckout && Boolean(paymentProblem))} onClick={submitCheckout}>
+                  {checkoutBusy ? "Processing…" : hostedCheckout ? "Continue to secure checkout" : "Authorize $10/month"}
                 </button>
               )}
             </div>

@@ -11,6 +11,13 @@ import {
   type TransactionResponse,
 } from "../../../../lib/api";
 import { PaymentMethodPicker } from "./PaymentMethodPicker";
+import {
+  EMPTY_PAYMENT_DETAILS,
+  PaymentDetailsFields,
+  toPaymentDetailsPayload,
+  validatePaymentDetails,
+  type PaymentDetailsValue,
+} from "./PaymentDetailsFields";
 
 interface InvoicePaymentProps {
   invoice: Pick<InvoiceResponse, "id" | "invoice_number" | "amount_cents" | "currency" | "description" | "status" | "due_date" | "payment_gateway">;
@@ -29,6 +36,8 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
   const [studentGateway, setStudentGateway] = useState<"stripe" | "flutterwave">(
     invoice.payment_gateway === "flutterwave" ? "flutterwave" : "stripe"
   );
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetailsValue>(EMPTY_PAYMENT_DETAILS);
+  const [paymentTouched, setPaymentTouched] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [loading, setLoading] = useState(audience === "employer");
   const [paying, setPaying] = useState(false);
@@ -36,6 +45,10 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
   const [savingMethod, setSavingMethod] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sandboxMode = process.env.NODE_ENV !== "production";
+  const detailsProblem =
+    audience === "student" && sandboxMode
+      ? validatePaymentDetails(paymentDetails, studentGateway)
+      : null;
 
   useEffect(() => {
     if (audience !== "employer") return;
@@ -82,11 +95,21 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
       setError("Select a saved payment method.");
       return;
     }
+    if (audience === "student" && detailsProblem) {
+      setPaymentTouched(true);
+      setError(detailsProblem);
+      return;
+    }
     setPaying(true);
     setError(null);
     try {
       const transaction = audience === "student"
-        ? await payStudentInvoiceApi(invoice.id, "sandbox-student-card", studentGateway)
+        ? await payStudentInvoiceApi(
+            invoice.id,
+            "sandbox-student-card",
+            studentGateway,
+            toPaymentDetailsPayload(paymentDetails, studentGateway),
+          )
         : await payInvoiceApi(invoice.id, selectedMethod!);
       if (transaction.status !== "succeeded") {
         setError("Payment was not completed. The invoice remains unpaid.");
@@ -184,7 +207,15 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
                       name="student-invoice-payment-gateway"
                       value={gateway}
                       checked={studentGateway === gateway}
-                      onChange={() => setStudentGateway(gateway)}
+                      onChange={() => {
+                        setStudentGateway(gateway);
+                        setPaymentDetails((current) => ({
+                          ...current,
+                          method: gateway === "stripe" ? "card" : current.method,
+                        }));
+                        setPaymentTouched(false);
+                        setError(null);
+                      }}
                     />
                     <span>
                       <strong style={{ display: "block", fontSize: 12 }}>{label}</strong>
@@ -193,9 +224,30 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
                   </label>
                 ))}
               </fieldset>
-              <div style={{ padding: 12, borderRadius: "var(--r-sm)", background: "var(--blue-tint)", fontSize: 12 }}>
-                Sandbox only: no real payment details or charges are used.
-              </div>
+              {sandboxMode ? (
+                <div>
+                  <PaymentDetailsFields
+                    gateway={studentGateway}
+                    value={paymentDetails}
+                    onChange={(next) => {
+                      setPaymentDetails(next);
+                      setPaymentTouched(true);
+                      setError(null);
+                    }}
+                    disabled={paying}
+                    idPrefix="student-invoice"
+                  />
+                  {paymentTouched && detailsProblem && (
+                    <p role="alert" style={{ margin: "8px 0 0", color: "var(--red)", fontSize: 11 }}>
+                      {detailsProblem}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div style={{ padding: 12, borderRadius: "var(--r-sm)", background: "var(--blue-tint)", fontSize: 12 }}>
+                  Card and mobile-money details are entered on the payment provider&apos;s secure page.
+                </div>
+              )}
             </div>
           )}
           {audience === "employer" && sandboxMode && (
@@ -218,7 +270,7 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
             type="button"
             className="btn btn-blue btn-block"
             onClick={submitPayment}
-            disabled={!authorized || paying || loading || !sandboxMode || (audience === "employer" && !selectedMethod)}
+            disabled={!authorized || paying || loading || !sandboxMode || (audience === "employer" && !selectedMethod) || (audience === "student" && Boolean(detailsProblem))}
           >
             {paying ? "Processing…" : `Pay ${formatAmount(invoice.amount_cents, invoice.currency)}`}
           </button>
