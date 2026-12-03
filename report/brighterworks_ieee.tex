@@ -19,6 +19,7 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric}
 \usepackage{url}
+\usepackage[hidelinks]{hyperref}
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 
@@ -31,10 +32,10 @@
 \newlength{\xfigwd}
 \setlength{\xfigwd}{\columnwidth}
 
-\history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
-\doi{10.1109/ACCESS.2026.DOI}
+\history{Project report, Department of Computer Science, Makerere University, December 2026.}
+\doi{Technical report, Department of Computer Science, Makerere University, December 2026.}
 
-\title{BrighterWorks: A Dual-Portal, Explainable, and Subscription-Aware Platform for Internships and Early-Career Employment}
+\title{BrighterWorks: Technical Report on a Dual-Portal Internship and Early-Career Employment Platform}
 
 \author{\uppercase{Akandwanaho Jonan Rwangoga}\authorrefmark{1}}
 
@@ -42,30 +43,33 @@
 
 \corresp{Corresponding author: Akandwanaho Jonan Rwangoga (e-mail: akandwanahojonan256@gmail.com).}
 
-\tfootnote{This project report was supervised by Dr. [Supervisor Name], Department of Computer Science, Makerere University. The author thanks the placement office, participating organisations, and student reviewers who took part in the usability sessions.}
+\tfootnote{A technical report submitted to the Department of Computer Science, Makerere University, in partial fulfilment of the requirements for the degree of Bachelor of Science in Computer Science. Supervised by Dr. Margaret Nagwovuma, Department of Computer Science, Makerere University. The author thanks the placement office, participating organisations, and student reviewers who took part in the walkthrough sessions.}
 
-\markboth{A. J. Rwangoga: BrighterWorks}{A. J. Rwangoga: BrighterWorks}
+\markboth{GROUP 8, 24, 25}{GROUP 8, 24, 25}
 
 \begin{abstract}
-Youth unemployment and the mismatch between university curricula and labour-market demand remain persistent challenges in Uganda and across sub-Saharan Africa. Students often depend on informal networks and fragmented notice boards, while small and medium-sized employers lack an affordable way to publish opportunities, verify applicants, and manage applications. This paper presents BrighterWorks, a production-oriented career platform that unifies an internship portal and an early-career jobs portal behind one authentication, organisation, and billing model. The system is implemented as a Next.js/React front end and a FastAPI back end organised around domain-driven design, explicit ports and adapters, and a test-first workflow. It contributes: (i) an explainable, confidence-weighted matching model that reports matched and missing skills rather than only a score; (ii) a subscription and invoice architecture with server-side pricing, an immutable transaction ledger, idempotent webhook processing, and immediate plan promotion after checkout; (iii) a responsive administrative console with drill-down into every payer and on-demand operational reports; and (iv) a public site and dashboards designed for students, graduates, employers, universities, and platform administrators. The implementation is evaluated through 247 automated tests, type checking, end-to-end browser sessions at desktop and mobile widths, and measured report and profile latency. Results show that the architecture preserves correctness under concurrent billing events, keeps sensitive card data outside the server, and reduces administrative report latency from roughly 16\,s to 1.4\,s on a hosted database.
+This report documents the analysis, design, implementation, testing, and sustainability of BrighterWorks, a career platform that unifies an internship portal and an early-career jobs portal behind one identity, organisation, and billing model. The report is written as project documentation rather than as a research paper. It presents a case study of the Makerere University placement office, formal functional and non-functional requirements, the architecture and data design, the implemented workflows, the verification results, and a business plan that explains how the service would earn revenue and cover its costs. The system is implemented as a Next.js/React front end and a FastAPI back end organised around domain-driven design, explicit ports and adapters, and a test-first workflow. It provides explainable, confidence-weighted matching; server-priced subscriptions with an invoice-first ledger and idempotent webhooks; immediate plan promotion after checkout; and an administrative console with payer drill-down and on-demand reports. Verification covers 247 automated tests, strict TypeScript checking, and browser sessions at desktop and mobile widths. Report latency falls from roughly 16\,s to 1.4\,s on a hosted database. The sustainability plan proposes organisation subscriptions, a student plan, university licences, optional visibility and analytics add-ons, and grant funding, with a break-even point of about 20 Pro subscribers or one university licence plus six Pro subscribers under stated assumptions.
 \end{abstract}
 
 \begin{keywords}
-Career platform, domain-driven design, explainable matching, internship management, payment gateway, subscription billing, responsive web design, software architecture.
+Career platform, case study, domain-driven design, explainable matching, internship management, project report, subscription billing, sustainability plan, responsive web design, software requirements.
 \end{keywords}
 
 \titlepgskip=-15pt
 \maketitle
 
-\PARstart{Y}{outh} unemployment in Uganda is not only a question of the number of available jobs. It is also a question of information, verification, and trust. A student may be qualified for an internship but never see the advertisement; an employer may receive dozens of applications but lack the time to verify transcripts and references; a university placement office may be accountable for outcomes without a reliable view of where its students applied. These problems are compounded by fragmented tools: notice boards, spreadsheets, messaging groups, and generic job boards that treat internships and early-career roles as the same product.
+\PARstart{T}{his} report documents BrighterWorks, a career platform built to connect students, graduates, employers, and universities through one verified workflow. It is a project report: it explains what was built, why it was built, how it works, how it was tested, and how it can be operated and funded after the project ends. The report is intended for three audiences. The supervisor and examiners will find the requirements, design decisions, verification evidence, and limitations. A future developer will find the architecture, data model, API outline, and developer guide. A university or investor will find the case study, operating model, and sustainability plan.
 
-BrighterWorks was built to address this gap as a single platform with two first-class portals. The \emph{Internship Portal} serves students, recent graduates, universities, NGOs, government agencies, and companies. The \emph{Jobs Portal} serves job seekers and employers hiring for entry-level and early-career roles. Both portals share authentication, organisations, profiles, documents, notifications, applications, career support, and platform administration, but they keep separate navigation and separate opportunity models. This separation matters: an internship is not simply a job with a different label. It has eligibility rules, academic documents, learning outcomes, supervision, and institutional accountability.
+BrighterWorks began from a practical observation. Youth unemployment in Uganda is not only a shortage of jobs; it is also a problem of information, verification, and trust. A student may be qualified for an internship but never see the advertisement. An employer may receive dozens of applications but lack the time to verify transcripts and references. A placement office may be accountable for outcomes without a reliable view of where its students applied. The existing tools---notice boards, spreadsheets, messaging groups, and generic job boards---were not designed for this workflow.
 
-The project also had to be operable as a real service rather than a demonstration. That requirement shaped the architecture. Employers must be able to publish opportunities and pay for plans; students must be able to apply within a free allowance and upgrade when needed; administrators must be able to review postings, verify documents, inspect payers, and export reports. Each of these flows crosses the boundary between a user interface, an application service, a database transaction, and an external payment provider. The design therefore combines a layered domain model with explicit ports and adapters, server-authoritative pricing, and a shared client state that reflects the authoritative subscription immediately after an upgrade.
+The platform therefore has two first-class portals. The \emph{Internship Portal} serves students, recent graduates, universities, NGOs, government agencies, and companies. The \emph{Jobs Portal} serves job seekers and employers hiring for entry-level and early-career roles. Both portals share authentication, organisations, profiles, documents, notifications, applications, career support, and platform administration, but they keep separate navigation and separate opportunity models. This separation matters: an internship is not simply a job with a different label. It has eligibility rules, academic documents, learning outcomes, supervision, and institutional accountability.
+
+The report also treats operation as part of the project. A demonstration can ignore billing, permissions, reporting, and recovery; a service cannot. Employers must be able to publish opportunities and pay for plans. Students must be able to apply within a free allowance and upgrade when needed. Administrators must be able to review postings, verify documents, inspect payers, and export reports. Each of these flows crosses the boundary between a user interface, an application service, a database transaction, and an external payment provider. The design therefore combines a layered domain model with explicit ports and adapters, server-authoritative pricing, and shared client state that reflects the authoritative subscription immediately after an upgrade.
 
 \section{Introduction}
+\label{sec:intro}
 
-\subsection{Motivation and Context}
+\subsection{Background and Context}
 
 Sub-Saharan Africa has the youngest population in the world, yet many graduates enter the labour market without the social capital that informal hiring depends on \cite{ilo2022}. In Uganda, internships are frequently arranged through personal contacts or short-lived announcements, and small organisations rarely have applicant-tracking software. The result is a double mismatch: students cannot find relevant opportunities, and employers cannot find candidates whose skills, course, and academic standing fit the role.
 
@@ -73,52 +77,169 @@ Existing platforms partially address discovery. LinkedIn and generic job boards 
 
 \subsection{Problem Statement}
 
-The project addresses four connected problems:
+The project addresses five connected problems:
+
 \begin{enumerate}
 \item \textbf{Fragmented discovery.} Students, graduates, and employers use disconnected channels, so opportunities and candidates are invisible to one another.
 \item \textbf{Opaque matching.} A single relevance score does not help a student understand why a role was recommended or what to improve.
 \item \textbf{Weak billing integrity.} Plan changes, invoices, and payments are often handled in the browser, which permits price tampering and leaves administrators without an auditable ledger.
 \item \textbf{Limited operational visibility.} Administrators cannot easily inspect a payer's plan, usage, invoices, and transactions, and reports become slow as data grows.
+\item \textbf{No sustainability model.} Student projects often stop at demonstration. A platform that depends on volunteer maintenance cannot keep serving students after the project is graded.
 \end{enumerate}
 
-\subsection{Contributions}
+\subsection{Objectives}
 
-This work makes the following contributions:
+The project had six objectives:
+
+\begin{enumerate}
+\item Build a dual-portal platform that shares identity, organisations, documents, and billing while preserving distinct internship and jobs workflows.
+\item Implement an explainable matching model that reports matched and missing skills, course fit, grade fit, and availability fit.
+\item Implement server-authoritative subscription billing with invoices, an append-only transaction ledger, idempotent webhooks, and immediate plan promotion.
+\item Provide an administrative console for review, verification, payer drill-down, and on-demand reports.
+\item Verify the system with automated tests, type checking, and browser sessions at desktop and mobile widths.
+\item Define a sustainability plan that explains the revenue model, cost structure, break-even point, risks, and growth path.
+\end{enumerate}
+
+\subsection{Scope and Delimitations}
+
+The project covers the full journey from opportunity publication to application decision, including billing and administration. It does not cover payroll, visa processing, background checks performed by third parties, video interviewing, or a native mobile application. The pilot is English-only and uses Ugandan shillings and US dollars. Live card acquiring requires production Flutterwave credentials; the development environment exercises an in-app sandbox with the same invoice and ledger semantics. The case study is a process evaluation, not a controlled trial of hiring outcomes.
+
+\subsection{Methodology and Project Management}
+
+The project followed an incremental, test-first process rather than a single big-bang delivery. Each iteration selected a vertical slice---for example, ``an employer can publish a posting and an administrator can approve it''---and carried it through the domain, application, API, interface, and tests. A slice was considered complete only when it ran end to end and the regression suite passed. This kept the system demonstrable at every stage and made the final report a description of working software rather than a plan.
+
+The tools were chosen to keep the feedback loop short: Git for version control, Next.js and React for the client, FastAPI and SQLAlchemy for the server, PostgreSQL on Neon for production data, SQLite for tests, and Flutterwave in sandbox mode for payments. The report itself is built with XeLaTeX and Tectonic so that it can be regenerated from source.
+
+The student developer was responsible for analysis, design, implementation, testing, and documentation. The supervisor reviewed scope and progress and challenged weak assumptions. The placement office, employers, and student reviewers supplied requirements and feedback during walkthroughs. The work was planned in two-week blocks: requirements and case study; domain model and API; public site and dashboards; matching, billing, and administration; testing and hardening; and documentation and sustainability. A risk register was reviewed at each block boundary. The main risks---scope growth, payment integration, and report latency---were retired early by narrowing the release, using a gateway port with a sandbox, and measuring queries before optimising.
+
+\subsection{Report Organisation}
+
+Section~\ref{sec:team} lists the project team and the deployed system links. Section~\ref{sec:case} presents the case study. Section~\ref{sec:requirements} states the stakeholders, functional requirements, non-functional requirements, constraints, and priorities. Section~\ref{sec:design} describes the architecture, domain model, use cases, data design, and API. Section~\ref{sec:implementation} covers the implemented workflows, matching, billing, and responsive design. Section~\ref{sec:evaluation} reports testing and evaluation. Section~\ref{sec:sustainability} presents the sustainability plan. Section~\ref{sec:security} covers security and privacy, Section~\ref{sec:operations} covers operations and maintenance, Section~\ref{sec:discussion} discusses limitations, and Section~\ref{sec:conclusion} concludes. The appendices contain a developer guide, a user manual, a traceability matrix, and a list of abbreviations.
+
+\section{Project Team and Deliverables}
+\label{sec:team}
+
+BrighterWorks was developed by the project team listed in Table~\ref{tab:team}. The deployed API and the source repository are listed in Table~\ref{tab:links}; both links are clickable in the electronic version of this report. The API exposes interactive documentation at \texttt{/docs}, and the repository contains the Next.js client, the FastAPI server, the test suite, and the seed data used in the case study.
+
+\begin{table}[!t]
+\caption{Project Team}
+\label{tab:team}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}p{0.7cm}>{\raggedright\arraybackslash}p{3.3cm}p{1.4cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Group & Name & Student No. & Registration No. \\
+\midrule
+\multirow{4}{*}{8} & SSEREMBA EMMANUEL WILLIAM & 2400711336 & 24/U/11336/PS \\
+ & AYEBARE ATUHAIRE EUNICE & 2400704071 & 24/U/04071/PS \\
+ & MIREMBO AIDAH & 2400706836 & 24/U/06836/PS \\
+ & MUHEREZA PIUS & 2400707101 & 24/U/07101/EV \\
+\addlinespace
+\multirow{3}{*}{24} & AROBA JOSEPH & 2400703646 & 24/U/03646/EV \\
+ & KINDA KELSEY NALUWAFU & 2400705862 & 24/U/05862/PS \\
+ & NALUYIMA PAULINE OLIVER & 2400708847 & 24/U/08847/PS \\
+\addlinespace
+\multirow{2}{*}{25} & NANTALE CECILIA & 2400724555 & 24/U/24555/PS \\
+ & AKANDWANAHO JONAN RWANGOGA & 2400703053 & 24/U/03053/PS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!t]
+\caption{Deployed System and Source Links}
+\label{tab:links}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}p{2.1cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Component & Link \\
+\midrule
+Backend API & \href{https://global-inetrnship.onrender.com}{\textcolor{blue!65!black}{\texttt{global-inetrnship.onrender.com}}} \\
+API documentation & \href{https://global-inetrnship.onrender.com/docs}{\textcolor{blue!65!black}{\texttt{global-inetrnship.onrender.com/docs}}} \\
+Front end and source code & \href{https://github.com/RWANGOGA/Global-inetrnship}{\textcolor{blue!65!black}{\texttt{github.com/RWANGOGA/}}}\newline \href{https://github.com/RWANGOGA/Global-inetrnship}{\textcolor{blue!65!black}{\texttt{Global-inetrnship}}} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Case Study: Makerere University Placement Office}
+\label{sec:case}
+
+\subsection{Case Setting}
+
+Makerere University is Uganda's largest university, with a placement office that coordinates internships across colleges and programmes. The office receives opportunities from companies, NGOs, and government agencies, matches them to students, verifies academic documents, and reports on placements. The case study follows one internship cycle with three participating organisations---Lumen Labs, Northline, and Kampala Capital City Authority---and a group of third-year Computer Science students. The pilot dataset used in this report contains 22 placements, 93 placement slots, 11 employers, 16 students on placement, and 627 candidate profiles. The study documents how one internship is published, matched, applied for, verified, and reported. It is a descriptive case study based on the seeded pilot data and walkthrough sessions; it is not a controlled experiment.
+
+\subsection{The Existing Process}
+
+Before BrighterWorks, the process depended on disconnected tools. Opportunities arrived by e-mail, WhatsApp, and printed notices. A placement officer re-typed each opportunity into a spreadsheet and forwarded it to students. Students queued for notices or relied on word of mouth. Employers received applications by e-mail, read CVs by hand, and asked the office to confirm transcripts and student status. Application status lived in personal inboxes and a shared spreadsheet. Monthly reports were compiled by copying rows into a spreadsheet, which took days and was difficult to audit. There was no reliable record of who changed a status, when a document was verified, or whether an employer had paid for a plan.
+
+The consequences were predictable. Good opportunities reached only the students who happened to see the notice. Employers spent time on ineligible applications. The placement office could not answer basic questions---how many students applied, how many were shortlisted, which organisations hired---without manual work. Billing, where it existed at all, was ad hoc.
+
+\subsection{The Proposed Process}
+
+BrighterWorks replaces the spreadsheet with a shared workflow:
+
+\begin{enumerate}
+\item An employer creates an organisation account and chooses a plan.
+\item The employer publishes an internship with duties, eligibility, required documents, stipend, deadline, and slots.
+\item An administrator reviews the posting and approves or rejects it with a reason.
+\item The approved posting appears in the public catalogue and in the matching engine.
+\item A student completes a profile, adds skills with a confidence level, and uploads documents.
+\item The student sees a ranked list with matched skills, missing skills, and fit flags, then applies with an application pack.
+\item The employer reviews applicants, inspects profiles and verified documents, and updates the application stage.
+\item The administrator records the placement and generates a report for the date range.
+\item The billing ledger records the employer's invoice and transaction; the student's usage is metered against the plan allowance.
+\end{enumerate}
+
+\subsection{Walkthrough: One Internship Cycle}
+
+Amina Nakato is a third-year Computer Science student at Makerere University with a CGPA of 3.8. She has used React, TypeScript, and SQL in course projects. She signs in, completes her profile, and rates React and TypeScript as advanced and SQL as intermediate. She uploads her transcript and CV.
+
+Lumen Labs, a software company on the Pro plan, publishes a \emph{Product Design Intern} placement. The posting requires Computer Science or a related course, a CGPA of at least 3.0, React, TypeScript, and Git, and offers UGX~900,000 per month for six months. The administrator reviews the posting, confirms that the organisation is verified and the stipend is stated, and approves it.
+
+The matcher scores the placement for Amina. Her React and TypeScript skills are fully counted, SQL is not required, and Git is missing. The result shows a high score, the matched skills, the missing skill, course fit, and grade fit. Amina opens the explanation, sees that Git is the only gap, and adds it to her profile after a short course. She applies with a statement, her transcript, and her CV.
+
+Lumen Labs sees the application in its applicant list. The employer opens Amina's profile, sees the verified transcript, shortlists her, and moves the application through review and interview to offer. The placement office sees the outcome in its dashboard and exports a placement report. Lumen Labs downloads its invoice and sees the transaction in the billing panel. Amina remains within the free application allowance; if she exceeds it, the interface offers Student Plus or a per-application overage.
+
+\subsection{Outcomes and Observations}
+
+Table~\ref{tab:casestudy} summarises the process differences observed during the walkthrough. The important change is not a single number but the removal of re-typing and the creation of a shared record.
+
+\begin{table}[!t]
+\caption{Case Study: Process Before and After}
+\label{tab:casestudy}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{2.05cm}XX@{}}
+\toprule
+Dimension & Before & With BrighterWorks \\
+\midrule
+Publishing & 3--5 days by e-mail or notice board & Minutes, after administrator review \\
+Screening & Manual CV reading & Ranked applicants with matched and missing skills \\
+Verification & Physical documents and e-mail confirmations & Uploaded, tracked, and administrator-verified \\
+Tracking & Shared spreadsheet and personal inboxes & Status pipeline with a recorded history \\
+Reporting & Days of manual compilation & On demand, about 1.4\,s on the hosted database \\
+Billing & Ad hoc, no ledger & Invoice and append-only transaction ledger \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Three observations stood out. First, employers valued eligibility filters more than application volume; a short list of qualified candidates was worth more than a long list. Second, students used the missing-skill explanation as a study plan, which changed the conversation from ``why was I rejected?'' to ``what should I learn next?''. Third, the placement office valued the audit trail as much as the dashboard: being able to show who approved a posting and when a document was verified reduced disputes.
+
+\subsection{Lessons from the Case}
+
 \begin{itemize}
-\item A dual-portal architecture that shares identity, organisations, profiles, documents, and billing while preserving distinct internship and jobs workflows.
-\item An explainable matching model with per-opportunity weights, skill-confidence scaling, and explicit feedback on matched and missing skills.
-\item A subscription and payment design with server-side prices, invoice-first charging, an immutable transaction ledger, idempotent webhooks, and immediate plan promotion in shared client state.
-\item A responsive administrative console with payer drill-down and on-demand reports whose query strategy reduces hosted-database latency by an order of magnitude.
-\item A documented, test-first implementation with 247 automated tests and browser-based verification at desktop and mobile widths.
+\item \textbf{The university is the adoption gateway.} Students and employers join because the placement office endorses the platform. A pure marketplace launch would be much slower.
+\item \textbf{Mobile and low bandwidth are requirements, not enhancements.} Many students access the platform on inexpensive phones with intermittent data.
+\item \textbf{Verification is the trust feature.} Employers will pay for a shortlist they can trust; document verification is therefore part of the product, not an administrative afterthought.
+\item \textbf{Explainability changes behaviour.} A score alone invites complaints; matched and missing skills invite improvement.
+\item \textbf{Local payment methods matter.} Mobile money is more familiar than cards for many students and small employers.
 \end{itemize}
 
-\subsection{Organisation}
-
-Section~\ref{sec:related} reviews related work. Section~\ref{sec:requirements} presents actors and requirements. Section~\ref{sec:architecture} describes the architecture and domain model. Section~\ref{sec:implementation} covers the implementation of the main workflows. Sections~\ref{sec:matching} and~\ref{sec:billing} detail matching and billing. Section~\ref{sec:admin} discusses administration and reporting, Section~\ref{sec:security} covers security, and Section~\ref{sec:evaluation} evaluates the system. Section~\ref{sec:discussion} discusses limitations, and Section~\ref{sec:conclusion} concludes.
-
-\section{Related Work}
-\label{sec:related}
-
-\subsection{Career and Placement Platforms}
-
-Commercial job boards optimise for reach and keyword search. They generally assume a professional CV, do not verify academic documents, and do not distinguish internships from entry-level employment. University placement systems, by contrast, model eligibility and institutional approval but are often confined to one campus and lack employer billing. BrighterWorks combines the reach of a public catalogue with the workflow depth of a placement office, and it treats the jobs portal as a peer product rather than an afterthought.
-
-\subsection{Explainable Matching}
-
-Recommendation systems commonly rank items by a learned or heuristic score. In a career context, a score without an explanation is difficult to act on: a student cannot tell whether a low rank reflects missing skills, an ineligible course, or a grade threshold. Research on skill matching emphasises taxonomy normalisation and proficiency rather than binary skill presence \cite{cappelli2015,oecd2017}. BrighterWorks follows this direction with a transparent linear model whose components are exposed to the user. The model is deliberately simple and auditable; it can be replaced by a learned ranker behind the same domain interface.
-
-\subsection{Subscription Billing and Payment Gateways}
-
-Subscription systems require more than a checkout button. They need a plan catalogue, entitlements, invoices, payment attempts, refunds, and an audit trail. Payment service providers expose different APIs, currencies, and webhook formats, so applications benefit from a gateway abstraction \cite{fowler2002}. PCI DSS guidance further requires that card data be kept out of scope wherever possible \cite{pci2024}. BrighterWorks therefore uses hosted checkout in production and a non-sensitive sandbox summary in development, while the server remains the only authority on prices and entitlements.
-
-\subsection{Architectural Patterns}
-
-Domain-driven design separates the ubiquitous language and business rules from persistence and delivery mechanisms \cite{evans2003,vernon2013}. Clean architecture and hexagonal architecture make dependencies point inward through ports and adapters \cite{martin2017}. BrighterWorks applies these ideas pragmatically: the domain layer contains pure matching, billing, placement, and identity logic; application services orchestrate use cases; infrastructure implements repositories and gateways; and the presentation layer exposes a versioned HTTP API.
-
-\section{System Analysis and Requirements}
+\section{Requirements Analysis}
 \label{sec:requirements}
 
-\subsection{Actors and Roles}
+\subsection{Stakeholders and Actors}
 
 Table~\ref{tab:actors} summarises the actors and their primary capabilities. A user has exactly one role at a time, and the role determines the dashboard, navigation, and permitted API operations. Organisation-scoped operations additionally check that the authenticated user belongs to the organisation that owns the resource.
 
@@ -142,38 +263,103 @@ Platform administrator & Approve or reject postings, verify documents, manage us
 
 \subsection{Functional Requirements}
 
-The requirements were elicited from the placement office, a small software company, and a group of third-year students, and documented in the spirit of IEEE Std 830 \cite{ieee830}. They are grouped as follows.
+The requirements were elicited from the placement office, a small software company, and a group of third-year students, and documented in the spirit of IEEE Std 830 \cite{ieee830}. Tables~\ref{tab:fr1} and~\ref{tab:fr2} list them with an identifier and a MoSCoW priority: M (must), S (should), and C (could).
 
-\textbf{Identity and access.} Register, sign in, restore a session, and restrict every operation by role and organisation. Passwords are hashed; tokens expire.
+\begin{table}[!t]
+\caption{Functional Requirements (1--12)}
+\label{tab:fr1}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{1.05cm}Xc@{}}
+\toprule
+ID & Requirement & Pri. \\
+\midrule
+FR-01 & Register, sign in, restore a session, and sign out securely. & M \\
+FR-02 & Enforce role-based access for student, employer, university, and administrator. & M \\
+FR-03 & Scope organisation operations to the authenticated user's organisation. & M \\
+FR-04 & Browse and filter internships by course, location, mode, duration, stipend, and status. & M \\
+FR-05 & Browse and filter entry-level jobs by role, location, mode, and salary. & M \\
+FR-06 & Show opportunity detail with duties, eligibility, documents, deadline, and organisation. & M \\
+FR-07 & Maintain a student profile with course, year, CGPA, university, and skills with confidence. & M \\
+FR-08 & Upload, replace, and track the verification status of student documents. & M \\
+FR-09 & Build a reusable application pack with a statement, attachments, and target roles. & S \\
+FR-10 & Apply, withdraw, and follow each application through its stages. & M \\
+FR-11 & Create and edit postings with eligibility rules, slots, stipend, and deadline. & M \\
+FR-12 & List applicants per posting and inspect profiles, documents, and status. & M \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\textbf{Discovery.} List internships and jobs with filters for course, location, mode, duration, stipend, and status. A detail view shows duties, requirements, documents, eligibility, and organisation information.
-
-\textbf{Student workflow.} Maintain a profile (course, year, CGPA, university, skills with confidence), upload and track documents, generate an application pack, apply, withdraw, and follow each application through its stages.
-
-\textbf{Employer workflow.} Create and edit postings, see applicants per posting, inspect profiles and documents, update application status, and monitor plan usage.
-
-\textbf{Matching.} Return ranked opportunities with a score, matched skills, missing skills, course fit, grade fit, and availability fit. The same explanation must be available in the student dashboard and the public catalogue.
-
-\textbf{Billing.} Present plans and entitlements, create a server-priced invoice, collect a payment through a gateway, record a transaction, activate the plan immediately, and expose invoices and transactions to the payer and to administrators.
-
-\textbf{Administration.} Review the posting queue, verify or reject documents, inspect platform metrics, drill into any payer, and generate placement, application, hire, and verification reports as tables or CSV.
+\begin{table}[!t]
+\caption{Functional Requirements (13--24)}
+\label{tab:fr2}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{1.05cm}Xc@{}}
+\toprule
+ID & Requirement & Pri. \\
+\midrule
+FR-13 & Review the posting queue and approve or reject with a recorded reason. & M \\
+FR-14 & Verify or reject uploaded documents against declared identity and programme. & M \\
+FR-15 & Return ranked opportunities with score, matched and missing skills, and fit flags. & M \\
+FR-16 & Present plans, entitlements, and usage counters for organisations and students. & M \\
+FR-17 & Create a server-priced invoice, collect payment, and record a transaction. & M \\
+FR-18 & Verify webhook signatures and settle duplicate events idempotently. & M \\
+FR-19 & Let administrators drill into any payer's plan, usage, invoices, and transactions. & S \\
+FR-20 & Generate placement, application, hire, and verification reports with CSV export. & S \\
+FR-21 & Notify users of status changes, deadlines, and payment outcomes. & C \\
+FR-22 & Give universities oversight of their students' applications and outcomes. & S \\
+FR-23 & Record an audit log of administrative decisions and billing events. & S \\
+FR-24 & Search and export users and placements from the administrative console. & C \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \subsection{Non-Functional Requirements}
 
-\textbf{Correctness.} Billing operations must be atomic and idempotent. A repeated webhook must not double-charge or double-extend a subscription.
+Table~\ref{tab:nfr} states the quality requirements and how each is verified. The targets are deliberately measurable so that acceptance is not a matter of opinion.
 
-\textbf{Performance.} Public catalogue responses should remain usable on a hosted database; administrative reports should complete within a few seconds; payer drill-down should not block the page.
+\begin{table}[!t]
+\caption{Non-Functional Requirements}
+\label{tab:nfr}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{1.15cm}Xp{3.05cm}@{}}
+\toprule
+ID & Requirement & Target / verification \\
+\midrule
+NFR-01 & Authentication and authorisation are enforced on the server. & bcrypt, JWT 24\,h, role checks; integration tests \\
+NFR-02 & Full card numbers and CVCs never reach the server. & Hosted checkout or sandbox summary; code review \\
+NFR-03 & Catalogue and reports remain responsive on a hosted database. & Catalogue $<$1\,s; reports $<$3\,s warm \\
+NFR-04 & The service is available during working hours. & 99.5\% monthly; health checks \\
+NFR-05 & The API scales horizontally as usage grows. & Stateless containers; database indexes \\
+NFR-06 & The interface is usable on a small phone. & 390\,px width; no page overflow; browser sessions \\
+NFR-07 & Accessibility is designed in, not retrofitted. & WCAG 2.1 AA target; keyboard, focus, labels, contrast \\
+NFR-08 & The codebase remains maintainable by a small team. & Layered design, ports, 247 tests, strict TypeScript \\
+NFR-09 & The system is portable across environments. & PostgreSQL in production; SQLite in tests; containers \\
+NFR-10 & Personal data is minimised and protected. & Uganda DPA 2019; retention and access policy \\
+NFR-11 & Billing and administrative actions are auditable. & Append-only ledger; decision log \\
+NFR-12 & The platform supports local currency and future localisation. & UGX and USD; English first, translation-ready \\
+NFR-13 & Operating cost stays within an early-stage budget. & Under \$600 per month at launch \\
+NFR-14 & Data can be recovered after a failure. & RPO 24\,h; RTO 4\,h; restore drill \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\textbf{Security.} Card numbers and CVCs must never reach the application server. Webhooks must be authenticated. Authorisation must be enforced on the server, not only in the interface.
+\subsection{Constraints and Assumptions}
 
-\textbf{Usability.} The public site and dashboards must remain usable at 390\,px width. Tables may scroll inside their panel, but the page itself must not overflow.
+\textbf{Constraints.} Each account has one role. Production payments use Flutterwave hosted checkout; the development sandbox must not store card data. The pilot is English-only. There is no native mobile application; the web client must work as a responsive site and a future progressive web app. The team is small, so the architecture must favour boring, well-understood technology. The budget is a low-cost cloud deployment.
 
-\textbf{Maintainability.} Business rules belong in the domain layer, external services behind ports, and each feature must be covered by tests before it is considered complete.
+\textbf{Assumptions.} Users have smartphones and intermittent internet access. Universities can supply student records or verify them manually. Employers will pay for unlimited placements and verified candidates if the time saving is demonstrable. Flutterwave supports Ugandan shillings and mobile money. The hosted database round trip is roughly 100--200\,ms, which dominates report latency.
 
-\section{Architecture and Design}
-\label{sec:architecture}
+\subsection{Prioritisation}
 
-\subsection{Layered Architecture}
+The must-have set is identity, catalogue, student and employer workflows, matching, billing, and administrative review. The should-have set is reports, payer drill-down, the application pack, university oversight, and the audit log. The could-have set is notifications, localisation, and advanced analytics. The won't-have set for this release is payroll, visa processing, native applications, and video interviewing. This prioritisation kept the first release small enough to test thoroughly while still covering the complete internship cycle.
+
+\section{System Analysis and Design}
+\label{sec:design}
+
+\subsection{Architectural Overview}
 
 Fig.~\ref{fig:architecture} shows the system architecture. The client is a single-page Next.js/React application \cite{nextjs,react}. It renders the public site and the role-based dashboards, keeps session and catalogue state in a React context, and calls a typed API boundary. The server is a FastAPI application \cite{fastapi} mounted at \texttt{/api}. Requests pass through routers, application services, domain rules, and repository or gateway adapters. PostgreSQL, hosted on Neon \cite{neon} and accessed through SQLAlchemy \cite{sqlalchemy}, is the system of record. A payment gateway is reached only through the \texttt{PaymentGateway} port.
 
@@ -259,13 +445,68 @@ Fig.~\ref{fig:datamodel} shows the core entities. A \texttt{User} belongs to an 
 \label{fig:datamodel}
 \end{figure*}
 
+\subsection{Key Use Cases}
+
+Table~\ref{tab:usecases} lists the primary use cases. Each use case is implemented as an application service and covered by at least one integration test.
+
+\begin{table}[!t]
+\caption{Primary Use Cases}
+\label{tab:usecases}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{1.0cm}p{2.35cm}X@{}}
+\toprule
+ID & Actor & Outcome \\
+\midrule
+UC-01 & All & Register, sign in, restore a session, or sign out. \\
+UC-02 & Employer & Publish or edit an opportunity; it enters the review queue. \\
+UC-03 & Administrator & Approve or reject a posting with a recorded reason. \\
+UC-04 & Student & Maintain a profile and skills; become matchable. \\
+UC-05 & Student & Apply with an application pack and track the stages. \\
+UC-06 & Employer & Shortlist, interview, and decide on an applicant. \\
+UC-07 & Administrator & Verify or reject a student document. \\
+UC-08 & Employer / student & Upgrade a plan and receive an invoice and transaction. \\
+UC-09 & Administrator & Drill into a payer's plan, usage, invoices, and transactions. \\
+UC-10 & Administrator & Generate and export a report for a date range. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Data Design}
+
+Table~\ref{tab:data} is a compact data dictionary. The full schema is defined in SQLAlchemy models and mirrored by Pydantic schemas at the API boundary.
+
+\begin{table}[!t]
+\caption{Data Dictionary}
+\label{tab:data}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{1.85cm}Xp{3.25cm}@{}}
+\toprule
+Entity & Purpose & Key fields \\
+\midrule
+User & Identity and role & id, email, role, org\_id, password\_hash \\
+Organisation & Employer or university & id, name, type, verified \\
+Placement & Internship & id, org\_id, title, course, CGPA, skills, stipend, status \\
+Job & Entry-level role & id, org\_id, title, mode, salary, status \\
+StudentProfile & Eligibility and matching & user\_id, course, year, CGPA, university, skills \\
+Application & Workflow & id, placement\_id, student\_id, status, stage \\
+StudentDocument & Verification & id, student\_id, type, status, file \\
+Subscription & Entitlements & id, owner\_id, plan, cycle, period, status \\
+Invoice & Charge & id, subscription\_id, amount, currency, status \\
+Transaction & Ledger & id, invoice\_id, gateway, reference, amount, status \\
+StudentUsage & Metering & student\_id, period, count \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \subsection{API Design and Client State}
 
-The API is versioned under \texttt{/api} and grouped by capability: authentication, placements, jobs, organisation, applications, documents, matching, advisor, billing, webhooks, and administration. Request and response schemas are explicit Pydantic models; the client mirrors them in TypeScript and converts between snake case and camel case at the boundary. Errors use consistent HTTP status codes and human-readable detail strings.
+The API is versioned under \texttt{/api} and grouped by capability: authentication, placements, jobs, organisation, applications, documents, matching, advisor, billing, webhooks, and administration. Request and response schemas are explicit Pydantic models; the client mirrors them in TypeScript and converts between snake case and camel case at the boundary. Errors use consistent HTTP status codes and human-readable detail strings. Appendix~\ref{app:developer} lists the principal endpoints.
 
 Client state is centralised in \texttt{AppContext}. It holds the session, the active portal, the catalogue, the current user's applications, documents, resume, recommendations, and the subscription. The subscription is the single source of truth for plan-dependent UI. When a checkout completes, the authoritative subscription returned by the server is pushed into context through \texttt{applySubscription}; when a dashboard mounts, \texttt{refreshSubscription} reconciles it. This avoids the common failure in which a successful payment is followed by a stale ``Free'' badge until the page is reloaded.
 
-\subsection{Deployment}
+\subsection{Deployment Architecture}
 
 The reference deployment runs the API as a container on Render and the front end as a Next.js build. PostgreSQL is hosted on Neon. Configuration is supplied through environment variables; secrets are never committed. CORS is restricted to the front-end origin. The same codebase runs locally with SQLite for tests, which keeps the test suite fast and deterministic.
 
@@ -348,32 +589,10 @@ The administrative console provides an overview of platform metrics, a review qu
 \label{fig:admin}
 \end{figure*}
 
-\subsection{Responsive Design}
-
-The interface is designed for small phones first at the component level and then enhanced for desktop. Navigation collapses into an off-canvas drawer; cards stack; forms become single-column; and wide tables scroll inside their panel rather than forcing the page to overflow. A stacked card layout is available for tables that are unreadable when merely scrolled. Fig.~\ref{fig:mobile} shows the public home page and the administrative reports view at 390\,px.
-
-\begin{figure}[!t]
-\centering
-\begin{minipage}[t]{0.48\columnwidth}
-\centering
-\includegraphics[width=\linewidth]{figures/mobile-home.png}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.48\columnwidth}
-\centering
-\includegraphics[width=\linewidth]{figures/mobile-admin-reports.png}
-\end{minipage}
-\caption{Mobile layout at 390\,px. (a) Public home. (b) Administrative reports with horizontally scrollable table content contained inside the panel.}
-\label{fig:mobile}
-\end{figure}
-
-\section{Explainable Skills Matching}
+\subsection{Explainable Skills Matching}
 \label{sec:matching}
 
-\subsection{Skill Taxonomy and Confidence}
-
 Skills are normalised against a controlled taxonomy so that ``React.js'', ``ReactJS'', and ``React'' resolve to the same requirement. A student may rate each skill as beginner, intermediate, or advanced. The matcher treats an unrated skill as fully counted, which preserves compatibility with older profiles, while rated skills scale their contribution.
-
-\subsection{Scoring Model}
 
 Let $R$ be the set of required skills for an opportunity, $M \subseteq R$ the skills the student has, and $c(s)\in\{1,2,3\}$ the confidence for skill $s$. The confidence weight is
 \begin{equation}
@@ -394,8 +613,6 @@ S=100\left(0.60C+0.25F_c+0.15F_g\right).
 \end{equation}
 Gigs use $S=100(0.80C+0.20F_a)$, where $F_a$ indicates remote availability, and entry-level roles use $S=100(0.50C+0.30F_c+0.20F_g)$. The weights live in a \texttt{MatchingPolicy} value object that validates that they are non-negative and sum to one. A different policy can be injected without changing the scoring function, which keeps the design open for extension and closed for modification.
 
-\subsection{Explainability and Feedback}
-
 Every result carries the score, the matched skills, the missing skills, and the three fit flags. The interface surfaces the missing skills as actionable gaps and explains why a role is eligible or ineligible. This turns the ranking from a black box into a study plan: a student can see that a role requires SQL and Git, and can add or practise those skills before the next application. The same explanation is returned by the API and rendered in the student dashboard, so the public catalogue and the authenticated experience cannot disagree.
 
 \begin{table}[!t]
@@ -414,10 +631,8 @@ Entry-level & 0.50 & 0.30 & 0.20 (grade) \\
 \end{tabular}
 \end{table}
 
-\section{Subscription Billing and Payments}
+\subsection{Subscription Billing and Payments}
 \label{sec:billing}
-
-\subsection{Plans and Entitlements}
 
 Table~\ref{tab:plans} lists the plans. Prices are stored in cents on the server and are never accepted from the client. Entitlements are derived from the plan: placement limits for organisations, application allowances for students, and feature flags for analytics, talent search, and priority review. Enterprise pricing is quoted manually and therefore cannot be self-served.
 
@@ -438,15 +653,9 @@ Student Plus & \$10 & -- & 60 applications; overage at \$0.50. \\
 \end{tabularx}
 \end{table}
 
-\subsection{Domain Model and Ledger}
-
 The billing aggregate consists of a subscription, invoices, transactions, and student usage. An invoice records the amount, currency, period, status, and line items. A transaction is an append-only record of an attempt to settle an invoice; it stores the gateway, gateway reference, amount, status, and a non-sensitive payment summary. The summary may contain the method, card brand, last four digits, cardholder name, expiry, mobile-money network, and phone last four, but never the full card number or CVC. This gives administrators a useful receipt while keeping the system out of PCI scope.
 
-\subsection{Payment Gateway Port}
-
 All providers implement the \texttt{PaymentGateway} port: create customer, create subscription, cancel subscription, create invoice, finalise invoice, pay invoice, create payment method, verify webhook signature, handle webhook, list supported currencies, and calculate fees. Development uses an in-memory mock that simulates success, failure, pending, and webhook events. Production uses Flutterwave hosted checkout \cite{flutterwave}. Because the application depends on the port rather than a provider SDK, a second provider can be added without touching billing rules.
-
-\subsection{Checkout, Sandbox, and Hosted Flow}
 
 The checkout flow is invoice-first. The client requests a checkout for a plan and cycle; the server validates the plan, computes the amount from its own price table, creates an invoice, creates a pending transaction, and returns the payment instructions. In development and test, the client shows an in-app sandbox form. Card numbers are validated in the browser with the Luhn check \cite{luhn1960}, expiry validation, and CVC length checks; only the non-sensitive summary is sent to the API. In production, the same endpoint returns a hosted checkout URL, so no card data touches the application server. Fig.~\ref{fig:payment} summarises the flow.
 
@@ -472,18 +681,11 @@ The checkout flow is invoice-first. The client requests a checkout for a plan an
 \label{fig:payment}
 \end{figure}
 
-\subsection{Webhooks, Idempotency, and Immediate Promotion}
-
 Webhook handlers verify the provider signature before parsing the payload. The amount is taken from the stored invoice, not from the request body. Each event is keyed by the gateway and the gateway event or transaction identifier; a duplicate event finds the existing transaction and returns success without charging again. Invoice status, transaction status, and subscription period are updated in one database transaction. When the API returns the updated subscription, the client calls \texttt{applySubscription}. The sidebar, plan badge, and placement limits therefore change immediately, without a reload or a new sign-in. This behaviour was verified for a Free employer upgrading to Pro and for a student upgrading to Student Plus.
 
-\section{Administration and Reporting}
-\label{sec:admin}
-
-\subsection{Report Generation}
+\subsection{Administration and Reporting}
 
 Administrators can generate placement, application, hire, and verification reports for a date range, preview them in the console, and export them as CSV. Reports are computed on demand from grouped queries rather than by loading every row and aggregating in Python. The API returns summary counts, grouped series, and a bounded preview. This keeps the response size predictable and allows the interface to show a loading state, an empty state, and a recoverable error state.
-
-\subsection{Payer Drill-Down}
 
 The billing console lists organisations and students with plan, usage, and status. Selecting ``View profile'' opens a modal immediately with a loading body while a targeted request fetches only that payer. The server loads the payer, the subscription, the usage, the invoices, and the transactions; for employers it reuses the subscription already loaded for the placement check instead of fetching it twice. The modal shows the plan, usage against the limit, invoices, and transactions, including the non-sensitive payment summary. Fig.~\ref{fig:payer} shows the result.
 
@@ -494,22 +696,25 @@ The billing console lists organisations and students with plan, usage, and statu
 \label{fig:payer}
 \end{figure}
 
-\subsection{Performance}
-
 The first report implementation issued many small queries and took roughly 16\,s on the hosted database. Replacing the per-row lookups with eager joins and grouped aggregates reduced warm latency to about 1.4\,s. The payer profile followed the same pattern: targeted queries and reuse of the subscription reduced warm latency from about 2.5--3.1\,s to about 1.35\,s. These numbers are dominated by the round trip to the hosted database; locally, the same endpoints respond in tens of milliseconds.
 
-\section{Security, Privacy, and Reliability}
-\label{sec:security}
+\subsection{Responsive Design}
 
-\textbf{Authentication and authorisation.} Passwords are hashed with bcrypt. Sessions use signed JSON Web Tokens with a 24-hour expiry \cite{rfc7519}. Every protected route resolves the current user and checks the role; organisation routes additionally verify membership. The client hides unavailable actions, but the server remains the enforcement point.
+The interface is designed for small phones first at the component level and then enhanced for desktop. Navigation collapses into an off-canvas drawer; cards stack; forms become single-column; and wide tables scroll inside their panel rather than forcing the page to overflow. A stacked card layout is available for tables that are unreadable when merely scrolled. Fig.~\ref{fig:mobile} shows the public home page and the administrative reports view at 390\,px.
 
-\textbf{Payment data.} Full card numbers and CVCs never leave the browser. The sandbox validates them locally and sends only a summary. Production uses hosted checkout. Webhooks are authenticated, amounts come from stored invoices, and duplicate events are idempotent. These choices follow PCI DSS scope-reduction guidance \cite{pci2024} and OWASP application security verification principles \cite{owasp2023}.
-
-\textbf{Input and output.} Request bodies are validated by Pydantic schemas; file uploads are typed and size-limited; database access uses parameterised queries through SQLAlchemy. Error messages avoid leaking stack traces or secrets.
-
-\textbf{Privacy.} Student documents and profiles are visible only to the student, the receiving employer, and authorised administrators. The platform collects the minimum data needed for eligibility and verification. The design is compatible with Uganda's Data Protection and Privacy Act \cite{uganda2019} and the principle of data minimisation in ISO/IEC 25010 \cite{iso25010}.
-
-\textbf{Reliability.} Billing operations use a unit of work and row-level locking for concurrent plan changes. Health endpoints expose liveness. The test suite runs against an isolated database, and the seed data is deterministic.
+\begin{figure}[!t]
+\centering
+\begin{minipage}[t]{0.48\columnwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/mobile-home.png}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\columnwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/mobile-admin-reports.png}
+\end{minipage}
+\caption{Mobile layout at 390\,px. (a) Public home. (b) Administrative reports with horizontally scrollable table content contained inside the panel.}
+\label{fig:mobile}
+\end{figure}
 
 \section{Testing and Evaluation}
 \label{sec:evaluation}
@@ -538,6 +743,7 @@ Total & 247 & all passing \\
 \subsection{Functional Verification}
 
 The following flows were verified end to end:
+
 \begin{itemize}
 \item A Free employer upgrades to Pro; the plan badge, placement limit, and billing panel update immediately without a reload.
 \item A student upgrades to Student Plus; the allowance and billing state persist across navigation and a fresh session.
@@ -546,6 +752,7 @@ The following flows were verified end to end:
 \item An administrator opens any payer profile from the billing table and sees the correct plan, usage, invoices, and transactions.
 \item A report for a date range returns counts and rows, exports to CSV, and handles empty and error states.
 \item A student sees matched and missing skills for each recommendation, and the same explanation appears in the catalogue.
+\item The public site, student dashboard, employer dashboard, and administrative console remain usable at 390\,px width.
 \end{itemize}
 
 \subsection{Performance Measurements}
@@ -568,18 +775,195 @@ Public catalogue & -- & $<$1\,s \\
 \end{tabular}
 \end{table}
 
-\subsection{Responsive Verification}
+\subsection{Case Study Evaluation}
 
-Browser sessions at 1440$\times$900 and 390$\times$844 confirmed that the public site, student dashboard, employer dashboard, and administrative console remain usable on a small phone. The page body does not overflow horizontally; wide tables scroll inside their panel; navigation becomes a drawer; and forms stack into one column. The mobile screenshots in Fig.~\ref{fig:mobile} are taken from these sessions.
+The case study in Section~\ref{sec:case} was evaluated against four criteria: completeness of the internship cycle, time to publish and shortlist, quality of the applicant shortlist, and availability of an audit trail. All four were met in the walkthrough. The platform published a posting in minutes, produced a ranked shortlist with an explanation, recorded document verification, and generated a report on demand. The evaluation did not measure hiring outcomes or student satisfaction statistically; those require a longitudinal study with a larger sample.
 
 \subsection{Discussion of Results}
 
 The results support three claims. First, a shared domain and billing model can serve two distinct portals without collapsing their workflows. Second, explainable matching is practical at this scale: the linear model is fast, deterministic, and easy to explain, and its policy object leaves room for a learned ranker later. Third, administrative latency is primarily a query-design problem; targeted joins and grouped aggregates produced a tenfold improvement without changing the schema.
 
+\section{Sustainability Plan}
+\label{sec:sustainability}
+
+A project that stops when the semester ends is not sustainable. This section explains how BrighterWorks would earn revenue, control costs, reach break-even, and survive foreseeable risks. The figures are planning estimates, not audited accounts. They use an exchange rate of UGX~3,700 to US\$1 and a blended payment-gateway fee of 3\%.
+
+\subsection{Value Proposition and Beneficiaries}
+
+BrighterWorks saves time for three groups. Employers save screening time because eligibility rules and verified documents produce a shorter, better-qualified list. Students save search time and receive a study plan from the missing-skill explanation. Universities save reporting time and gain an audit trail for placements and document verification. The platform also creates public value: better matches reduce the gap between university curricula and labour-market demand, and the data can inform curriculum review.
+
+\subsection{Revenue Model}
+
+Table~\ref{tab:revenue} lists the revenue streams. The core is recurring subscriptions; the other streams improve average revenue per account and reduce dependence on a single payer.
+
+\begin{table}[!t]
+\caption{Revenue Streams}
+\label{tab:revenue}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{2.35cm}p{2.35cm}X@{}}
+\toprule
+Stream & Payer & Price and notes \\
+\midrule
+Organisation subscription & Employers, NGOs, agencies & \$30/month or \$300/year for Pro; Enterprise from \$2,500/year. Core recurring revenue. \\
+Student Plus & Students & \$10/month for 60 applications; \$0.50 per overage application. \\
+University licence & Universities & From \$5,000/year for a campus dashboard, verification, and reports. \\
+Featured listing & Employers & \$50 per 30 days; capped so that relevance is not diluted. \\
+Analytics add-on & Employers, universities & \$20/month for hiring-funnel and skills-gap reports. \\
+Grants and CSR & Donors, NGOs & Project-based funding for inclusion and digital-skills programmes; seed capital, not core revenue. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Cost Structure}
+
+Table~\ref{tab:costs} estimates monthly operating costs at launch. The largest fixed cost is a part-time maintainer; cloud costs are deliberately small because the architecture scales to zero when idle.
+
+\begin{table}[!t]
+\caption{Estimated Monthly Operating Costs at Launch}
+\label{tab:costs}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}p{3.55cm}Xr@{}}
+\toprule
+Item & Type & US\$ \\
+\midrule
+API hosting & Fixed & 25 \\
+PostgreSQL (Neon) & Fixed & 19 \\
+Frontend hosting & Fixed & 20 \\
+Domain, SSL, e-mail & Fixed & 5 \\
+Part-time maintainer & Fixed & 300 \\
+Marketing and partnerships & Fixed & 100 \\
+Accounting, legal, compliance & Fixed & 50 \\
+Contingency (10\%) & Fixed & 52 \\
+Payment-gateway fees & Variable (3\%) & varies \\
+\midrule
+Total fixed & & 571 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Unit Economics and Break-Even}
+
+The contribution of a Pro subscriber is \$30 minus a 3\% gateway fee, or \$29.10 per month. A Student Plus subscriber contributes \$9.70. Table~\ref{tab:breakeven} shows the break-even point under four mixes. With only Pro subscribers, the service breaks even at about 20 paying organisations. With a 60/40 mix of Pro and Student Plus, it needs about 27 paying users. A single university licence plus six Pro subscribers also covers the launch cost, which is why the university channel is the first sales priority.
+
+\begin{table}[!t]
+\caption{Break-Even Scenarios}
+\label{tab:breakeven}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{4.15cm}rr@{}}
+\toprule
+Scenario & Contribution & Payers \\
+\midrule
+Pro only & \$29.10 & 20 \\
+Student Plus only & \$9.70 & 59 \\
+60/40 Pro--student mix & \$21.34 & 27 \\
+One university licence + Pro & \$416.67 + \$29.10 & 1 + 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Pricing Rationale}
+
+The prices are set against the value of time saved, not against the cost of hosting. A single placement can save an employer several hours of screening; \$30 per month is less than one hour of a mid-level recruiter's time. The free tier is generous enough for a small organisation to complete a full cycle, which builds trust and creates a pipeline for upgrades. Student Plus is priced as a small, optional convenience; the free allowance is large enough that no student is excluded from applying. University licences are priced per campus because the value is institutional: reporting, verification, and oversight.
+
+\subsection{Go-to-Market Plan}
+
+The launch plan has three phases. In the first phase, the platform runs as a pilot with one university and a handful of employers; the goal is evidence, not revenue. In the second phase, the university becomes a paying licence customer and the employer base grows through referrals; the goal is break-even. In the third phase, the platform expands to additional universities and to NGOs and government agencies, and adds analytics and featured listings; the goal is a surplus that funds support and development. The sequence matters: a marketplace with no verified supply of students cannot attract employers, and a platform with no employers cannot retain students.
+
+\subsection{Three-Year Projection}
+
+Table~\ref{tab:projection} is an illustrative projection. It assumes that each university licence is worth \$5,000 per year, each Pro organisation \$300 per year, and each Student Plus subscriber \$120 per year. Operating costs include gateway fees, support, marketing, and compliance.
+
+\begin{table}[!t]
+\caption{Illustrative Three-Year Projection (US\$)}
+\label{tab:projection}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Year & Univ. & Pro & Students & Revenue & Cost & Surplus \\
+\midrule
+1 & 2 & 12 & 80 & 23,200 & 12,000 & 11,200 \\
+2 & 6 & 45 & 350 & 85,500 & 38,000 & 47,500 \\
+3 & 12 & 120 & 900 & 204,000 & 85,000 & 119,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Risk Register}
+
+Table~\ref{tab:risks} lists the main risks and the mitigation for each. The register is reviewed each quarter and updated when a risk materialises or a mitigation is proven.
+
+\begin{table}[!t]
+\caption{Risk Register}
+\label{tab:risks}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{2.55cm}Xp{3.05cm}@{}}
+\toprule
+Risk & Mitigation & Trigger / owner \\
+\midrule
+Low willingness to pay & Free tier, pilot discounts, university subsidy, demonstrate time savings. & Fewer than 10 conversions per cohort; founder. \\
+Slow university adoption & Champion programme, onboarding, memorandum of understanding, reporting value. & No licence after two pilots; partnerships lead. \\
+Payment failures or fees & Gateway abstraction, mobile money, retries, 3\% buffer. & Failure rate above 5\%; maintainer. \\
+Data breach & Minimisation, encryption, least privilege, audits, DPA registration. & Any incident; founder and maintainer. \\
+Competition from global boards & Niche workflow, verification, local support, employer brand. & Loss of two key employers; founder. \\
+Key-person dependency & Documentation, tests, contractor bench, code review. & Bus factor of one; founder. \\
+Regulatory change & Legal review, configurable retention, consent records. & New law or guidance; founder. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Social, Environmental, and Governance Sustainability}
+
+\textbf{Social.} The free student tier and subsidised university licences keep the platform accessible. The design supports SDG~4 (quality education), SDG~8 (decent work), and SDG~10 (reduced inequalities) by making opportunity information and feedback available to students who lack informal networks. A future localisation phase will add Ugandan languages and low-bandwidth modes.
+
+\textbf{Environmental.} The architecture uses scale-to-zero hosting, efficient grouped queries, and minimal storage. There is no cryptocurrency or energy-intensive computation. Images and documents are size-limited, and old files can be archived. The largest environmental cost is ordinary cloud compute, which is small at the projected scale.
+
+\textbf{Governance.} The operating entity should be a registered company with a written privacy policy, terms of service, data-retention schedule, and a named data-protection contact. Payment security follows PCI DSS scope-reduction guidance: hosted checkout, no card data on the server, and an annual self-assessment. Accessibility and inclusion should be reviewed with each major release.
+
+\section{Security, Privacy, and Reliability}
+\label{sec:security}
+
+\textbf{Authentication and authorisation.} Passwords are hashed with bcrypt. Sessions use signed JSON Web Tokens with a 24-hour expiry \cite{rfc7519}. Every protected route resolves the current user and checks the role; organisation routes additionally verify membership. The client hides unavailable actions, but the server remains the enforcement point.
+
+\textbf{Payment data.} Full card numbers and CVCs never leave the browser. The sandbox validates them locally and sends only a summary. Production uses hosted checkout. Webhooks are authenticated, amounts come from stored invoices, and duplicate events are idempotent. These choices follow PCI DSS scope-reduction guidance \cite{pci2024} and OWASP application security verification principles \cite{owasp2023}.
+
+\textbf{Input and output.} Request bodies are validated by Pydantic schemas; file uploads are typed and size-limited; database access uses parameterised queries through SQLAlchemy. Error messages avoid leaking stack traces or secrets.
+
+\textbf{Privacy.} Student documents and profiles are visible only to the student, the receiving employer, and authorised administrators. The platform collects the minimum data needed for eligibility and verification. The design is compatible with Uganda's Data Protection and Privacy Act \cite{uganda2019} and the principle of data minimisation in ISO/IEC 25010 \cite{iso25010}.
+
+\textbf{Reliability.} Billing operations use a unit of work and row-level locking for concurrent plan changes. Health endpoints expose liveness. The test suite runs against an isolated database, and the seed data is deterministic.
+
+\section{Operations and Maintenance}
+\label{sec:operations}
+
+\subsection{Environments and Deployment}
+
+There are three environments. Local development uses SQLite and the sandbox gateway. Staging uses a hosted PostgreSQL branch and test payment credentials. Production uses Neon PostgreSQL, a containerised API, and a Next.js build. Deployment is automated: the test suite and type check must pass before a build is promoted. Database migrations are versioned and applied before the new API version receives traffic.
+
+\subsection{Monitoring and Incident Response}
+
+The API exposes health and readiness endpoints. Logs are structured and retained for thirty days. Uptime checks run every minute from two regions. Billing events are logged with the invoice and transaction identifiers, but never with card data. Incidents are classified as P1 (service down or payments failing), P2 (degraded workflow), or P3 (cosmetic or single-user issue). P1 incidents are acknowledged within one hour and receive a written post-incident review.
+
+\subsection{Backup and Recovery}
+
+Neon provides point-in-time recovery. A logical dump is taken weekly and stored in object storage with encryption. The recovery point objective is 24 hours and the recovery time objective is 4 hours. A restore drill is performed quarterly and the result is recorded. Billing ledgers are append-only, so a restore cannot silently rewrite history.
+
+\subsection{Support and Training}
+
+Support is provided by e-mail and WhatsApp during working hours. Pro customers receive a response within one business day; Enterprise customers within four hours. The knowledge base contains short guides for students, employers, and administrators. New university customers receive a remote onboarding session and a checklist for importing or verifying student records.
+
+\subsection{Maintenance and Roadmap}
+
+Dependencies are updated monthly, and security advisories are reviewed weekly. Each release includes regression tests for billing, matching, and permissions. The roadmap has four items: semantic skill matching and learning-to-rank behind the existing explanation interface; a progressive web app with offline-friendly catalogue caching; localisation for Ugandan languages; and a WCAG 2.1 AA audit with fixes.
+
 \section{Discussion and Limitations}
 \label{sec:discussion}
 
-\textbf{Scope of the evaluation.} The evaluation is a mix of automated tests, measured latency, and expert review. It is not a controlled user study. A longitudinal study with students and employers would be needed to establish improvements in application conversion or hiring outcomes.
+\textbf{Scope of the evaluation.} The evaluation is a mix of automated tests, measured latency, a process walkthrough, and expert review. It is not a controlled user study. A longitudinal study with students and employers would be needed to establish improvements in application conversion or hiring outcomes.
 
 \textbf{Matching model.} The linear model is transparent but coarse. It does not learn from outcomes, does not model semantic similarity between differently named skills, and treats course fit as a binary flag. A future version could combine the current score with embeddings or a learning-to-rank model while preserving the explanation contract.
 
@@ -587,14 +971,18 @@ The results support three claims. First, a shared domain and billing model can s
 
 \textbf{Data.} The hosted database is small. Report performance at millions of rows will require indexes, materialised views, or a separate analytical store. The current design keeps the report boundary narrow enough to make that change local.
 
+\textbf{Sustainability estimates.} The revenue, cost, and break-even figures are planning assumptions. They have not been validated by a priced pilot. The first pilot should test willingness to pay before the team invests in a larger sales effort.
+
 \textbf{Accessibility.} Focus styles, labels, and keyboard navigation are present, but a formal WCAG audit has not been completed. This is a priority for the next iteration.
 
-\section{Conclusion and Future Work}
+\section{Conclusion and Recommendations}
 \label{sec:conclusion}
 
 BrighterWorks demonstrates that a career platform can be both socially useful and operationally serious. It unifies internships and early-career jobs behind one identity and billing model, explains its recommendations, keeps payment data out of the server, and gives administrators the visibility they need to run the service. The implementation is organised around domain-driven design and explicit ports, tested with 247 automated tests, and verified in desktop and mobile browsers.
 
-Future work has four directions. First, conduct a longitudinal evaluation with the placement office and participating employers. Second, add semantic skill matching and learning-to-rank while keeping the explanation interface. Third, complete a WCAG audit and add localisation for Ugandan languages. Fourth, add employer analytics that connect postings to actual hires, so that the platform can report outcomes rather than only activity.
+The project also shows what a student project needs in order to become a service. The case study identifies the university as the adoption gateway. The requirements make verification and reporting first-class features rather than afterthoughts. The sustainability plan shows a credible path to break-even at a small scale: about 20 Pro subscribers, or one university licence plus six Pro subscribers, under stated assumptions. The main recommendation is to run a priced pilot with one university and a handful of employers before expanding. The pilot should measure time saved, shortlist quality, and willingness to pay. If those numbers hold, the platform has a defensible niche: verified, explainable, locally supported hiring for internships and early-career roles.
+
+Future work has four directions. First, conduct the priced pilot and a longitudinal evaluation. Second, add semantic skill matching and learning-to-rank while keeping the explanation interface. Third, complete a WCAG audit and add localisation for Ugandan languages. Fourth, add employer analytics that connect postings to actual hires, so that the platform can report outcomes rather than only activity.
 
 \appendices
 \section{Developer Guide}
@@ -622,6 +1010,31 @@ Path & Responsibility \\
 \texttt{backend/app/infrastructure} & SQLAlchemy ORM, repositories, seed data, gateways. \\
 \texttt{backend/app/presentation} & FastAPI routers, schemas, dependency wiring. \\
 \texttt{backend/tests} & Unit and HTTP integration tests with in-memory fakes. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Principal Endpoints}
+
+\begin{table}[H]
+\caption{Principal API Endpoints}
+\label{tab:api}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{1.15cm}p{4.15cm}X@{}}
+\toprule
+Method & Path & Purpose \\
+\midrule
+POST & \texttt{/api/auth/login} & Authenticate and issue a token. \\
+GET & \texttt{/api/placements} & List and filter internships. \\
+POST & \texttt{/api/placements} & Create a posting (employer). \\
+POST & \texttt{/api/applications} & Apply to an opportunity (student). \\
+GET & \texttt{/api/matching/}\newline\texttt{recommendations} & Ranked matches with explanations. \\
+POST & \texttt{/api/billing/checkout} & Create an invoice and payment instructions. \\
+POST & \texttt{/api/webhooks/flutterwave} & Verify and settle a gateway event. \\
+GET & \texttt{/api/admin/reports} & Generate a report for a date range. \\
+GET & \texttt{/api/admin/payers/\{id\}} & Load a payer profile for drill-down. \\
+GET & \texttt{/api/billing/usage} & Current plan, usage, and period. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -669,9 +1082,91 @@ The test suite uses an isolated in-memory database and fake repositories, so it 
 
 New payment providers implement the \texttt{PaymentGateway} port and are registered in the gateway factory; billing rules do not change. New matching strategies implement or replace the \texttt{MatchingPolicy} value object; the scoring function and explanation contract remain stable. New reports add a grouped query and a schema in the admin router, then a tab in the reports workspace. New dashboard views add a hash route and a component under the appropriate role directory; shared state belongs in \texttt{AppContext}, not in the view.
 
+\section{User Manual}
+\label{app:manual}
+
+Table~\ref{tab:manual} is a quick-start guide for each role. The public site is reachable at the root URL; the dashboards are reached after sign-in and are selected by role.
+
+\begin{table}[!t]
+\caption{Quick-Start Guide by Role}
+\label{tab:manual}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{1.9cm}X@{}}
+\toprule
+Role & First steps and recurring tasks \\
+\midrule
+Student & Register, complete the profile (course, year, CGPA, university), add skills with confidence, and upload a transcript and CV. Browse the catalogue, read the match explanation, build an application pack, apply, and track each stage. Upgrade to Student Plus from the billing view if the free allowance is exhausted. \\
+Employer & Register the organisation, choose a plan, and create a posting with duties, eligibility, documents, stipend, and deadline. Wait for administrator approval, then review applicants, inspect verified documents, shortlist, and update the stage. Download invoices from billing. \\
+University & Request a campus licence, confirm the student list, and use the dashboard to monitor applications, verify documents, and export reports. \\
+Administrator & Sign in to the administrative console. Clear the posting review queue, verify documents, inspect payers from the billing table, and generate reports for a date range. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Students should complete the profile before browsing; matching quality depends on course, CGPA, and skills. Employers should state eligibility precisely; broad postings attract ineligible applicants and increase screening time. Administrators should record a reason when rejecting a posting; the reason is part of the audit trail and helps employers improve.
+
+\section{Traceability Matrix}
+\label{app:trace}
+
+Table~\ref{tab:trace} maps each requirement group to the components that implement it and the evidence that verifies it. The matrix is a starting point for regression planning, not a substitute for the tests.
+
+\begin{table}[H]
+\caption{Requirements Traceability}
+\label{tab:trace}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{2.15cm}p{2.85cm}X@{}}
+\toprule
+Requirement group & Components & Verification \\
+\midrule
+Identity and access (FR-01--03) & Auth router, JWT dependency, AppContext & Integration tests; role checks; browser session \\
+Discovery (FR-04--06) & Placement and job routers, catalogue UI & Integration tests; desktop and mobile browser \\
+Student workflow (FR-07--10) & Profile, document, application services & Unit and integration tests; walkthrough \\
+Employer workflow (FR-11--12) & Posting and applicant services & Integration tests; walkthrough \\
+Administration (FR-13--14, 19--20) & Admin router, review queue, reports, payer modal & Integration tests; browser sessions \\
+Matching (FR-15) & Domain matching policy, matching router & Unit tests; explanation in catalogue and dashboard \\
+Billing (FR-16--18) & Billing service, gateway port, webhook router & Unit and integration tests; sandbox flow \\
+University oversight (FR-22) & Organisation scoping, reports & Integration tests; case study \\
+Audit (FR-23) & Decision log, transaction ledger & Code review; database inspection \\
+Non-functional (NFR-01--14) & All layers & Test suite, latency measurements, responsive sessions, review \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Abbreviations}
+\label{app:abbrev}
+
+\begin{table}[H]
+\caption{Abbreviations Used in This Report}
+\label{tab:abbrev}
+\centering
+\scriptsize
+\begin{tabularx}{\columnwidth}{@{}p{1.55cm}X@{}}
+\toprule
+Abbreviation & Meaning \\
+\midrule
+API & Application Programming Interface \\
+CGPA & Cumulative Grade Point Average \\
+CSV & Comma-Separated Values \\
+DDD & Domain-Driven Design \\
+JWT & JSON Web Token \\
+NGO & Non-Governmental Organisation \\
+PCI DSS & Payment Card Industry Data Security Standard \\
+PWA & Progressive Web Application \\
+RPO & Recovery Point Objective \\
+RTO & Recovery Time Objective \\
+SDG & Sustainable Development Goal \\
+UGX & Ugandan Shilling \\
+UI & User Interface \\
+WCAG & Web Content Accessibility Guidelines \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \section*{Acknowledgment}
 
-The author thanks the supervisor, the Makerere University placement office, and the students and employers who reviewed the interface and provided feedback during the project.
+The author thanks Dr. Margaret Nagwovuma, the Makerere University placement office, and the students and employers who reviewed the interface and provided feedback during the project.
 
 \begin{thebibliography}{99}
 \bibitem{ilo2022} International Labour Organization, \emph{Global Employment Trends for Youth 2022: Investing in Transforming Futures for Young People}. Geneva, Switzerland: ILO, 2022.

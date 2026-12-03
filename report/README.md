@@ -1,7 +1,13 @@
-# BrighterWorks IEEE Access report
+# BrighterWorks technical report
 
 Source for the project report: `brighterworks_ieee.tex`, built with the local
 `ieeeaccess.cls` and the screenshots in `figures/`.
+
+The report is written as project documentation, not as a research paper. It
+contains a case study, formal functional and non-functional requirements, the
+architecture and data design, implementation and test evidence, a sustainability
+plan with revenue and cost models, operations guidance, a developer guide, a user
+manual, and a traceability matrix.
 
 ## Build
 
@@ -21,7 +27,7 @@ xelatex brighterworks_ieee.tex
 xelatex brighterworks_ieee.tex   # second pass resolves references
 ```
 
-The output is `brighterworks_ieee.pdf` (currently 11 pages). The `bin/`
+The output is `brighterworks_ieee.pdf` (currently 16 pages). The `bin/`
 directory and build artefacts are ignored by git; download Tectonic from
 <https://tectonic-typesetting.github.io/> if it is not present.
 
@@ -29,14 +35,30 @@ directory and build artefacts are ignored by git; download Tectonic from
 
 | Path | Purpose |
 | --- | --- |
-| `brighterworks_ieee.tex` | Main source: abstract, 12 sections, appendix, references. |
-| `ieeeaccess.cls` | Vendored IEEE Access class, patched for XeTeX and CMYK. |
+| `brighterworks_ieee.tex` | Main source: executive summary, 12 sections, 4 appendices, references. |
+| `ieeeaccess.cls` | Vendored IEEE Access class, patched for XeTeX, CMYK, and report front matter. |
 | `figures/` | Desktop (2880x1800) and mobile (780x1688) screenshots. |
 | `images/` | Logos and bullets required by the class. |
 
+## Report structure
+
+1. Introduction: context, problem, objectives, scope, methodology, and report organisation.
+2. Project team and deliverables: group members, deployed API, API documentation, and source repository.
+3. Case study: Makerere University placement office, existing process, walkthrough, outcomes, lessons.
+4. Requirements: actors, 24 functional requirements, 14 non-functional requirements, constraints, priorities.
+5. System analysis and design: architecture, domain model, use cases, data dictionary, API, deployment.
+6. Implementation: public, student, employer, and admin workflows; matching; billing; responsive design.
+7. Testing and evaluation: 247 automated tests, functional verification, latency, case-study evaluation.
+8. Sustainability plan: revenue streams, cost structure, break-even, pricing, go-to-market, three-year projection, risks, social/environmental/governance.
+9. Security, privacy, and reliability.
+10. Operations and maintenance: environments, monitoring, backup, support, roadmap.
+11. Discussion and limitations.
+12. Conclusion and recommendations.
+13. Appendices: developer guide, user manual, traceability matrix, abbreviations.
+
 ## Class patches
 
-The vendored class differs from the upstream copy in three small ways, all
+The vendored class differs from the upstream copy in four small ways, all
 required to build outside the IEEE production toolchain:
 
 1. The spot-colour branch is replaced with a CMYK `accessblue` definition so
@@ -45,6 +67,8 @@ required to build outside the IEEE production toolchain:
    `\theyear` is set to 2026 so the running footer shows the correct year.
 3. `\thesectiondis` in `\appendices` no longer leaves a stray period, which
    previously produced an overfull box.
+4. The journal DOI line is removed from the title page, and the abstract and
+   keyword headings are renamed to `EXECUTIVE SUMMARY` and `KEYWORDS`.
 
 ## Figures
 
