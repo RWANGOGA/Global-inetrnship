@@ -122,9 +122,9 @@ class BillingService:
         """Get subscription with Free default."""
         return self._subscriptions.get(org_id)
 
-    def check_placement_limit(self, org_id: str, session: Session = None) -> dict:
+    def check_placement_limit(self, org_id: str, session: Session = None, subscription: Subscription = None) -> dict:
         """Check if org can create another placement. Returns dict with allowed, current, limit, reason."""
-        sub = self.get_subscription(org_id)
+        sub = subscription or self.get_subscription(org_id)
         effective_plan = sub.plan if sub.is_premium else "Free"
         limit = self.PLACEMENT_LIMITS.get(effective_plan, 3)
         session = session or self._session
@@ -1733,23 +1733,22 @@ class BillingService:
                 payer["name"], payer["email"] = user.name, user.email
             payer["plan"] = self.get_student_plan(payer_id)
             payer["usage"] = self.get_student_usage(payer_id)
+            invoices = self._invoices.list_for_user(payer_id)
+            transactions = self._transactions.list_for_user(payer_id)
         elif kind == "employer":
             org = self._session.get(OrganisationORM, payer_id)
             if org:
                 payer["name"], payer["email"] = org.name, org.billing_email or ""
-            payer["plan"] = self.get_subscription(payer_id)
-            payer["usage"] = self.check_placement_limit(payer_id)
+            subscription = self.get_subscription(payer_id)
+            payer["plan"] = subscription
+            # Reuse the subscription already loaded above instead of fetching it
+            # a second time inside check_placement_limit.
+            payer["usage"] = self.check_placement_limit(payer_id, subscription=subscription)
+            invoices = self._invoices.list_for_org(payer_id)
+            transactions = self._transactions.list_for_org(payer_id)
         else:
             raise ValueError("Unknown payer kind")
 
-        invoices = self.list_all_invoices()
-        transactions = self.list_all_transactions()
-        if kind == "student":
-            invoices = [i for i in invoices if i.user_id == payer_id]
-            transactions = [t for t in transactions if t.user_id == payer_id]
-        else:
-            invoices = [i for i in invoices if i.org_id == payer_id]
-            transactions = [t for t in transactions if t.org_id == payer_id]
         payer["invoices"] = invoices
         payer["transactions"] = transactions
         return payer

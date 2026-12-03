@@ -61,8 +61,176 @@ function MetricCard({ label, value, icon, color }: { label: string; value: strin
   );
 }
 
+function renderPayerProfile(profile: AdminPayerProfile) {
+  const invoices = Array.isArray(profile.invoices) ? profile.invoices : [];
+  const transactions = Array.isArray(profile.transactions) ? profile.transactions : [];
+  const plan = (profile.plan || {}) as Record<string, unknown>;
+  const usage = (profile.usage || {}) as Record<string, unknown>;
+  const kind = profile.payer?.kind || "payer";
+  const isStudent = kind === "student";
+  const limit = isStudent ? usage.application_limit : usage.limit;
+  const used = isStudent ? usage.application_count : usage.current;
+  const usageLabel = isStudent ? "Applications this month" : "Active placements";
+  const usageValue =
+    typeof used === "number"
+      ? `${used} / ${limit === -1 ? "Unlimited" : typeof limit === "number" ? limit : "—"}`
+      : "—";
+  const facts: Array<[string, string]> = [
+    ["Type", kind],
+    ["Email", profile.payer?.email || "—"],
+    ["Plan", String(plan.plan || "Free")],
+    ["Status", String(plan.status || "—")],
+    [usageLabel, usageValue],
+  ];
+
+  return (
+    <div style={{ display: "grid", gap: "16px" }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+          gap: "8px",
+        }}
+      >
+        {facts.map(([label, value]) => (
+          <div
+            key={label}
+            style={{
+              padding: "9px 11px",
+              border: "1px solid var(--rule)",
+              borderRadius: "var(--r-sm)",
+              background: "var(--paper-2)",
+              minWidth: 0,
+            }}
+          >
+            <div className="lbl">{label}</div>
+            <div
+              style={{
+                marginTop: "3px",
+                fontSize: "13px",
+                fontWeight: 600,
+                color: "var(--ink)",
+                textTransform: label === "Type" ? "capitalize" : "none",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div>
+        <div className="lbl" style={{ marginBottom: "6px" }}>
+          Invoices ({invoices.length})
+        </div>
+        {invoices.length === 0 ? (
+          <p style={{ margin: 0, fontSize: "12px", color: "var(--muted)" }}>
+            No invoices recorded for this payer yet.
+          </p>
+        ) : (
+          <div style={{ overflowX: "auto", border: "1px solid var(--rule)", borderRadius: "var(--r-md)" }}>
+            <table className="dtable" style={{ minWidth: "440px" }}>
+              <thead>
+                <tr style={{ background: "var(--paper-2)", borderBottom: "1px solid var(--rule)" }}>
+                  {["Invoice", "Issued", "Amount", "Status"].map((heading) => (
+                    <th
+                      key={heading}
+                      style={{
+                        padding: "7px 10px",
+                        textAlign: "left",
+                        fontFamily: "var(--mono)",
+                        fontSize: "8.5px",
+                        letterSpacing: "0.12em",
+                        textTransform: "uppercase",
+                        color: "var(--muted)",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {invoices.map((inv) => (
+                  <tr key={inv.id} style={{ borderBottom: "1px solid var(--rule)" }}>
+                    <td style={{ padding: "8px 10px", fontSize: "12px", color: "var(--ink)" }}>{inv.invoice_number}</td>
+                    <td style={{ padding: "8px 10px", fontSize: "12px", color: "var(--ink-2)" }}>{formatDate(inv.created_at)}</td>
+                    <td style={{ padding: "8px 10px", fontSize: "12px", fontWeight: 600, color: "var(--ink)" }}>
+                      {formatCents(inv.amount_cents)} {inv.currency}
+                    </td>
+                    <td style={{ padding: "8px 10px" }}>
+                      <span className={`tg ${inv.status === "paid" ? "green" : inv.status === "open" ? "blue" : "red"}`}>
+                        {inv.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div>
+        <div className="lbl" style={{ marginBottom: "6px" }}>
+          Transactions ({transactions.length})
+        </div>
+        {transactions.length === 0 ? (
+          <p style={{ margin: 0, fontSize: "12px", color: "var(--muted)" }}>
+            No payments recorded for this payer yet.
+          </p>
+        ) : (
+          <div style={{ overflowX: "auto", border: "1px solid var(--rule)", borderRadius: "var(--r-md)" }}>
+            <table className="dtable" style={{ minWidth: "480px" }}>
+              <thead>
+                <tr style={{ background: "var(--paper-2)", borderBottom: "1px solid var(--rule)" }}>
+                  {["Date", "Description", "Amount", "Status"].map((heading) => (
+                    <th
+                      key={heading}
+                      style={{
+                        padding: "7px 10px",
+                        textAlign: "left",
+                        fontFamily: "var(--mono)",
+                        fontSize: "8.5px",
+                        letterSpacing: "0.12em",
+                        textTransform: "uppercase",
+                        color: "var(--muted)",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {transactions.map((txn) => (
+                  <tr key={txn.id} style={{ borderBottom: "1px solid var(--rule)" }}>
+                    <td style={{ padding: "8px 10px", fontSize: "12px", color: "var(--ink-2)" }}>{formatDate(txn.created_at)}</td>
+                    <td style={{ padding: "8px 10px", fontSize: "12px", color: "var(--ink)" }}>{txn.description || txn.type || "Payment"}</td>
+                    <td style={{ padding: "8px 10px", fontSize: "12px", fontWeight: 600, color: "var(--ink)" }}>
+                      {formatCents(txn.amount_cents)} {txn.currency}
+                    </td>
+                    <td style={{ padding: "8px 10px" }}>
+                      <span className={`tg ${txn.status === "succeeded" ? "green" : txn.status === "failed" ? "red" : "blue"}`}>
+                        {txn.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function AdminBilling() {
-  const { isApiEnabled, toast, openModal } = useApp();
+  const { isApiEnabled, toast, openModal, closeModal } = useApp();
   const [invoices, setInvoices] = useState<InvoiceResponse[]>([]);
   const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
   const [revenue, setRevenue] = useState<{
@@ -73,7 +241,7 @@ export function AdminBilling() {
   const [payers, setPayers] = useState<AdminPayerRow[]>([]);
   const [payerSearch, setPayerSearch] = useState("");
   const [payerKind, setPayerKind] = useState<"" | "student" | "employer">("");
-  const [payerProfile, setPayerProfile] = useState<AdminPayerProfile | null>(null);
+  const [payerBusyId, setPayerBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -123,11 +291,28 @@ export function AdminBilling() {
   };
 
   const openPayerProfile = async (kind: "student" | "employer", id: string) => {
+    setPayerBusyId(id);
+    // Show the dialog immediately: the profile query takes a moment on a
+    // hosted database, and a silent click made the button look broken.
+    openModal(
+      "Payer profile",
+      <div style={{ padding: "18px 4px", color: "var(--muted)", fontSize: "13px" }}>
+        Loading profile…
+      </div>,
+      null
+    );
     try {
       const profile = await fetchAdminPayerProfile(kind, id);
-      setPayerProfile(profile);
+      openModal(
+        `Payer profile — ${profile.payer?.name || profile.payer?.id || id}`,
+        renderPayerProfile(profile),
+        "Done"
+      );
     } catch {
+      closeModal();
       toast("Failed to load payer profile");
+    } finally {
+      setPayerBusyId(null);
     }
   };
 
@@ -296,7 +481,15 @@ export function AdminBilling() {
                       <td style={{ padding: "10px 12px", fontWeight: 600, color: "var(--ink)", fontSize: "12px" }}>{formatCents(p.total_paid_cents)}</td>
                       <td style={{ padding: "10px 12px", fontSize: "12px", color: p.outstanding_cents > 0 ? "var(--red)" : "var(--ink-2)" }}>{formatCents(p.outstanding_cents)}</td>
                       <td style={{ padding: "10px 12px" }}>
-                        <button type="button" className="btn btn-sm" onClick={() => openPayerProfile(p.kind, p.id)}>View profile</button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => openPayerProfile(p.kind, p.id)}
+                          disabled={payerBusyId === p.id}
+                          style={{ minWidth: "96px" }}
+                        >
+                          {payerBusyId === p.id ? "Opening…" : "View profile"}
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -467,46 +660,6 @@ export function AdminBilling() {
         </div>
       </div>
 
-      {payerProfile && (
-        <div className="panel" style={{ marginBottom: "20px", overflow: "hidden", border: "1px solid var(--blue)" }}>
-          <div className="ph">
-            <span className="lbl blue">Payer profile — {payerProfile.payer?.name || payerProfile.payer?.id}</span>
-            <button type="button" className="btn btn-sm" onClick={() => setPayerProfile(null)}>Close</button>
-          </div>
-          <div className="pb" style={{ padding: "16px 20px 20px" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "16px", fontSize: "12px" }}>
-              <div><div className="lbl">Type</div><div style={{ color: "var(--ink)" }}>{payerProfile.payer?.kind}</div></div>
-              <div><div className="lbl">Email</div><div style={{ color: "var(--ink)" }}>{payerProfile.payer?.email || "—"}</div></div>
-              <div><div className="lbl">Plan</div><div style={{ color: "var(--ink)" }}>{(payerProfile.plan as any)?.plan || "Free"}</div></div>
-            </div>
-            <div style={{ fontSize: "12px", color: "var(--ink-2)" }}>
-              <b>Invoices:</b> {payerProfile.invoices?.length ?? 0} · <b>Transactions:</b> {payerProfile.transactions?.length ?? 0}
-            </div>
-            {payerProfile.invoices?.length > 0 && (
-              <div style={{ marginTop: "12px", overflowX: "auto", border: "1px solid var(--rule)", borderRadius: "var(--r-md)" }}>
-                <table className="dtable">
-                  <thead>
-                    <tr style={{ background: "var(--paper-2)", borderBottom: "1px solid var(--rule)" }}>
-                      <th style={{ padding: "6px 10px", fontFamily: "var(--mono)", fontSize: "8px", color: "var(--muted)" }}>Invoice</th>
-                      <th style={{ padding: "6px 10px", fontFamily: "var(--mono)", fontSize: "8px", color: "var(--muted)" }}>Amount</th>
-                      <th style={{ padding: "6px 10px", fontFamily: "var(--mono)", fontSize: "8px", color: "var(--muted)" }}>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {payerProfile.invoices.slice(0, 10).map((inv) => (
-                      <tr key={inv.id} style={{ borderBottom: "1px solid var(--rule)" }}>
-                        <td style={{ padding: "8px 10px", fontSize: "12px" }}>{inv.invoice_number}</td>
-                        <td style={{ padding: "8px 10px", fontSize: "12px" }}>{formatCents(inv.amount_cents)}</td>
-                        <td style={{ padding: "8px 10px" }}><span className={`tg ${inv.status === "paid" ? "green" : inv.status === "open" ? "blue" : "red"}`}>{inv.status}</span></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

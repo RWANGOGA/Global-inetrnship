@@ -314,6 +314,9 @@ class TransactionRepository(ABC):
     def list_for_org(self, org_id: str, status: Optional[str] = None) -> list[Transaction]: ...
 
     @abstractmethod
+    def list_for_user(self, user_id: str, status: Optional[str] = None) -> list[Transaction]: ...
+
+    @abstractmethod
     def list_all(self, status: Optional[str] = None, org_id: Optional[str] = None) -> list[Transaction]: ...
 
     @abstractmethod

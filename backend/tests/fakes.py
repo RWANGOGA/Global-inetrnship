@@ -228,6 +228,12 @@ class InMemoryTransactionRepository(TransactionRepository):
             items = [txn for txn in items if txn.status == status]
         return items
 
+    def list_for_user(self, user_id: str, status: Optional[str] = None) -> list[Transaction]:
+        items = [txn for txn in self._items.values() if txn.user_id == user_id]
+        if status:
+            items = [txn for txn in items if txn.status == status]
+        return items
+
     def list_all(self, status: Optional[str] = None, org_id: Optional[str] = None) -> list[Transaction]:
         items = list(self._items.values())
         if status:

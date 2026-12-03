@@ -1,0 +1,8 @@
+bin/
+test-*
+*.aux
+*.log
+*.xdv
+*.out
+*.toc
+*.synctex.gz

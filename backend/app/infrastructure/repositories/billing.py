@@ -171,6 +171,13 @@ class SqlAlchemyTransactionRepository(AutocommitMixin, TransactionRepository):
         rows = query.order_by(TransactionORM.created_at.desc()).all()
         return [self._to_domain(r) for r in rows]
 
+    def list_for_user(self, user_id: str, status: Optional[str] = None) -> list[Transaction]:
+        query = self._session.query(TransactionORM).filter_by(user_id=user_id)
+        if status:
+            query = query.filter_by(status=status)
+        rows = query.order_by(TransactionORM.created_at.desc()).all()
+        return [self._to_domain(r) for r in rows]
+
     def list_all(self, status: Optional[str] = None, org_id: Optional[str] = None) -> list[Transaction]:
         query = self._session.query(TransactionORM)
         if status:
