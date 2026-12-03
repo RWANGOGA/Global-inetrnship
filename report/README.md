@@ -3,7 +3,7 @@
 Source for the project report: `brighterworks_ieee.tex`, built with the local
 `ieeeaccess.cls` and the screenshots in `figures/`.
 
-The report is written as project documentation, not as a research paper. It
+The report is written as project documentation for the COE 2105 Entrepreneurship course unit, not as a research paper. It
 contains a case study, formal functional and non-functional requirements, the
 architecture and data design, implementation and test evidence, a sustainability
 plan with revenue and cost models, operations guidance, a developer guide, a user
@@ -43,7 +43,7 @@ directory and build artefacts are ignored by git; download Tectonic from
 ## Report structure
 
 1. Introduction: context, problem, objectives, scope, methodology, and report organisation.
-2. Project team and deliverables: group members, deployed API, API documentation, and source repository.
+2. Project team and deliverables: course-unit context, assigned topic, team table on the title page, deployed API, API documentation, and source repository.
 3. Case study: Makerere University placement office, existing process, walkthrough, outcomes, lessons.
 4. Requirements: actors, 24 functional requirements, 14 non-functional requirements, constraints, priorities.
 5. System analysis and design: architecture, domain model, use cases, data dictionary, API, deployment.

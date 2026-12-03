@@ -32,18 +32,37 @@
 \newlength{\xfigwd}
 \setlength{\xfigwd}{\columnwidth}
 
-\history{Project report, Department of Computer Science, Makerere University, December 2026.}
+\history{Course unit project, COE 2105: Entrepreneurship, Department of Computer Science, Makerere University, December 2026.}
 \doi{Technical report, Department of Computer Science, Makerere University, December 2026.}
 
 \title{BrighterWorks: Technical Report on a Dual-Portal Internship and Early-Career Employment Platform}
 
-\author{\uppercase{Akandwanaho Jonan Rwangoga}\authorrefmark{1}}
+\author{%
+{\normalfont\fontsize{6.6}{7.9}\selectfont\sffamily
+\setlength{\tabcolsep}{2.6pt}%
+\renewcommand{\arraystretch}{1.05}%
+\begin{tabularx}{\linewidth}{|p{0.55cm}|>{\raggedright\arraybackslash}p{2.55cm}|p{1.35cm}|p{1.7cm}|p{1.25cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Group} & \textbf{Name} & \textbf{Student No.} & \textbf{Registration No.} & \textbf{Phone} & \textbf{Assigned project idea} \\
+\hline
+\multirow{4}{*}{8} & Sseremba Emmanuel William & 2400711336 & 24/U/11336/PS & 702230749 & \multirow{9}{*}{\parbox{5.9cm}{\raggedright Skills-to-opportunity matching platform with AI career guidance. The platform profiles student skills from projects, courses, or short assessments and matches them to internships, gigs, or entry-level tech roles. It includes a simple chatbot advisor. Business angle: placement fees from employers; premium plans for students or universities.}} \\
+ & Ayebare Atuhaire Eunice & 2400704071 & 24/U/04071/PS & 778196052 & \\
+ & Mirembo Aidah & 2400706836 & 24/U/06836/PS & 755065838 & \\
+ & Muhereza Pius & 2400707101 & 24/U/07101/EV & 759531145 & \\
+\cline{1-5}
+\multirow{3}{*}{24} & Aroba Joseph & 2400703646 & 24/U/03646/EV & 0771047357 & \\
+ & Kinda Kelsey Naluwafu & 2400705862 & 24/U/05862/PS & 0753610847 & \\
+ & Naluyima Pauline Oliver & 2400708847 & 24/U/08847/PS & 0742583907 & \\
+\cline{1-5}
+\multirow{2}{*}{25} & Nantale Cecilia & 2400724555 & 24/U/24555/PS & 749617708 & \\
+ & Akandwanaho Jonan & 2400703053 & 24/U/03053/PS & 756348528 & \\
+\hline
+\end{tabularx}}\vspace*{6mm}%
+}
 
-\address[1]{Dept. of Computer Science, Makerere University, Kampala, Uganda (e-mail: akandwanahojonan256@gmail.com)}
+\address{Department of Computer Science, Makerere University, Kampala, Uganda}
 
-\corresp{Corresponding author: Akandwanaho Jonan Rwangoga (e-mail: akandwanahojonan256@gmail.com).}
-
-\tfootnote{A technical report submitted to the Department of Computer Science, Makerere University, in partial fulfilment of the requirements for the degree of Bachelor of Science in Computer Science. Supervised by Dr. Margaret Nagwovuma, Department of Computer Science, Makerere University. The author thanks the placement office, participating organisations, and student reviewers who took part in the walkthrough sessions.}
+\tfootnote{Course unit project for COE 2105: Entrepreneurship, Department of Computer Science, Makerere University. The project was assigned to the groups listed in the table and developed as a team. Dr. Margaret Nagwovuma is the lecturer for COE 2105: Entrepreneurship. The team thanks the placement office, participating organisations, and student reviewers who took part in the walkthrough sessions.}
 
 \markboth{GROUP 8, 24, 25}{GROUP 8, 24, 25}
 
@@ -58,7 +77,7 @@ Career platform, case study, domain-driven design, explainable matching, interns
 \titlepgskip=-15pt
 \maketitle
 
-\PARstart{T}{his} report documents BrighterWorks, a career platform built to connect students, graduates, employers, and universities through one verified workflow. It is a project report: it explains what was built, why it was built, how it works, how it was tested, and how it can be operated and funded after the project ends. The report is intended for three audiences. The supervisor and examiners will find the requirements, design decisions, verification evidence, and limitations. A future developer will find the architecture, data model, API outline, and developer guide. A university or investor will find the case study, operating model, and sustainability plan.
+\PARstart{T}{his} report documents BrighterWorks, a career platform built to connect students, graduates, employers, and universities through one verified workflow. The project was assigned the topic ``Skills-to-opportunity matching platform with AI career guidance'' in COE 2105: Entrepreneurship, and the team built BrighterWorks in response. It is a project report: it explains what was built, why it was built, how it works, how it was tested, and how it can be operated and funded after the project ends. The report is intended for three audiences. The course lecturer and examiners will find the requirements, design decisions, verification evidence, and limitations. A future developer will find the architecture, data model, API outline, and developer guide. A university or investor will find the case study, operating model, and sustainability plan.
 
 BrighterWorks began from a practical observation. Youth unemployment in Uganda is not only a shortage of jobs; it is also a problem of information, verification, and trust. A student may be qualified for an internship but never see the advertisement. An employer may receive dozens of applications but lack the time to verify transcripts and references. A placement office may be accountable for outcomes without a reliable view of where its students applied. The existing tools---notice boards, spreadsheets, messaging groups, and generic job boards---were not designed for this workflow.
 
@@ -110,55 +129,30 @@ The project followed an incremental, test-first process rather than a single big
 
 The tools were chosen to keep the feedback loop short: Git for version control, Next.js and React for the client, FastAPI and SQLAlchemy for the server, PostgreSQL on Neon for production data, SQLite for tests, and Flutterwave in sandbox mode for payments. The report itself is built with XeLaTeX and Tectonic so that it can be regenerated from source.
 
-The student developer was responsible for analysis, design, implementation, testing, and documentation. The supervisor reviewed scope and progress and challenged weak assumptions. The placement office, employers, and student reviewers supplied requirements and feedback during walkthroughs. The work was planned in two-week blocks: requirements and case study; domain model and API; public site and dashboards; matching, billing, and administration; testing and hardening; and documentation and sustainability. A risk register was reviewed at each block boundary. The main risks---scope growth, payment integration, and report latency---were retired early by narrowing the release, using a gateway port with a sandbox, and measuring queries before optimising.
+The project team was responsible for analysis, design, implementation, testing, and documentation. The course lecturer reviewed scope and progress and challenged weak assumptions. The placement office, employers, and student reviewers supplied requirements and feedback during walkthroughs. The work was planned in two-week blocks: requirements and case study; domain model and API; public site and dashboards; matching, billing, and administration; testing and hardening; and documentation and sustainability. A risk register was reviewed at each block boundary. The main risks---scope growth, payment integration, and report latency---were retired early by narrowing the release, using a gateway port with a sandbox, and measuring queries before optimising.
 
 \subsection{Report Organisation}
 
-Section~\ref{sec:team} lists the project team and the deployed system links. Section~\ref{sec:case} presents the case study. Section~\ref{sec:requirements} states the stakeholders, functional requirements, non-functional requirements, constraints, and priorities. Section~\ref{sec:design} describes the architecture, domain model, use cases, data design, and API. Section~\ref{sec:implementation} covers the implemented workflows, matching, billing, and responsive design. Section~\ref{sec:evaluation} reports testing and evaluation. Section~\ref{sec:sustainability} presents the sustainability plan. Section~\ref{sec:security} covers security and privacy, Section~\ref{sec:operations} covers operations and maintenance, Section~\ref{sec:discussion} discusses limitations, and Section~\ref{sec:conclusion} concludes. The appendices contain a developer guide, a user manual, a traceability matrix, and a list of abbreviations.
+Section~\ref{sec:team} records the assigned topic, the project name, and the deployed system links. Section~\ref{sec:case} presents the case study. Section~\ref{sec:requirements} states the stakeholders, functional requirements, non-functional requirements, constraints, and priorities. Section~\ref{sec:design} describes the architecture, domain model, use cases, data design, and API. Section~\ref{sec:implementation} covers the implemented workflows, matching, billing, and responsive design. Section~\ref{sec:evaluation} reports testing and evaluation. Section~\ref{sec:sustainability} presents the sustainability plan. Section~\ref{sec:security} covers security and privacy, Section~\ref{sec:operations} covers operations and maintenance, Section~\ref{sec:discussion} discusses limitations, and Section~\ref{sec:conclusion} concludes. The appendices contain a developer guide, a user manual, a traceability matrix, and a list of abbreviations.
 
 \section{Project Team and Deliverables}
 \label{sec:team}
 
-BrighterWorks was developed by the project team listed in Table~\ref{tab:team}. The deployed API and the source repository are listed in Table~\ref{tab:links}; both links are clickable in the electronic version of this report. The API exposes interactive documentation at \texttt{/docs}, and the repository contains the Next.js client, the FastAPI server, the test suite, and the seed data used in the case study.
-
-\begin{table}[!t]
-\caption{Project Team}
-\label{tab:team}
-\centering
-\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabularx}{\columnwidth}{@{}p{0.7cm}>{\raggedright\arraybackslash}p{3.3cm}p{1.4cm}>{\raggedright\arraybackslash}X@{}}
-\toprule
-Group & Name & Student No. & Registration No. \\
-\midrule
-\multirow{4}{*}{8} & SSEREMBA EMMANUEL WILLIAM & 2400711336 & 24/U/11336/PS \\
- & AYEBARE ATUHAIRE EUNICE & 2400704071 & 24/U/04071/PS \\
- & MIREMBO AIDAH & 2400706836 & 24/U/06836/PS \\
- & MUHEREZA PIUS & 2400707101 & 24/U/07101/EV \\
-\addlinespace
-\multirow{3}{*}{24} & AROBA JOSEPH & 2400703646 & 24/U/03646/EV \\
- & KINDA KELSEY NALUWAFU & 2400705862 & 24/U/05862/PS \\
- & NALUYIMA PAULINE OLIVER & 2400708847 & 24/U/08847/PS \\
-\addlinespace
-\multirow{2}{*}{25} & NANTALE CECILIA & 2400724555 & 24/U/24555/PS \\
- & AKANDWANAHO JONAN RWANGOGA & 2400703053 & 24/U/03053/PS \\
-\bottomrule
-\end{tabularx}
-\end{table}
+The project was assigned the topic ``Skills-to-opportunity matching platform with AI career guidance''. The team interpreted the topic as a platform that profiles student skills from projects, courses, and short assessments, matches them to internships, gigs, and entry-level technology roles, and offers simple career guidance. The team named the resulting system \emph{BrighterWorks} to express the outcome it aims for: a clearer, better-lit path from learning to work. The assigned topic, the team members, their student numbers, registration numbers, and telephone contacts are recorded in the table on the title page. The deployed API and the source repository are listed in Table~\ref{tab:links}; both links are clickable in the electronic version of this report. The API exposes interactive documentation at \texttt{/docs}, and the repository contains the Next.js client, the FastAPI server, the test suite, and the seed data used in the case study.
 
 \begin{table}[!t]
 \caption{Deployed System and Source Links}
 \label{tab:links}
 \centering
 \footnotesize
-\begin{tabularx}{\columnwidth}{@{}p{2.1cm}>{\raggedright\arraybackslash}X@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{2.1cm}>{\raggedright\arraybackslash}X|}
+\hline
 Component & Link \\
-\midrule
+\hline
 Backend API & \href{https://global-inetrnship.onrender.com}{\textcolor{blue!65!black}{\texttt{global-inetrnship.onrender.com}}} \\
-API documentation & \href{https://global-inetrnship.onrender.com/docs}{\textcolor{blue!65!black}{\texttt{global-inetrnship.onrender.com/docs}}} \\
+API documentation & \href{https://global-inetrnship.onrender.com/docs}{\textcolor{blue!65!black}{\texttt{global-inetrnship.onrender.com/}}}\newline \href{https://global-inetrnship.onrender.com/docs}{\textcolor{blue!65!black}{\texttt{docs}}} \\
 Front end and source code & \href{https://github.com/RWANGOGA/Global-inetrnship}{\textcolor{blue!65!black}{\texttt{github.com/RWANGOGA/}}}\newline \href{https://github.com/RWANGOGA/Global-inetrnship}{\textcolor{blue!65!black}{\texttt{Global-inetrnship}}} \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -210,17 +204,17 @@ Table~\ref{tab:casestudy} summarises the process differences observed during the
 \label{tab:casestudy}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{2.05cm}XX@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{2.05cm}XX|}
+\hline
 Dimension & Before & With BrighterWorks \\
-\midrule
+\hline
 Publishing & 3--5 days by e-mail or notice board & Minutes, after administrator review \\
 Screening & Manual CV reading & Ranked applicants with matched and missing skills \\
 Verification & Physical documents and e-mail confirmations & Uploaded, tracked, and administrator-verified \\
 Tracking & Shared spreadsheet and personal inboxes & Status pipeline with a recorded history \\
 Reporting & Days of manual compilation & On demand, about 1.4\,s on the hosted database \\
 Billing & Ad hoc, no ledger & Invoice and append-only transaction ledger \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -248,16 +242,16 @@ Table~\ref{tab:actors} summarises the actors and their primary capabilities. A u
 \label{tab:actors}
 \centering
 \footnotesize
-\begin{tabularx}{\columnwidth}{@{}lX@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|lX|}
+\hline
 Actor & Capabilities \\
-\midrule
+\hline
 Student & Search and filter internships, receive explainable matches, maintain profile and skills, upload documents, build an application pack, apply within a plan allowance, track applications. \\
 Graduate / job seeker & Search entry-level jobs, save roles, apply with a CV and cover letter, track interviews and outcomes. \\
 Employer & Publish and edit opportunities, review applicants, shortlist, view analytics, manage a subscription and invoices. \\
 University / placement office & Monitor student applications and outcomes, verify documents, review opportunities, export reports. \\
 Platform administrator & Approve or reject postings, verify documents, manage users, inspect payers and billing, generate and export reports. \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -270,10 +264,10 @@ The requirements were elicited from the placement office, a small software compa
 \label{tab:fr1}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{1.05cm}Xc@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{1.05cm}Xc|}
+\hline
 ID & Requirement & Pri. \\
-\midrule
+\hline
 FR-01 & Register, sign in, restore a session, and sign out securely. & M \\
 FR-02 & Enforce role-based access for student, employer, university, and administrator. & M \\
 FR-03 & Scope organisation operations to the authenticated user's organisation. & M \\
@@ -286,7 +280,7 @@ FR-09 & Build a reusable application pack with a statement, attachments, and tar
 FR-10 & Apply, withdraw, and follow each application through its stages. & M \\
 FR-11 & Create and edit postings with eligibility rules, slots, stipend, and deadline. & M \\
 FR-12 & List applicants per posting and inspect profiles, documents, and status. & M \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -295,10 +289,10 @@ FR-12 & List applicants per posting and inspect profiles, documents, and status.
 \label{tab:fr2}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{1.05cm}Xc@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{1.05cm}Xc|}
+\hline
 ID & Requirement & Pri. \\
-\midrule
+\hline
 FR-13 & Review the posting queue and approve or reject with a recorded reason. & M \\
 FR-14 & Verify or reject uploaded documents against declared identity and programme. & M \\
 FR-15 & Return ranked opportunities with score, matched and missing skills, and fit flags. & M \\
@@ -311,7 +305,7 @@ FR-21 & Notify users of status changes, deadlines, and payment outcomes. & C \\
 FR-22 & Give universities oversight of their students' applications and outcomes. & S \\
 FR-23 & Record an audit log of administrative decisions and billing events. & S \\
 FR-24 & Search and export users and placements from the administrative console. & C \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -324,10 +318,10 @@ Table~\ref{tab:nfr} states the quality requirements and how each is verified. Th
 \label{tab:nfr}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{1.15cm}Xp{3.05cm}@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{1.15cm}Xp{3.05cm}|}
+\hline
 ID & Requirement & Target / verification \\
-\midrule
+\hline
 NFR-01 & Authentication and authorisation are enforced on the server. & bcrypt, JWT 24\,h, role checks; integration tests \\
 NFR-02 & Full card numbers and CVCs never reach the server. & Hosted checkout or sandbox summary; code review \\
 NFR-03 & Catalogue and reports remain responsive on a hosted database. & Catalogue $<$1\,s; reports $<$3\,s warm \\
@@ -342,7 +336,7 @@ NFR-11 & Billing and administrative actions are auditable. & Append-only ledger;
 NFR-12 & The platform supports local currency and future localisation. & UGX and USD; English first, translation-ready \\
 NFR-13 & Operating cost stays within an early-stage budget. & Under \$600 per month at launch \\
 NFR-14 & Data can be recovered after a failure. & RPO 24\,h; RTO 4\,h; restore drill \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -454,10 +448,10 @@ Table~\ref{tab:usecases} lists the primary use cases. Each use case is implement
 \label{tab:usecases}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{1.0cm}p{2.35cm}X@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{1.0cm}p{2.35cm}X|}
+\hline
 ID & Actor & Outcome \\
-\midrule
+\hline
 UC-01 & All & Register, sign in, restore a session, or sign out. \\
 UC-02 & Employer & Publish or edit an opportunity; it enters the review queue. \\
 UC-03 & Administrator & Approve or reject a posting with a recorded reason. \\
@@ -468,7 +462,7 @@ UC-07 & Administrator & Verify or reject a student document. \\
 UC-08 & Employer / student & Upgrade a plan and receive an invoice and transaction. \\
 UC-09 & Administrator & Drill into a payer's plan, usage, invoices, and transactions. \\
 UC-10 & Administrator & Generate and export a report for a date range. \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -481,10 +475,10 @@ Table~\ref{tab:data} is a compact data dictionary. The full schema is defined in
 \label{tab:data}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{1.85cm}Xp{3.25cm}@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{1.85cm}Xp{3.25cm}|}
+\hline
 Entity & Purpose & Key fields \\
-\midrule
+\hline
 User & Identity and role & id, email, role, org\_id, password\_hash \\
 Organisation & Employer or university & id, name, type, verified \\
 Placement & Internship & id, org\_id, title, course, CGPA, skills, stipend, status \\
@@ -496,7 +490,7 @@ Subscription & Entitlements & id, owner\_id, plan, cycle, period, status \\
 Invoice & Charge & id, subscription\_id, amount, currency, status \\
 Transaction & Ledger & id, invoice\_id, gateway, reference, amount, status \\
 StudentUsage & Metering & student\_id, period, count \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -620,14 +614,14 @@ Every result carries the score, the matched skills, the missing skills, and the 
 \label{tab:weights}
 \centering
 \footnotesize
-\begin{tabular}{@{}lccc@{}}
-\toprule
+\begin{tabular}{|lccc|}
+\hline
 Opportunity & Skills & Course & Grade / availability \\
-\midrule
+\hline
 Internship & 0.60 & 0.25 & 0.15 (grade) \\
 Gig & 0.80 & -- & 0.20 (remote) \\
 Entry-level & 0.50 & 0.30 & 0.20 (grade) \\
-\bottomrule
+\hline
 \end{tabular}
 \end{table}
 
@@ -641,15 +635,15 @@ Table~\ref{tab:plans} lists the plans. Prices are stored in cents on the server 
 \label{tab:plans}
 \centering
 \footnotesize
-\begin{tabularx}{\columnwidth}{@{}lrrX@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|lrrX|}
+\hline
 Plan & Monthly & Annual & Entitlements \\
-\midrule
+\hline
 Free & \$0 & \$0 & 3 placements; 30 student applications. \\
 Pro & \$30 & \$300 & Unlimited placements, priority review, talent search, analytics. \\
 Enterprise & Custom & Custom & SSO, dedicated manager, API access, invoice billing. \\
 Student Plus & \$10 & -- & 60 applications; overage at \$0.50. \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -728,15 +722,15 @@ Development followed a red--green--refactor cycle. Domain rules are tested as pu
 \label{tab:tests}
 \centering
 \scriptsize
-\begin{tabular}{@{}lrl@{}}
-\toprule
+\begin{tabular}{|lrl|}
+\hline
 Area & Tests & Focus \\
-\midrule
+\hline
 Unit & 119 & domain rules, services, values, events, commands \\
 Integration & 128 & auth, catalogues, applications, billing, admin, reports \\
 \hline
 Total & 247 & all passing \\
-\bottomrule
+\hline
 \end{tabular}
 \end{table}
 
@@ -764,14 +758,14 @@ Table~\ref{tab:performance} reports warm latencies measured against the hosted P
 \label{tab:performance}
 \centering
 \footnotesize
-\begin{tabular}{@{}lrr@{}}
-\toprule
+\begin{tabular}{|lrr|}
+\hline
 Operation & Before & After \\
-\midrule
+\hline
 Administrative report & $\sim$16\,s & $\sim$1.4\,s \\
 Payer profile & 2.5--3.1\,s & $\sim$1.35\,s \\
 Public catalogue & -- & $<$1\,s \\
-\bottomrule
+\hline
 \end{tabular}
 \end{table}
 
@@ -801,17 +795,17 @@ Table~\ref{tab:revenue} lists the revenue streams. The core is recurring subscri
 \label{tab:revenue}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{2.35cm}p{2.35cm}X@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{2.35cm}p{2.35cm}X|}
+\hline
 Stream & Payer & Price and notes \\
-\midrule
+\hline
 Organisation subscription & Employers, NGOs, agencies & \$30/month or \$300/year for Pro; Enterprise from \$2,500/year. Core recurring revenue. \\
 Student Plus & Students & \$10/month for 60 applications; \$0.50 per overage application. \\
 University licence & Universities & From \$5,000/year for a campus dashboard, verification, and reports. \\
 Featured listing & Employers & \$50 per 30 days; capped so that relevance is not diluted. \\
 Analytics add-on & Employers, universities & \$20/month for hiring-funnel and skills-gap reports. \\
 Grants and CSR & Donors, NGOs & Project-based funding for inclusion and digital-skills programmes; seed capital, not core revenue. \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -824,10 +818,10 @@ Table~\ref{tab:costs} estimates monthly operating costs at launch. The largest f
 \label{tab:costs}
 \centering
 \footnotesize
-\begin{tabularx}{\columnwidth}{@{}p{3.55cm}Xr@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{3.55cm}Xr|}
+\hline
 Item & Type & US\$ \\
-\midrule
+\hline
 API hosting & Fixed & 25 \\
 PostgreSQL (Neon) & Fixed & 19 \\
 Frontend hosting & Fixed & 20 \\
@@ -837,9 +831,9 @@ Marketing and partnerships & Fixed & 100 \\
 Accounting, legal, compliance & Fixed & 50 \\
 Contingency (10\%) & Fixed & 52 \\
 Payment-gateway fees & Variable (3\%) & varies \\
-\midrule
+\hline
 Total fixed & & 571 \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -852,15 +846,15 @@ The contribution of a Pro subscriber is \$30 minus a 3\% gateway fee, or \$29.10
 \label{tab:breakeven}
 \centering
 \footnotesize
-\begin{tabular}{@{}p{4.15cm}rr@{}}
-\toprule
+\begin{tabular}{|p{4.15cm}rr|}
+\hline
 Scenario & Contribution & Payers \\
-\midrule
+\hline
 Pro only & \$29.10 & 20 \\
 Student Plus only & \$9.70 & 59 \\
 60/40 Pro--student mix & \$21.34 & 27 \\
 One university licence + Pro & \$416.67 + \$29.10 & 1 + 6 \\
-\bottomrule
+\hline
 \end{tabular}
 \end{table}
 
@@ -881,14 +875,14 @@ Table~\ref{tab:projection} is an illustrative projection. It assumes that each u
 \label{tab:projection}
 \centering
 \footnotesize
-\begin{tabular}{@{}lrrrrrr@{}}
-\toprule
+\begin{tabular}{|lrrrrrr|}
+\hline
 Year & Univ. & Pro & Students & Revenue & Cost & Surplus \\
-\midrule
+\hline
 1 & 2 & 12 & 80 & 23,200 & 12,000 & 11,200 \\
 2 & 6 & 45 & 350 & 85,500 & 38,000 & 47,500 \\
 3 & 12 & 120 & 900 & 204,000 & 85,000 & 119,000 \\
-\bottomrule
+\hline
 \end{tabular}
 \end{table}
 
@@ -901,10 +895,10 @@ Table~\ref{tab:risks} lists the main risks and the mitigation for each. The regi
 \label{tab:risks}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{2.55cm}Xp{3.05cm}@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{2.55cm}Xp{3.05cm}|}
+\hline
 Risk & Mitigation & Trigger / owner \\
-\midrule
+\hline
 Low willingness to pay & Free tier, pilot discounts, university subsidy, demonstrate time savings. & Fewer than 10 conversions per cohort; founder. \\
 Slow university adoption & Champion programme, onboarding, memorandum of understanding, reporting value. & No licence after two pilots; partnerships lead. \\
 Payment failures or fees & Gateway abstraction, mobile money, retries, 3\% buffer. & Failure rate above 5\%; maintainer. \\
@@ -912,7 +906,7 @@ Data breach & Minimisation, encryption, least privilege, audits, DPA registratio
 Competition from global boards & Niche workflow, verification, local support, employer brand. & Loss of two key employers; founder. \\
 Key-person dependency & Documentation, tests, contractor bench, code review. & Bus factor of one; founder. \\
 Regulatory change & Legal review, configurable retention, consent records. & New law or guidance; founder. \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -997,10 +991,10 @@ This appendix gives the minimum information needed to run, test, and extend the 
 \label{tab:layout}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}lX@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|lX|}
+\hline
 Path & Responsibility \\
-\midrule
+\hline
 \texttt{intern/src/app} & Next.js entry point, layout, global design tokens. \\
 \texttt{intern/src/components} & Public views, dashboards, shared checkout and modal components. \\
 \texttt{intern/src/context} & Session, routing, catalogue, applications, and subscription state. \\
@@ -1010,7 +1004,7 @@ Path & Responsibility \\
 \texttt{backend/app/infrastructure} & SQLAlchemy ORM, repositories, seed data, gateways. \\
 \texttt{backend/app/presentation} & FastAPI routers, schemas, dependency wiring. \\
 \texttt{backend/tests} & Unit and HTTP integration tests with in-memory fakes. \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -1021,10 +1015,10 @@ Path & Responsibility \\
 \label{tab:api}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{1.15cm}p{4.15cm}X@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{1.15cm}p{4.15cm}X|}
+\hline
 Method & Path & Purpose \\
-\midrule
+\hline
 POST & \texttt{/api/auth/login} & Authenticate and issue a token. \\
 GET & \texttt{/api/placements} & List and filter internships. \\
 POST & \texttt{/api/placements} & Create a posting (employer). \\
@@ -1035,7 +1029,7 @@ POST & \texttt{/api/webhooks/flutterwave} & Verify and settle a gateway event. \
 GET & \texttt{/api/admin/reports} & Generate a report for a date range. \\
 GET & \texttt{/api/admin/payers/\{id\}} & Load a payer profile for drill-down. \\
 GET & \texttt{/api/billing/usage} & Current plan, usage, and period. \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -1092,15 +1086,15 @@ Table~\ref{tab:manual} is a quick-start guide for each role. The public site is 
 \label{tab:manual}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{1.9cm}X@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{1.9cm}X|}
+\hline
 Role & First steps and recurring tasks \\
-\midrule
+\hline
 Student & Register, complete the profile (course, year, CGPA, university), add skills with confidence, and upload a transcript and CV. Browse the catalogue, read the match explanation, build an application pack, apply, and track each stage. Upgrade to Student Plus from the billing view if the free allowance is exhausted. \\
 Employer & Register the organisation, choose a plan, and create a posting with duties, eligibility, documents, stipend, and deadline. Wait for administrator approval, then review applicants, inspect verified documents, shortlist, and update the stage. Download invoices from billing. \\
 University & Request a campus licence, confirm the student list, and use the dashboard to monitor applications, verify documents, and export reports. \\
 Administrator & Sign in to the administrative console. Clear the posting review queue, verify documents, inspect payers from the billing table, and generate reports for a date range. \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -1116,10 +1110,10 @@ Table~\ref{tab:trace} maps each requirement group to the components that impleme
 \label{tab:trace}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{2.15cm}p{2.85cm}X@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{2.15cm}p{2.85cm}X|}
+\hline
 Requirement group & Components & Verification \\
-\midrule
+\hline
 Identity and access (FR-01--03) & Auth router, JWT dependency, AppContext & Integration tests; role checks; browser session \\
 Discovery (FR-04--06) & Placement and job routers, catalogue UI & Integration tests; desktop and mobile browser \\
 Student workflow (FR-07--10) & Profile, document, application services & Unit and integration tests; walkthrough \\
@@ -1130,7 +1124,7 @@ Billing (FR-16--18) & Billing service, gateway port, webhook router & Unit and i
 University oversight (FR-22) & Organisation scoping, reports & Integration tests; case study \\
 Audit (FR-23) & Decision log, transaction ledger & Code review; database inspection \\
 Non-functional (NFR-01--14) & All layers & Test suite, latency measurements, responsive sessions, review \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
@@ -1142,10 +1136,10 @@ Non-functional (NFR-01--14) & All layers & Test suite, latency measurements, res
 \label{tab:abbrev}
 \centering
 \scriptsize
-\begin{tabularx}{\columnwidth}{@{}p{1.55cm}X@{}}
-\toprule
+\begin{tabularx}{\columnwidth}{|p{1.55cm}X|}
+\hline
 Abbreviation & Meaning \\
-\midrule
+\hline
 API & Application Programming Interface \\
 CGPA & Cumulative Grade Point Average \\
 CSV & Comma-Separated Values \\
@@ -1160,7 +1154,7 @@ SDG & Sustainable Development Goal \\
 UGX & Ugandan Shilling \\
 UI & User Interface \\
 WCAG & Web Content Accessibility Guidelines \\
-\bottomrule
+\hline
 \end{tabularx}
 \end{table}
 
