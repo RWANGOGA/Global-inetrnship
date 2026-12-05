@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the BrighterWorks presentation deck (16:9 PowerPoint)."""
 
+import io
 from pathlib import Path
 
 from PIL import Image
@@ -30,9 +31,11 @@ prs = Presentation()
 prs.slide_width = Inches(W)
 prs.slide_height = Inches(H)
 BLANK = prs.slide_layouts[6]
+PAGE = [0]
 
 
 def slide():
+    PAGE[0] += 1
     return prs.slides.add_slide(BLANK)
 
 
@@ -115,24 +118,37 @@ def header(s, kicker, title):
     rect(s, 0.7, 1.36, 1.05, 0.055, RED)
 
 
-def footer(s, n):
+def footer(s, n=None):
+    num = PAGE[0]
     rect(s, 0.7, 7.05, 11.93, 0.012, RGBColor(0xE5, 0xE7, 0xEB))
     text(s, "BrighterWorks  |  Group 8, 24, 25", 0.7, 7.12, 6.0, 0.2, 9, GRAY)
-    text(s, f"{n:02d}", 11.9, 7.12, 0.7, 0.2, 9, GRAY, align=PP_ALIGN.RIGHT)
+    text(s, f"{num:02d}", 11.9, 7.12, 0.7, 0.2, 9, GRAY, align=PP_ALIGN.RIGHT)
 
 
 def card(s, x, y, w, h, fill=WHITE, line=RGBColor(0xE5, 0xE7, 0xEB)):
     return rect(s, x, y, w, h, fill, line, radius=0.06)
 
 
-def image_fit(s, path, x, y, w, h, pad=0.10, backdrop=True):
+def image_fit(s, path, x, y, w, h, pad=0.10, backdrop=True, crop=None):
     if backdrop:
         card(s, x, y, w, h)
-    iw, ih = Image.open(path).size
+    img = Image.open(path)
+    if crop:
+        iw, ih = img.size
+        l, t, r, b = crop
+        img = img.crop((int(l * iw), int(t * ih), int(r * iw), int(b * ih)))
+        stream = io.BytesIO()
+        img.save(stream, format="PNG")
+        stream.seek(0)
+        source = stream
+        iw, ih = img.size
+    else:
+        source = str(path)
+        iw, ih = img.size
     bw, bh = w - 2 * pad, h - 2 * pad
     scale = min(bw / iw, bh / ih)
     nw, nh = iw * scale, ih * scale
-    s.shapes.add_picture(str(path), Inches(x + (w - nw) / 2), Inches(y + (h - nh) / 2),
+    s.shapes.add_picture(source, Inches(x + (w - nw) / 2), Inches(y + (h - nh) / 2),
                          Inches(nw), Inches(nh))
 
 
@@ -263,8 +279,8 @@ header(s, "What we will cover", "From an assigned topic to a working platform")
 agenda = [
     ("01", "The problem", "Why fragmented discovery, opaque matching, and weak billing matter."),
     ("02", "The response", "One platform with an internship portal and an early-career jobs portal."),
-    ("03", "The journeys", "Student, employer, and placement-office workflows."),
-    ("04", "Matching and billing", "Explainable scores, server-priced plans, and an auditable ledger."),
+    ("03", "The dashboards", "Student, job seeker, employer, and placement-office workspaces."),
+    ("04", "Matching, billing, and AI", "Explainable scores, server-priced plans, and an in-product career coach."),
     ("05", "Architecture and testing", "Domain-driven design, 247 tests, and measured latency."),
     ("06", "Sustainability", "Revenue, costs, break-even, and the path after the course unit."),
 ]
@@ -377,10 +393,31 @@ chip(s, "After: one shared record", 3.0, 5.95, 2.35)
 image_fit(s, FIG / "admin-overview.png", 6.85, 1.65, 5.75, 4.95)
 footer(s, 6)
 
-# ---------------------------------------------------------------- 7. student
+# ---------------------------------------------------------------- 7. dashboard tour
+s = slide()
+bg(s, LIGHT)
+header(s, "The dashboards", "Six workspaces, one shared record")
+thumbnails = [
+    ("Student  ·  Amina", "student-overview.png"),
+    ("Job seeker  ·  Brian", "jobseeker-roles.png"),
+    ("Employer  ·  Lumen Labs", "employer-overview.png"),
+    ("Admin  ·  Makerere", "admin-overview.png"),
+    ("Billing  ·  Student Plus", "student-billing.png"),
+    ("Assistant  ·  Career coach", "student-chat.png"),
+]
+for i, (label, image) in enumerate(thumbnails):
+    col, row = i % 3, i // 3
+    x = 0.7 + col * 4.05
+    y = 1.62 + row * 2.66
+    card(s, x, y, 3.83, 2.45)
+    text(s, label.upper(), x + 0.16, y + 0.13, 3.51, 0.24, 9.5, RED, True)
+    image_fit(s, FIG / image, x + 0.12, y + 0.42, 3.59, 1.94, pad=0.03, backdrop=False)
+footer(s)
+
+# ---------------------------------------------------------------- 8. student
 s = slide()
 bg(s, WHITE)
-header(s, "Student journey", "From profile to a tracked application")
+header(s, "Student dashboard", "From profile to a tracked application")
 image_fit(s, FIG / "student-overview.png", 0.7, 1.65, 6.35, 4.95)
 text(s, "A student signs in, completes a profile with course, year, CGPA, university, and skills rated at beginner, intermediate, or advanced confidence. The dashboard shows matched opportunities, matched and missing skills, deadlines, and the application allowance.",
      7.3, 1.65, 5.25, 1.45, 12.5, GRAY, line_spacing=1.1)
@@ -390,9 +427,33 @@ text(s, "02  Explainable matches", 7.3, 4.12, 5.2, 0.3, 13, RED, True)
 text(s, "Matched skills, missing skills, and the three fit flags.", 7.3, 4.42, 5.2, 0.5, 11.5, DARK)
 text(s, "03  Apply and track", 7.3, 4.99, 5.2, 0.3, 13, RED, True)
 text(s, "Build the pack, apply within the allowance, follow every stage.", 7.3, 5.29, 5.2, 0.5, 11.5, DARK)
-footer(s, 7)
+footer(s)
+# ---------------------------------------------------------------- 9. job seeker
+s = slide()
+bg(s, WHITE)
+header(s, "Job seeker dashboard", "Graduate roles, one application flow")
+image_fit(s, FIG / "jobseeker-roles.png", 0.7, 1.65, 6.35, 2.55,
+          crop=(0.0, 0.0, 1.0, 0.58))
+card(s, 0.7, 4.45, 6.35, 1.55, LIGHT)
+rect(s, 0.7, 4.45, 0.07, 1.55, RED)
+text(s, "Pay, location, and closing date are stated before anyone applies.",
+     0.98, 4.63, 5.85, 0.62, 15, DARK, True, line_spacing=1.05)
+text(s, "Verified employers only. No anonymous listings.",
+     0.98, 5.38, 5.8, 0.35, 11, GRAY)
+text(s, "Job seekers and early-career employees see verified graduate roles with the organisation, location, pay, closing date, and a direct apply action. The same workspace tracks applications, saved roles, and messages.",
+     7.3, 1.65, 5.25, 1.55, 12.5, GRAY, line_spacing=1.1)
+text(s, "01  Browse", 7.3, 3.45, 5.2, 0.3, 13, RED, True)
+text(s, "Verified employers, salary, location, and deadline on every role.", 7.3, 3.75, 5.2, 0.5, 11.5, DARK)
+text(s, "02  Apply", 7.3, 4.32, 5.2, 0.3, 13, RED, True)
+text(s, "CV, cover letter, portfolio links, and references in one flow.", 7.3, 4.62, 5.2, 0.5, 11.5, DARK)
+text(s, "03  Track", 7.3, 5.19, 5.2, 0.3, 13, RED, True)
+text(s, "Submitted, in review, accepted, rejected, or withdrawn.", 7.3, 5.49, 5.2, 0.5, 11.5, DARK)
+chip(s, "Graduate roles", 7.3, 6.2, 1.5)
+chip(s, "Saved roles", 8.92, 6.2, 1.25)
+chip(s, "Applications", 10.3, 6.2, 1.4)
+footer(s)
 
-# ---------------------------------------------------------------- 8. matching and pack
+# ---------------------------------------------------------------- 10. matching and pack
 s = slide()
 bg(s, LIGHT)
 header(s, "Matching and the application pack", "The ranking explains itself")
@@ -412,7 +473,7 @@ footer(s, 8)
 # ---------------------------------------------------------------- 9. employer
 s = slide()
 bg(s, WHITE)
-header(s, "Employer journey", "Publish, review, and decide with a verified shortlist")
+header(s, "Employer dashboard", "Publish, review, and decide with a verified shortlist")
 image_fit(s, FIG / "employer-placements.png", 0.7, 1.65, 6.35, 4.95)
 text(s, "An employer creates an organisation account, chooses a plan, and publishes an internship or job with duties, eligibility, documents, stipend, deadline, and slots. The posting enters an administrator review queue before it appears publicly.",
      7.3, 1.65, 5.25, 1.45, 12.5, GRAY, line_spacing=1.1)
@@ -439,9 +500,25 @@ chip(s, "Enterprise  custom", 0.7, 4.58, 1.9)
 text(s, "Webhooks verify the provider signature. The amount comes from the stored invoice, not the request body. Duplicate events are idempotent, and the server returns the authoritative subscription so the client promotes the plan immediately.",
      0.7, 5.18, 5.55, 1.2, 11.5, DARK, line_spacing=1.08)
 image_fit(s, FIG / "employer-billing.png", 6.75, 1.65, 5.85, 4.95)
-footer(s, 10)
+footer(s)
 
-# ---------------------------------------------------------------- 11. admin
+# ---------------------------------------------------------------- 13. billing seats
+s = slide()
+bg(s, LIGHT)
+header(s, "Billing", "One ledger, seen from every seat")
+text(s, "A student sees an allowance, a plan, and invoices. The placement office sees revenue, gateways, and every payer. Both views read the same server-priced ledger, so the numbers never drift.",
+     0.7, 1.56, 11.9, 0.5, 13, GRAY, line_spacing=1.08)
+text(s, "STUDENT  ·  STUDENT PLUS", 0.7, 2.06, 5.6, 0.24, 9.5, RED, True)
+text(s, "PLACEMENT OFFICE  ·  ALL PAYERS", 6.75, 2.06, 5.9, 0.24, 9.5, RED, True)
+image_fit(s, FIG / "student-billing.png", 0.7, 2.38, 5.95, 3.45)
+image_fit(s, FIG / "admin-billing.png", 6.75, 2.38, 5.95, 3.45)
+chip(s, "Allowance metering", 0.7, 6.05, 1.9)
+chip(s, "Invoices", 2.72, 6.05, 1.1)
+chip(s, "Revenue by gateway", 3.94, 6.05, 1.9)
+chip(s, "Payer drill-down", 5.96, 6.05, 1.6)
+footer(s)
+
+# ---------------------------------------------------------------- 14. admin
 s = slide()
 bg(s, WHITE)
 header(s, "Administration and reporting", "A payer drill-down and reports on demand")
@@ -458,9 +535,27 @@ chip(s, "CSV export", 4.0, 4.95, 1.2)
 image_fit(s, FIG / "admin-reports.png", 6.55, 1.65, 6.05, 4.25)
 shadow_card(s, 9.72, 4.22, 2.78, 2.30, RED)
 image_fit(s, FIG / "admin-payer-profile.png", 9.80, 4.30, 2.62, 2.14, pad=0.0, backdrop=False)
-footer(s, 11)
+footer(s)
 
-# ---------------------------------------------------------------- 12. architecture
+# ---------------------------------------------------------------- 15. assistant
+s = slide()
+bg(s, WHITE)
+header(s, "AI career assistant", "A career coach inside the product")
+image_fit(s, FIG / "student-chat.png", 0.7, 1.65, 6.35, 4.95)
+text(s, "The assistant is grounded in the signed-in student's profile and the live catalogue. It answers questions about eligibility, documents, deadlines, skill gaps, and what to do next, then offers actions that jump straight to the relevant screen.",
+     7.3, 1.65, 5.25, 1.55, 12.5, GRAY, line_spacing=1.1)
+text(s, "01  Grounded in the record", 7.3, 3.35, 5.2, 0.3, 13, RED, True)
+text(s, "Course, CGPA, skills, documents, and live matches.", 7.3, 3.65, 5.2, 0.5, 11.5, DARK)
+text(s, "02  Explains the next step", 7.3, 4.22, 5.2, 0.3, 13, RED, True)
+text(s, "Eligibility, missing documents, skill gaps, and deadlines.", 7.3, 4.52, 5.2, 0.5, 11.5, DARK)
+text(s, "03  Hands off when needed", 7.3, 5.09, 5.2, 0.3, 13, RED, True)
+text(s, "Escalates to the placement office with contact details.", 7.3, 5.39, 5.2, 0.5, 11.5, DARK)
+chip(s, "Plain language", 7.3, 6.15, 1.35)
+chip(s, "Profile-aware", 8.8, 6.15, 1.35)
+chip(s, "Human handoff", 10.3, 6.15, 1.4)
+footer(s)
+
+# ---------------------------------------------------------------- 16. architecture
 s = slide()
 bg(s, LIGHT)
 header(s, "Architecture", "Domain-driven design with explicit ports and adapters")
@@ -570,7 +665,7 @@ bullets(s, [
 ], 0.8, 4.7, 5.9, 1.8, size=11.5, color=WHITE, space=5)
 collage(s, 7.15, 0, 6.18, 7.5, main="home.png", lower="placements.png", phone="mobile-home.png")
 rect(s, 7.15, 0, 0.08, 7.5, RED)
-text(s, "16", 0.8, 6.75, 1.0, 0.3, 11, RGBColor(0x6B, 0x72, 0x80))
+text(s, f"{PAGE[0]}", 0.8, 6.75, 1.0, 0.3, 11, RGBColor(0x6B, 0x72, 0x80))
 text(s, "BrighterWorks  |  Group 8, 24, 25", 1.5, 6.75, 5.0, 0.3, 11, RGBColor(0x6B, 0x72, 0x80))
 
 # ---------------------------------------------------------------- 17. thank you
