@@ -38,7 +38,7 @@ directory and build artefacts are ignored by git; download Tectonic from
 | `brighterworks_ieee.tex` | Main source: executive summary, 12 sections, 4 appendices, references. |
 | `ieeeaccess.cls` | Vendored IEEE Access class, patched for XeTeX, CMYK, and report front matter. |
 | `figures/` | Desktop (2880x1800) and mobile (780x1688) screenshots. |
-| `make_slides.py` | Builds the 21-slide PowerPoint deck from the same screenshots. |
+| `make_slides.py` | Builds the 22-slide PowerPoint deck from the same screenshots. |
 | `brighterworks_slides.pptx` | Presentation deck, 16:9, with speaker-ready captions. |
 | `brighterworks_slides.pdf` | PDF export of the deck for submission or projection. |
 
@@ -57,8 +57,10 @@ image quality. The deck contains a title slide, agenda, assignment and team,
 problem, portal overview, case study, dashboard contact sheet, one slide for each
 student, job seeker, employer, and admin dashboard, the AI career assistant,
 billing from the student and placement-office seats, matching, architecture,
-testing, sustainability, and closing slides. All report tables and slide tables
-use full borders.
+testing, sustainability, a feature roadmap and maintenance plan, and closing
+slides. Content slides carry a muted screenshot or photo background, and the
+roadmap slide uses a darkened campus photo behind the plan cards. All report
+tables and slide tables use full borders.
 | `images/` | Logos and bullets required by the class. |
 
 ## Report structure

@@ -2,9 +2,10 @@
 """Build the BrighterWorks presentation deck (16:9 PowerPoint)."""
 
 import io
+import tempfile
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -130,6 +131,15 @@ def footer(s, n=None):
     text(s, f"{num:02d}", 11.9, 7.12, 0.7, 0.2, 9, GRAY, align=PP_ALIGN.RIGHT)
 
 
+def footer_dark(s):
+    num = PAGE[0]
+    rect(s, 0.7, 7.05, 11.93, 0.012, RGBColor(0x2C, 0x35, 0x45))
+    text(s, "BrighterWorks  |  Group 8, 24, 25", 0.7, 7.12, 6.0, 0.2, 9,
+         RGBColor(0x9C, 0xA3, 0xAF))
+    text(s, f"{num:02d}", 11.9, 7.12, 0.7, 0.2, 9,
+         RGBColor(0x9C, 0xA3, 0xAF), align=PP_ALIGN.RIGHT)
+
+
 def card(s, x, y, w, h, fill=WHITE, line=RGBColor(0xE5, 0xE7, 0xEB)):
     return rect(s, x, y, w, h, fill, line, radius=0.06)
 
@@ -170,6 +180,48 @@ def image_cover(s, path, x, y, w, h):
         excess = 1 - img_ratio / box_ratio
         pic.crop_top = excess / 2
         pic.crop_bottom = excess / 2
+
+
+def _make_background(src, name, base, blend, blur=14, brightness=1.0,
+                     size=(2400, 1350), crop=None, gradient=None):
+    img = Image.open(src).convert("RGB")
+    if crop:
+        iw, ih = img.size
+        img = img.crop((int(crop[0] * iw), int(crop[1] * ih),
+                        int(crop[2] * iw), int(crop[3] * ih)))
+    tw, th = size
+    ratio = max(tw / img.width, th / img.height)
+    img = img.resize((round(img.width * ratio), round(img.height * ratio)),
+                     Image.LANCZOS)
+    left, top = (img.width - tw) // 2, (img.height - th) // 2
+    img = img.crop((left, top, left + tw, top + th))
+    img = img.filter(ImageFilter.GaussianBlur(blur))
+    img = ImageEnhance.Brightness(img).enhance(brightness)
+    if gradient is None:
+        img = Image.blend(Image.new("RGB", size, base), img, blend)
+    else:
+        mask = Image.new("L", (256, 1))
+        mask.putdata([int(255 * (gradient[0] + (gradient[1] - gradient[0]) *
+                                 (i / 255) ** 1.5)) for i in range(256)])
+        img = Image.composite(img, Image.new("RGB", size, base),
+                              mask.resize(size))
+    out = _BG_DIR / name
+    img.save(out, "JPEG", quality=88)
+    return out
+
+
+def bg_photo(s, path):
+    """Full-bleed, pre-muted image behind the slide content."""
+    image_cover(s, path, 0, 0, W, H)
+
+
+_BG_DIR = Path(tempfile.mkdtemp(prefix="bw-slide-bg-"))
+BG_LIGHT = _make_background(FIG / "placements.png", "bg-light.jpg",
+                            (255, 255, 255), 0.05, blur=30, brightness=1.0)
+BG_DARK = _make_background(FIG / "home.png", "bg-dark.jpg",
+                           (10, 15, 26), 0.0, blur=26, brightness=0.55,
+                           crop=(0.588, 0.205, 0.912, 0.540),
+                           gradient=(0.10, 0.66))
 
 
 def chip(s, label, x, y, w, fill=PALE, color=RED):
@@ -263,6 +315,7 @@ def stat(s, value, label, x, y, w=2.7, h=1.45, color=RED):
 # ---------------------------------------------------------------- 1. title
 s = slide()
 bg(s, DARK)
+bg_photo(s, BG_DARK)
 # right-hand screenshot collage
 collage(s, 7.15, 0, 6.18, 7.5)
 rect(s, 7.15, 0, 0.08, 7.5, RED)
@@ -280,6 +333,7 @@ text(s, "December 2026", 0.8, 6.55, 5.9, 0.3, 12, RGBColor(0x9C, 0xA3, 0xAF))
 # ---------------------------------------------------------------- 2. agenda
 s = slide()
 bg(s, LIGHT)
+bg_photo(s, BG_LIGHT)
 header(s, "What we will cover", "From an assigned topic to a working platform")
 agenda = [
     ("01", "The problem", "Why fragmented discovery, opaque matching, and weak billing matter."),
@@ -287,7 +341,7 @@ agenda = [
     ("03", "The dashboards", "Student, job seeker, employer, and placement-office workspaces."),
     ("04", "Matching, billing, and AI", "Explainable scores, server-priced plans, and an in-product career coach."),
     ("05", "Architecture and testing", "Domain-driven design, 247 tests, and measured latency."),
-    ("06", "Sustainability", "Revenue, costs, break-even, and the path after the course unit."),
+    ("06", "Sustainability and roadmap", "Revenue, costs, break-even, and the maintenance plan that follows."),
 ]
 for i, (num, title, body) in enumerate(agenda):
     col, row = i % 2, i // 2
@@ -314,6 +368,7 @@ footer(s, 2)
 # ---------------------------------------------------------------- 3. assignment and team
 s = slide()
 bg(s, WHITE)
+bg_photo(s, BG_LIGHT)
 header(s, "The assignment", "We were assigned a topic, and we built BrighterWorks")
 text(s, "The topic", 0.7, 1.72, 5.6, 0.3, 12, RED, True)
 text(s, "“Skills-to-opportunity matching platform with AI career guidance.”",
@@ -338,6 +393,7 @@ footer(s, 3)
 # ---------------------------------------------------------------- 4. problem
 s = slide()
 bg(s, LIGHT)
+bg_photo(s, BG_LIGHT)
 header(s, "The problem", "Youth unemployment is also an information problem")
 problems = [
     ("Fragmented discovery", "Students, graduates, and employers use disconnected channels, so opportunities and candidates are invisible to one another."),
@@ -369,6 +425,7 @@ footer(s, 4)
 # ---------------------------------------------------------------- 5. response
 s = slide()
 bg(s, WHITE)
+bg_photo(s, BG_LIGHT)
 header(s, "The response", "One platform, two first-class portals")
 text(s, "BrighterWorks is a Next.js and FastAPI platform that shares authentication, organisations, profiles, documents, notifications, applications, and billing across two portals.",
      0.7, 1.65, 5.7, 1.2, 15, DARK, line_spacing=1.12)
@@ -386,6 +443,7 @@ footer(s, 5)
 # ---------------------------------------------------------------- 6. case study
 s = slide()
 bg(s, LIGHT)
+bg_photo(s, BG_LIGHT)
 header(s, "Case study", "The Makerere University placement office")
 text(s, "Before BrighterWorks", 0.7, 1.62, 5.4, 0.3, 12, RED, True)
 text(s, "Opportunities arrived by e-mail, WhatsApp, and printed notices. A placement officer re-typed each opportunity into a spreadsheet. Students queued for notices. Reports were compiled by copying rows, and there was no reliable audit trail.",
@@ -563,6 +621,7 @@ footer(s)
 # ---------------------------------------------------------------- 16. architecture
 s = slide()
 bg(s, LIGHT)
+bg_photo(s, BG_LIGHT)
 header(s, "Architecture", "Domain-driven design with explicit ports and adapters")
 text(s, "The client is a single-page Next.js application. The server is a FastAPI application with routers, application services, domain rules, and repository or gateway adapters. PostgreSQL on Neon is the system of record.",
      0.7, 1.65, 11.9, 0.9, 13, GRAY, line_spacing=1.1)
@@ -590,6 +649,7 @@ footer(s, 12)
 # ---------------------------------------------------------------- 13. matching model
 s = slide()
 bg(s, WHITE)
+bg_photo(s, BG_LIGHT)
 header(s, "Matching model", "Transparent weights, measurable outcomes")
 text(s, "The score is a weighted sum of skill coverage C, course fit Fc, and grade or availability fit Fg.",
      0.7, 1.65, 5.55, 0.6, 12.5, GRAY, line_spacing=1.08)
@@ -618,6 +678,7 @@ footer(s, 13)
 # ---------------------------------------------------------------- 14. testing
 s = slide()
 bg(s, LIGHT)
+bg_photo(s, BG_LIGHT)
 header(s, "Testing and evaluation", "Evidence, not just a demonstration")
 stat(s, "247", "automated tests cover domain rules, billing, matching, administration, and reports", 0.7, 1.7, 2.7, 1.55)
 stat(s, "100%", "passing backend suite; strict TypeScript check and production build are clean", 3.65, 1.7, 2.7, 1.55)
@@ -631,6 +692,7 @@ footer(s, 14)
 # ---------------------------------------------------------------- 15. sustainability
 s = slide()
 bg(s, WHITE)
+bg_photo(s, BG_LIGHT)
 header(s, "Sustainability plan", "How the platform earns revenue and covers its costs")
 text(s, "The service earns revenue from organisation subscriptions, Student Plus, university licences, featured listings, analytics add-ons, and grants. At launch, fixed costs are about $571 per month.",
      0.7, 1.65, 5.55, 1.0, 12.5, GRAY, line_spacing=1.1)
@@ -654,9 +716,59 @@ chip(s, "Featured listing", 8.62, 6.03, 1.55)
 chip(s, "Analytics add-on", 10.29, 6.03, 1.75)
 footer(s, 15)
 
-# ---------------------------------------------------------------- 16. conclusion
+# ---------------------------------------------------------------- 16. roadmap and maintenance
 s = slide()
 bg(s, DARK)
+bg_photo(s, BG_DARK)
+text(s, "WHAT COMES NEXT", 0.7, 0.35, 11.8, 0.28, 11, RED, True)
+text(s, "Feature roadmap and maintenance plan", 0.7, 0.62, 11.9, 0.72, 27, WHITE, True)
+rect(s, 0.7, 1.36, 1.05, 0.055, RED)
+text(s, "Four product increments sit behind the explanation contract; one operating routine keeps billing, matching, and permissions trustworthy.",
+     0.7, 1.52, 11.9, 0.4, 12, RGBColor(0xC7, 0xCD, 0xD6), line_spacing=1.05)
+
+CARD = RGBColor(0x0F, 0x17, 0x25)
+EDGE = RGBColor(0x2C, 0x35, 0x45)
+MUTED = RGBColor(0xB8, 0xC0, 0xCC)
+card(s, 0.7, 2.02, 6.15, 4.88, CARD, EDGE)
+card(s, 7.0, 2.02, 5.63, 4.88, CARD, EDGE)
+text(s, "FEATURE PLAN", 0.98, 2.2, 5.6, 0.24, 10, RED, True)
+text(s, "MAINTENANCE PLAN", 7.28, 2.2, 5.1, 0.24, 10, RED, True)
+
+features = [
+    ("NOW", "Accessibility audit",
+     "WCAG 2.1 AA review and fixes across the public, student, and employer flows."),
+    ("NEXT", "Semantic matching",
+     "Embeddings and learning-to-rank behind the same explanation contract."),
+    ("NEXT", "Offline-first PWA",
+     "Installable client with a cached catalogue for low-bandwidth users."),
+    ("LATER", "Localisation",
+     "Luganda and Runyankole interfaces, starting with the student journey."),
+]
+for i, (phase, title, body) in enumerate(features):
+    y = 2.62 + i * 1.03
+    rect(s, 0.98, y + 0.03, 0.07, 0.78, RED)
+    text(s, phase, 1.2, y, 0.9, 0.2, 8.5, RED, True)
+    text(s, title, 1.2, y + 0.2, 3.2, 0.3, 13.5, WHITE, True)
+    text(s, body, 1.2, y + 0.5, 5.35, 0.5, 10.5, MUTED, line_spacing=1.03)
+
+maintenance = [
+    ("Monitoring", "Health checks every minute from two regions; structured logs kept for 30 days."),
+    ("Backups", "Point-in-time recovery plus weekly encrypted dumps; RPO 24 h, RTO 4 h."),
+    ("Updates", "Dependencies monthly, advisories weekly, regression tests on every release."),
+    ("Support", "E-mail and WhatsApp; Pro answered in one business day, Enterprise in four hours."),
+    ("Release gate", "Tests and the strict type check pass before any build is promoted."),
+]
+for i, (title, body) in enumerate(maintenance):
+    y = 2.62 + i * 0.84
+    text(s, title, 7.28, y, 4.9, 0.26, 11.5, WHITE, True)
+    text(s, body, 7.28, y + 0.27, 5.05, 0.45, 9.8, MUTED, line_spacing=1.02)
+
+footer_dark(s)
+
+# ---------------------------------------------------------------- 17. conclusion
+s = slide()
+bg(s, DARK)
+bg_photo(s, BG_DARK)
 text(s, "WHAT WE DELIVERED", 0.8, 0.7, 6.0, 0.3, 11, RED, True)
 text(s, "A working platform,\nnot just a prototype.", 0.8, 1.05, 6.3, 1.05, 34, WHITE, True, line_spacing=0.95)
 text(s, "BrighterWorks shows that one shared domain and billing model can serve two distinct portals without collapsing their workflows. Explainable matching is practical at this scale, billing can be server-authoritative and auditable, and administrative reporting can be fast enough for daily use.",
@@ -673,9 +785,10 @@ rect(s, 7.15, 0, 0.08, 7.5, RED)
 text(s, f"{PAGE[0]}", 0.8, 6.75, 1.0, 0.3, 11, RGBColor(0x6B, 0x72, 0x80))
 text(s, "BrighterWorks  |  Group 8, 24, 25", 1.5, 6.75, 5.0, 0.3, 11, RGBColor(0x6B, 0x72, 0x80))
 
-# ---------------------------------------------------------------- 17. thank you
+# ---------------------------------------------------------------- 18. thank you
 s = slide()
 bg(s, DARK)
+bg_photo(s, BG_DARK)
 rect(s, 0.8, 1.55, 0.08, 4.2, RED)
 text(s, "Thank you", 1.15, 1.5, 8.0, 0.9, 48, WHITE, True)
 text(s, "A clearer path from learning to work.", 1.15, 2.55, 8.0, 0.55, 22, RGBColor(0xD1, 0xD5, 0xDB))
