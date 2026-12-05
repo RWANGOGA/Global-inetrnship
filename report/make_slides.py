@@ -63,7 +63,7 @@ def rect(s, x, y, w, h, fill=WHITE, line=None, radius=None, shape=MSO_SHAPE.RECT
 
 def text(s, value, x, y, w, h, size=18, color=DARK, bold=False,
          align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, italic=False,
-         line_spacing=1.05, font=FONT):
+         line_spacing=1.05, font=FONT, link=None, link_color=None):
     tb = s.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = tb.text_frame
     tf.word_wrap = True
@@ -81,6 +81,11 @@ def text(s, value, x, y, w, h, size=18, color=DARK, bold=False,
     p.font.bold = bold
     p.font.italic = italic
     p.font.color.rgb = color
+    if link:
+        run = p.runs[0]
+        run.hyperlink.address = link
+        run.font.underline = True
+        run.font.color.rgb = link_color or color
     return tb
 
 
@@ -321,11 +326,11 @@ text(s, "Groups 8, 24, and 25", 0.7, 5.85, 5.6, 0.3, 12, RED, True)
 text(s, "Nine students from the Department of Computer Science, Makerere University.",
      0.7, 6.15, 5.6, 0.5, 12, GRAY)
 table(s, [
-    ["Group", "Members"],
-    ["8", "Sseremba Emmanuel William, Ayebare Atuhaire Eunice,\nMirembo Aidah, Muhereza Pius"],
-    ["24", "Aroba Joseph, Kinda Kelsey Naluwafu,\nNaluyima Pauline Oliver"],
-    ["25", "Nantale Cecilia, Akandwanaho Jonan"],
-], 6.65, 1.72, 5.95, 3.55, widths=[0.85, 5.10], size=11.5, header_h=0.48)
+    ["Group", "Members  ·  Student No.  ·  Reg. No."],
+    ["8", "Sseremba Emmanuel William · 2400711336 · 24/U/11336/PS\nAyebare Atuhaire Eunice · 2400704071 · 24/U/04071/PS\nMirembo Aidah · 2400706836 · 24/U/06836/PS\nMuhereza Pius · 2400707101 · 24/U/07101/EV"],
+    ["24", "Aroba Joseph · 2400703646 · 24/U/03646/EV\nKinda Kelsey Naluwafu · 2400705862 · 24/U/05862/PS\nNaluyima Pauline Oliver · 2400708847 · 24/U/08847/PS"],
+    ["25", "Nantale Cecilia · 2400724555 · 24/U/24555/PS\nAkandwanaho Jonan · 2400703053 · 24/U/03053/PS"],
+], 6.65, 1.72, 5.95, 3.55, widths=[0.85, 5.10], size=10.5, header_h=0.48)
 text(s, "The three groups merged into one delivery team: product, frontend, backend, data, and documentation.", 6.65, 5.40, 5.9, 0.55, 11, GRAY, line_spacing=1.08)
 text(s, "Lecturer: Dr. Margaret Nagwovuma", 6.65, 6.25, 5.9, 0.3, 11, RED, True)
 footer(s, 3)
@@ -677,9 +682,12 @@ text(s, "A clearer path from learning to work.", 1.15, 2.55, 8.0, 0.55, 22, RGBC
 text(s, "Group 8, 24, and 25", 1.15, 3.55, 7.0, 0.35, 14, WHITE, True)
 text(s, "Department of Computer Science, Makerere University", 1.15, 3.95, 7.0, 0.35, 12, RGBColor(0x9C, 0xA3, 0xAF))
 text(s, "COE 2105: Entrepreneurship  |  Lecturer: Dr. Margaret Nagwovuma", 1.15, 4.3, 7.5, 0.35, 12, RGBColor(0x9C, 0xA3, 0xAF))
-text(s, "Backend: global-inetrnship.onrender.com", 1.15, 5.3, 7.0, 0.3, 11, RGBColor(0xD1, 0xD5, 0xDB))
-text(s, "Docs: global-inetrnship.onrender.com/docs", 1.15, 5.65, 7.0, 0.3, 11, RGBColor(0xD1, 0xD5, 0xDB))
-text(s, "Source: github.com/RWANGOGA/Global-inetrnship", 1.15, 6.0, 7.0, 0.3, 11, RGBColor(0xD1, 0xD5, 0xDB))
+text(s, "Backend: global-inetrnship.onrender.com", 1.15, 5.3, 7.0, 0.3, 12, RGBColor(0xD1, 0xD5, 0xDB),
+     link="https://global-inetrnship.onrender.com", link_color=RGBColor(0x93, 0xC5, 0xFD))
+text(s, "Docs: global-inetrnship.onrender.com/docs", 1.15, 5.68, 7.0, 0.3, 12, RGBColor(0xD1, 0xD5, 0xDB),
+     link="https://global-inetrnship.onrender.com/docs", link_color=RGBColor(0x93, 0xC5, 0xFD))
+text(s, "Source: github.com/RWANGOGA/Global-inetrnship", 1.15, 6.06, 7.0, 0.3, 12, RGBColor(0xD1, 0xD5, 0xDB),
+     link="https://github.com/RWANGOGA/Global-inetrnship", link_color=RGBColor(0x93, 0xC5, 0xFD))
 shadow_card(s, 9.55, 1.35, 3.45, 2.85)
 image_fit(s, FIG / "home.png", 9.63, 1.43, 3.29, 2.69, pad=0.02, backdrop=False)
 shadow_card(s, 11.05, 4.55, 1.95, 2.55)
@@ -687,4 +695,29 @@ image_fit(s, FIG / "mobile-home.png", 11.12, 4.62, 1.81, 2.41, pad=0.0, backdrop
 rect(s, 9.15, 0, 0.08, 7.5, RED)
 
 prs.save(OUT)
+
+
+def recolor_hyperlink_theme(path, color="93C5FD"):
+    """PowerPoint paints hyperlink runs with the theme colour, so retint the
+    theme's link colour to stay legible on the dark closing slide."""
+    import re
+    import shutil
+    import zipfile
+
+    tmp = path.with_suffix(".tmp.pptx")
+    with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename == "ppt/theme/theme1.xml":
+                xml = data.decode("utf-8")
+                xml = re.sub(r'(<a:hlink><a:srgbClr val=")[0-9A-Fa-f]{6}("/>)',
+                             rf"\g<1>{color}\g<2>", xml)
+                xml = re.sub(r'(<a:folHlink><a:srgbClr val=")[0-9A-Fa-f]{6}("/>)',
+                             rf"\g<1>{color}\g<2>", xml)
+                data = xml.encode("utf-8")
+            dst.writestr(item, data)
+    shutil.move(tmp, path)
+
+
+recolor_hyperlink_theme(OUT)
 print(f"wrote {OUT} ({len(prs.slides)} slides)")
