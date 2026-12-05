@@ -58,9 +58,9 @@ problem, portal overview, case study, dashboard contact sheet, one slide for eac
 student, job seeker, employer, and admin dashboard, the AI career assistant,
 billing from the student and placement-office seats, matching, architecture,
 testing, sustainability, a feature roadmap and maintenance plan, and closing
-slides. Content slides carry a muted screenshot or photo background, and the
-roadmap slide uses a darkened campus photo behind the plan cards. All report
-tables and slide tables use full borders.
+slides. Every content slide carries its own pale screenshot background, so the
+imagery changes page by page; the title and closing slides use blurred campus
+photography. All report tables and slide tables use full borders.
 | `images/` | Logos and bullets required by the class. |
 
 ## Report structure

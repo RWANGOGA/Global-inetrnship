@@ -183,8 +183,11 @@ def image_cover(s, path, x, y, w, h):
 
 
 def _make_background(src, name, base, blend, blur=14, brightness=1.0,
-                     size=(2400, 1350), crop=None, gradient=None):
+                     size=(2400, 1350), crop=None, gradient=None, color=1.0,
+                     fade_top=False, flip=False):
     img = Image.open(src).convert("RGB")
+    if flip:
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
     if crop:
         iw, ih = img.size
         img = img.crop((int(crop[0] * iw), int(crop[1] * ih),
@@ -197,6 +200,7 @@ def _make_background(src, name, base, blend, blur=14, brightness=1.0,
     img = img.crop((left, top, left + tw, top + th))
     img = img.filter(ImageFilter.GaussianBlur(blur))
     img = ImageEnhance.Brightness(img).enhance(brightness)
+    img = ImageEnhance.Color(img).enhance(color)
     if gradient is None:
         img = Image.blend(Image.new("RGB", size, base), img, blend)
     else:
@@ -205,8 +209,15 @@ def _make_background(src, name, base, blend, blur=14, brightness=1.0,
                                  (i / 255) ** 1.5)) for i in range(256)])
         img = Image.composite(img, Image.new("RGB", size, base),
                               mask.resize(size))
+    if fade_top:
+        veil = Image.new("L", (1, 256))
+        veil.putdata([255 if i < 51 else
+                      int(255 * max(0.0, 1 - (i - 51) / 36))
+                      for i in range(256)])
+        img = Image.composite(img, Image.new("RGB", size, (255, 255, 255)),
+                              veil.resize(size))
     out = _BG_DIR / name
-    img.save(out, "JPEG", quality=88)
+    img.save(out, "JPEG", quality=84)
     return out
 
 
@@ -216,12 +227,41 @@ def bg_photo(s, path):
 
 
 _BG_DIR = Path(tempfile.mkdtemp(prefix="bw-slide-bg-"))
-BG_LIGHT = _make_background(FIG / "placements.png", "bg-light.jpg",
-                            (255, 255, 255), 0.05, blur=30, brightness=1.0)
-BG_DARK = _make_background(FIG / "home.png", "bg-dark.jpg",
-                           (10, 15, 26), 0.0, blur=26, brightness=0.55,
-                           crop=(0.588, 0.205, 0.912, 0.540),
-                           gradient=(0.10, 0.66))
+_LIGHT_CACHE = {}
+
+
+def bg_light(s, image):
+    """Pale but recognisable screenshot wash, one distinct image per slide."""
+    if image not in _LIGHT_CACHE:
+        _LIGHT_CACHE[image] = _make_background(
+            FIG / image, f"light-{Path(image).stem}.jpg", (255, 255, 255),
+            0.18, blur=6, brightness=1.03, size=(1600, 900), color=0.9,
+            fade_top=True)
+    bg_photo(s, _LIGHT_CACHE[image])
+
+
+def _dark_bg(image, name, blend=0.25, blur=18):
+    return _make_background(FIG / image, name, (10, 15, 26), blend,
+                            blur=blur, brightness=0.85, size=(1600, 900),
+                            color=0.9)
+
+
+BG_TITLE = _make_background(FIG / "about.png", "bg-title.jpg",
+                            (10, 15, 26), 0.0, blur=26, brightness=0.55,
+                            crop=(0.575, 0.49, 0.922, 1.0),
+                            gradient=(0.08, 0.62))
+BG_ROADMAP = _make_background(FIG / "home.png", "bg-roadmap.jpg",
+                              (10, 15, 26), 0.0, blur=26, brightness=0.55,
+                              crop=(0.588, 0.205, 0.912, 0.540),
+                              gradient=(0.10, 0.66))
+BG_CONCLUSION = _make_background(FIG / "home.png", "bg-conclusion.jpg",
+                                 (10, 15, 26), 0.0, blur=24, brightness=0.52,
+                                 crop=(0.60, 0.22, 0.89, 0.50), flip=True,
+                                 gradient=(0.12, 0.60))
+BG_THANKS = _make_background(FIG / "about.png", "bg-thanks.jpg",
+                             (10, 15, 26), 0.0, blur=24, brightness=0.55,
+                             crop=(0.575, 0.56, 0.79, 1.0), color=0.3,
+                             gradient=(0.10, 0.58))
 
 
 def chip(s, label, x, y, w, fill=PALE, color=RED):
@@ -315,7 +355,7 @@ def stat(s, value, label, x, y, w=2.7, h=1.45, color=RED):
 # ---------------------------------------------------------------- 1. title
 s = slide()
 bg(s, DARK)
-bg_photo(s, BG_DARK)
+bg_photo(s, BG_TITLE)
 # right-hand screenshot collage
 collage(s, 7.15, 0, 6.18, 7.5)
 rect(s, 7.15, 0, 0.08, 7.5, RED)
@@ -333,7 +373,7 @@ text(s, "December 2026", 0.8, 6.55, 5.9, 0.3, 12, RGBColor(0x9C, 0xA3, 0xAF))
 # ---------------------------------------------------------------- 2. agenda
 s = slide()
 bg(s, LIGHT)
-bg_photo(s, BG_LIGHT)
+bg_light(s, "placements.png")
 header(s, "What we will cover", "From an assigned topic to a working platform")
 agenda = [
     ("01", "The problem", "Why fragmented discovery, opaque matching, and weak billing matter."),
@@ -368,7 +408,7 @@ footer(s, 2)
 # ---------------------------------------------------------------- 3. assignment and team
 s = slide()
 bg(s, WHITE)
-bg_photo(s, BG_LIGHT)
+bg_light(s, "about.png")
 header(s, "The assignment", "We were assigned a topic, and we built BrighterWorks")
 text(s, "The topic", 0.7, 1.72, 5.6, 0.3, 12, RED, True)
 text(s, "“Skills-to-opportunity matching platform with AI career guidance.”",
@@ -393,7 +433,7 @@ footer(s, 3)
 # ---------------------------------------------------------------- 4. problem
 s = slide()
 bg(s, LIGHT)
-bg_photo(s, BG_LIGHT)
+bg_light(s, "placement-detail.png")
 header(s, "The problem", "Youth unemployment is also an information problem")
 problems = [
     ("Fragmented discovery", "Students, graduates, and employers use disconnected channels, so opportunities and candidates are invisible to one another."),
@@ -425,7 +465,7 @@ footer(s, 4)
 # ---------------------------------------------------------------- 5. response
 s = slide()
 bg(s, WHITE)
-bg_photo(s, BG_LIGHT)
+bg_light(s, "mobile-home.png")
 header(s, "The response", "One platform, two first-class portals")
 text(s, "BrighterWorks is a Next.js and FastAPI platform that shares authentication, organisations, profiles, documents, notifications, applications, and billing across two portals.",
      0.7, 1.65, 5.7, 1.2, 15, DARK, line_spacing=1.12)
@@ -443,7 +483,7 @@ footer(s, 5)
 # ---------------------------------------------------------------- 6. case study
 s = slide()
 bg(s, LIGHT)
-bg_photo(s, BG_LIGHT)
+bg_light(s, "admin-placements.png")
 header(s, "Case study", "The Makerere University placement office")
 text(s, "Before BrighterWorks", 0.7, 1.62, 5.4, 0.3, 12, RED, True)
 text(s, "Opportunities arrived by e-mail, WhatsApp, and printed notices. A placement officer re-typed each opportunity into a spreadsheet. Students queued for notices. Reports were compiled by copying rows, and there was no reliable audit trail.",
@@ -459,6 +499,7 @@ footer(s, 6)
 # ---------------------------------------------------------------- 7. dashboard tour
 s = slide()
 bg(s, LIGHT)
+bg_light(s, "signin.png")
 header(s, "The dashboards", "Six workspaces, one shared record")
 thumbnails = [
     ("Student  ·  Amina", "student-overview.png"),
@@ -480,6 +521,7 @@ footer(s)
 # ---------------------------------------------------------------- 8. student
 s = slide()
 bg(s, WHITE)
+bg_light(s, "student-pack.png")
 header(s, "Student dashboard", "From profile to a tracked application")
 image_fit(s, FIG / "student-overview.png", 0.7, 1.65, 6.35, 4.95)
 text(s, "A student signs in, completes a profile with course, year, CGPA, university, and skills rated at beginner, intermediate, or advanced confidence. The dashboard shows matched opportunities, matched and missing skills, deadlines, and the application allowance.",
@@ -494,6 +536,7 @@ footer(s)
 # ---------------------------------------------------------------- 9. job seeker
 s = slide()
 bg(s, WHITE)
+bg_light(s, "employer-placements.png")
 header(s, "Job seeker dashboard", "Graduate roles, one application flow")
 image_fit(s, FIG / "jobseeker-roles.png", 0.7, 1.65, 6.35, 2.55,
           crop=(0.0, 0.0, 1.0, 0.58))
@@ -519,6 +562,7 @@ footer(s)
 # ---------------------------------------------------------------- 10. matching and pack
 s = slide()
 bg(s, LIGHT)
+bg_light(s, "student-overview.png")
 header(s, "Matching and the application pack", "The ranking explains itself")
 text(s, "The matcher combines skill coverage with course, grade, and availability fit. Skill confidence scales each contribution: beginner 0.5, intermediate 0.75, advanced 1.0. Unrated skills are fully counted so older profiles remain compatible.",
      0.7, 1.65, 5.55, 1.35, 12.5, GRAY, line_spacing=1.1)
@@ -536,6 +580,7 @@ footer(s, 8)
 # ---------------------------------------------------------------- 9. employer
 s = slide()
 bg(s, WHITE)
+bg_light(s, "employer-applicants.png")
 header(s, "Employer dashboard", "Publish, review, and decide with a verified shortlist")
 image_fit(s, FIG / "employer-placements.png", 0.7, 1.65, 6.35, 4.95)
 text(s, "An employer creates an organisation account, chooses a plan, and publishes an internship or job with duties, eligibility, documents, stipend, deadline, and slots. The posting enters an administrator review queue before it appears publicly.",
@@ -551,6 +596,7 @@ footer(s, 9)
 # ---------------------------------------------------------------- 10. billing
 s = slide()
 bg(s, LIGHT)
+bg_light(s, "plans.png")
 header(s, "Billing and plans", "Server-priced, invoice-first, and auditable")
 text(s, "Prices are stored in cents on the server and are never accepted from the client. Checkout creates an invoice and a pending transaction, then returns either the in-app sandbox form or a Flutterwave hosted checkout.",
      0.7, 1.65, 5.55, 1.2, 12.5, GRAY, line_spacing=1.1)
@@ -568,6 +614,7 @@ footer(s)
 # ---------------------------------------------------------------- 13. billing seats
 s = slide()
 bg(s, LIGHT)
+bg_light(s, "employer-billing.png")
 header(s, "Billing", "One ledger, seen from every seat")
 text(s, "A student sees an allowance, a plan, and invoices. The placement office sees revenue, gateways, and every payer. Both views read the same server-priced ledger, so the numbers never drift.",
      0.7, 1.56, 11.9, 0.5, 13, GRAY, line_spacing=1.08)
@@ -584,6 +631,7 @@ footer(s)
 # ---------------------------------------------------------------- 14. admin
 s = slide()
 bg(s, WHITE)
+bg_light(s, "mobile-admin-billing.png")
 header(s, "Administration and reporting", "A payer drill-down and reports on demand")
 text(s, "Administrators review postings and documents, verify users, inspect payers, and generate placement, application, hire, and verification reports for a date range.",
      0.7, 1.65, 5.55, 0.9, 12.5, GRAY, line_spacing=1.1)
@@ -603,6 +651,7 @@ footer(s)
 # ---------------------------------------------------------------- 15. assistant
 s = slide()
 bg(s, WHITE)
+bg_light(s, "student-billing.png")
 header(s, "AI career assistant", "A career coach inside the product")
 image_fit(s, FIG / "student-chat.png", 0.7, 1.65, 6.35, 4.95)
 text(s, "The assistant is grounded in the signed-in student's profile and the live catalogue. It answers questions about eligibility, documents, deadlines, skill gaps, and what to do next, then offers actions that jump straight to the relevant screen.",
@@ -621,7 +670,7 @@ footer(s)
 # ---------------------------------------------------------------- 16. architecture
 s = slide()
 bg(s, LIGHT)
-bg_photo(s, BG_LIGHT)
+bg_light(s, "admin-requirements.png")
 header(s, "Architecture", "Domain-driven design with explicit ports and adapters")
 text(s, "The client is a single-page Next.js application. The server is a FastAPI application with routers, application services, domain rules, and repository or gateway adapters. PostgreSQL on Neon is the system of record.",
      0.7, 1.65, 11.9, 0.9, 13, GRAY, line_spacing=1.1)
@@ -649,7 +698,7 @@ footer(s, 12)
 # ---------------------------------------------------------------- 13. matching model
 s = slide()
 bg(s, WHITE)
-bg_photo(s, BG_LIGHT)
+bg_light(s, "admin-payer-profile.png")
 header(s, "Matching model", "Transparent weights, measurable outcomes")
 text(s, "The score is a weighted sum of skill coverage C, course fit Fc, and grade or availability fit Fg.",
      0.7, 1.65, 5.55, 0.6, 12.5, GRAY, line_spacing=1.08)
@@ -678,7 +727,7 @@ footer(s, 13)
 # ---------------------------------------------------------------- 14. testing
 s = slide()
 bg(s, LIGHT)
-bg_photo(s, BG_LIGHT)
+bg_light(s, "employer-overview.png")
 header(s, "Testing and evaluation", "Evidence, not just a demonstration")
 stat(s, "247", "automated tests cover domain rules, billing, matching, administration, and reports", 0.7, 1.7, 2.7, 1.55)
 stat(s, "100%", "passing backend suite; strict TypeScript check and production build are clean", 3.65, 1.7, 2.7, 1.55)
@@ -692,7 +741,7 @@ footer(s, 14)
 # ---------------------------------------------------------------- 15. sustainability
 s = slide()
 bg(s, WHITE)
-bg_photo(s, BG_LIGHT)
+bg_light(s, "admin-billing.png")
 header(s, "Sustainability plan", "How the platform earns revenue and covers its costs")
 text(s, "The service earns revenue from organisation subscriptions, Student Plus, university licences, featured listings, analytics add-ons, and grants. At launch, fixed costs are about $571 per month.",
      0.7, 1.65, 5.55, 1.0, 12.5, GRAY, line_spacing=1.1)
@@ -719,7 +768,7 @@ footer(s, 15)
 # ---------------------------------------------------------------- 16. roadmap and maintenance
 s = slide()
 bg(s, DARK)
-bg_photo(s, BG_DARK)
+bg_photo(s, BG_ROADMAP)
 text(s, "WHAT COMES NEXT", 0.7, 0.35, 11.8, 0.28, 11, RED, True)
 text(s, "Feature roadmap and maintenance plan", 0.7, 0.62, 11.9, 0.72, 27, WHITE, True)
 rect(s, 0.7, 1.36, 1.05, 0.055, RED)
@@ -768,7 +817,7 @@ footer_dark(s)
 # ---------------------------------------------------------------- 17. conclusion
 s = slide()
 bg(s, DARK)
-bg_photo(s, BG_DARK)
+bg_photo(s, BG_CONCLUSION)
 text(s, "WHAT WE DELIVERED", 0.8, 0.7, 6.0, 0.3, 11, RED, True)
 text(s, "A working platform,\nnot just a prototype.", 0.8, 1.05, 6.3, 1.05, 34, WHITE, True, line_spacing=0.95)
 text(s, "BrighterWorks shows that one shared domain and billing model can serve two distinct portals without collapsing their workflows. Explainable matching is practical at this scale, billing can be server-authoritative and auditable, and administrative reporting can be fast enough for daily use.",
@@ -788,7 +837,7 @@ text(s, "BrighterWorks  |  Group 8, 24, 25", 1.5, 6.75, 5.0, 0.3, 11, RGBColor(0
 # ---------------------------------------------------------------- 18. thank you
 s = slide()
 bg(s, DARK)
-bg_photo(s, BG_DARK)
+bg_photo(s, BG_THANKS)
 rect(s, 0.8, 1.55, 0.08, 4.2, RED)
 text(s, "Thank you", 1.15, 1.5, 8.0, 0.9, 48, WHITE, True)
 text(s, "A clearer path from learning to work.", 1.15, 2.55, 8.0, 0.55, 22, RGBColor(0xD1, 0xD5, 0xDB))
