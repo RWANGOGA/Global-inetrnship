@@ -23,6 +23,7 @@ from app.infrastructure.orm import (
     PlacementORM,
     JobORM,
     StudentDocumentORM,
+    StudentProfileORM,
     SubscriptionORM,
     TransactionORM,
     UserORM,
@@ -137,33 +138,69 @@ def list_admin_queue(
     current_user: User = Depends(get_current_user),
 ) -> AdminQueueListResponse:
     _require_admin(current_user)
-    # Join applications with placements and users to build the queue
-    rows = (
-        session.query(ApplicationORM, PlacementORM, UserORM)
-        .join(PlacementORM, ApplicationORM.placement_id == PlacementORM.id)
-        .join(UserORM, ApplicationORM.user_id == UserORM.id)
-        .filter(ApplicationORM.status.in_(["Submitted", "In Review"]))
-        .order_by(ApplicationORM.created_at.desc())
-        .limit(50)
+    # The Students tab lists every student account, not only students who
+    # already applied. The previous inner join on applications made the tab
+    # look empty on a fresh deployment even though the Users tab showed the
+    # same people.
+    students = (
+        session.query(UserORM, StudentProfileORM)
+        .outerjoin(StudentProfileORM, StudentProfileORM.user_id == UserORM.id)
+        .filter(UserORM.role == "student", UserORM.deleted == False)  # noqa: E712
+        .order_by(UserORM.name.asc())
         .all()
     )
+
+    # Latest application per student, so a student without one still appears.
+    latest_ts = (
+        session.query(
+            ApplicationORM.user_id.label("user_id"),
+            func.max(ApplicationORM.created_at).label("latest"),
+        )
+        .group_by(ApplicationORM.user_id)
+        .subquery()
+    )
+    latest_rows = (
+        session.query(ApplicationORM, PlacementORM)
+        .join(PlacementORM, ApplicationORM.placement_id == PlacementORM.id)
+        .join(
+            latest_ts,
+            and_(
+                ApplicationORM.user_id == latest_ts.c.user_id,
+                ApplicationORM.created_at == latest_ts.c.latest,
+            ),
+        )
+        .all()
+    )
+    latest = {app.user_id: (app, placement) for app, placement in latest_rows}
+
+    verified_docs = dict(
+        session.query(StudentDocumentORM.user_id, func.count(StudentDocumentORM.id))
+        .filter(StudentDocumentORM.status == "verified")
+        .group_by(StudentDocumentORM.user_id)
+        .all()
+    )
+
     items = []
-    for app, placement, user in rows:
-        # Count verified documents for this user
-        verified_count = session.query(StudentDocumentORM).filter(
-            StudentDocumentORM.user_id == user.id,
-            StudentDocumentORM.status == "verified",
-        ).count()
-        required_count = len(placement.docs) if placement.docs else 0
+    for user, profile in students:
+        verified_count = verified_docs.get(user.id, 0)
+        _app, placement = latest.get(user.id, (None, None))
+        required_count = len(placement.docs) if placement and placement.docs else 0
+        if placement is None:
+            status = "No application"
+        elif verified_count >= required_count:
+            status = "Ready"
+        else:
+            status = "Review"
         items.append(
             AdminQueueItemRead(
-                n=user.name,
-                i=user.id[:2].upper(),
-                c=user.id[:8],  # placeholder - would need course from profile
-                y="Year 3",  # placeholder
-                p=placement.title,
-                d=f"{verified_count} of {required_count}",
-                st="Ready" if verified_count >= required_count else "Review",
+                n=user.name or user.email,
+                i=user.email,
+                c=(profile.course if profile and profile.course else "—"),
+                y=(profile.year if profile and profile.year else "—"),
+                p=placement.title if placement else "No application yet",
+                d=(f"{verified_count} of {required_count}" if placement
+                   else str(verified_count)),
+                st=status,
             )
         )
     return AdminQueueListResponse(total=len(items), items=items)

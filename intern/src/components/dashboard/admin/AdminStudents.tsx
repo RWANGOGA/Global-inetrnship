@@ -95,7 +95,7 @@ export function AdminStudents() {
                 <tr><td colSpan={6}>No students in the queue.</td></tr>
               ) : (
                 (queue || []).map((s) => (
-                  <tr key={s.n}>
+                  <tr key={`${s.n}-${s.i}`}>
                     <td className="who">
                       <b>{s.n}</b>
                       <span>
@@ -112,6 +112,8 @@ export function AdminStudents() {
                             ? "green"
                             : s.st === "Review"
                             ? "gold"
+                            : s.st === "No application"
+                            ? "dark"
                             : "red"
                         }`}
                       >
