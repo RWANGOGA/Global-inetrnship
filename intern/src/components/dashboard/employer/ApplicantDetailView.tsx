@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useApp } from "../../../context/AppContext";
-import { fetchApplicantDetail, ApplicantDetail, createOrgInterview, interviewIcsUrl } from "../../../lib/api";
+import { fetchApplicantDetail, ApplicantDetail, createOrgInterview, interviewIcsUrl, fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
+import type { ApplicationTimelineDto } from "../../../types";
 import { Icon, IconName } from "../../icons/Icons";
 import { sendDirectMessage } from "../../../lib/chat";
 
@@ -81,6 +82,8 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
   const [interviewNotes, setInterviewNotes] = useState("");
   const [interviewBusy, setInterviewBusy] = useState(false);
   const [lastInterviewId, setLastInterviewId] = useState<string | null>(null);
+  const [timeline, setTimeline] = useState<ApplicationTimelineDto | null>(null);
+  const [timelineBusy, setTimelineBusy] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -88,6 +91,12 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
       try {
         const data = await fetchApplicantDetail(applicationId);
         setDetail(data);
+        try {
+          const tl = await fetchApplicationTimeline(applicationId);
+          setTimeline(tl);
+        } catch {
+          setTimeline(null);
+        }
       } catch (err: any) {
         setError(err.message || "Failed to load applicant detail");
         toast("Failed to load applicant detail");
@@ -261,6 +270,56 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                 </div>
               </div>
             )}
+
+            {/* Pipeline / Timeline */}
+            <div>
+              <SectionHeader title="Pipeline" icon="check" subtitle="Move this application forward" />
+              {timeline ? (
+                <div style={{ display: "grid", gap: "12px" }}>
+                  <div style={{ fontSize: "13px", color: "var(--ink-2)" }}>
+                    Current stage: <b>{(timeline.stage || d.status || "").replace(/_/g, " ")}</b>
+                  </div>
+                  {(timeline.allowed_transitions || []).length > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                      {timeline.allowed_transitions.map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          className="btn btn-sm btn-ghost"
+                          disabled={timelineBusy}
+                          onClick={async () => {
+                            setTimelineBusy(true);
+                            try {
+                              const tl = await transitionApplication(d.application_id, st, "");
+                              setTimeline(tl);
+                              toast(`Moved to ${st.replace(/_/g, " ")}`);
+                            } catch (e: any) {
+                              toast(e?.message || "Could not update stage");
+                            } finally {
+                              setTimelineBusy(false);
+                            }
+                          }}
+                        >
+                          Move to {st.replace(/_/g, " ")}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {timeline.events && timeline.events.length > 0 && (
+                    <div style={{ marginTop: "8px", display: "grid", gap: "8px" }}>
+                      {timeline.events.slice(-5).reverse().map((ev) => (
+                        <div key={ev.id} style={{ fontSize: "12px", borderLeft: "2px solid var(--rule)", paddingLeft: "10px", color: "var(--ink-2)" }}>
+                          <div style={{ fontWeight: 600 }}>{(ev.to_stage || ev.to_status || "").replace(/_/g, " ")}</div>
+                          <div style={{ color: "var(--muted)", fontSize: "11px" }}>{ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ fontSize: "13px", color: "var(--muted)" }}>Timeline not available.</div>
+              )}
+            </div>
           </div>
         )}
 

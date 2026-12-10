@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from datetime import datetime
 
+from app.application import pipeline
+from app.application.notifications import NotificationService
 from app.application.services import (
     ApplicationService,
     BillingService,
@@ -134,6 +136,7 @@ def apply_to_placement(
     payload: ApplyRequest = Body(...),
     current_user: User = Depends(require_roles("student")),
     service: ApplicationService = Depends(get_application_service),
+    session: Session = Depends(get_session),
 ) -> ApplicationRead:
     """Apply to a placement. Take the id from the path when present, otherwise
     from the request body. Every ApplyRequest field is passed to the service."""
@@ -169,6 +172,40 @@ def apply_to_placement(
         raise HTTPException(status_code=409, detail="Placement is not open for applications")
     except NotEligible as exc:
         raise HTTPException(status_code=403, detail=exc.reasons)
+
+    # Confirmation for the candidate and a heads-up for the owning employer.
+    # Notification failures never fail an application that already exists.
+    try:
+        placement = session.get(PlacementORM, pid)
+        org_name = ""
+        if placement is not None:
+            org = session.get(OrganisationORM, placement.org_id)
+            org_name = org.name if org else ""
+        title = placement.title if placement else "placement"
+        notifications = NotificationService(session)
+        notifications.notify(
+            user_id=current_user.id,
+            kind="application",
+            title=f"Application sent: {title}",
+            body="Your application is in. We will tell you when the employer moves it forward.",
+            link="/#dashboard-student-applications",
+            dedupe_key=f"applied:{app.id}",
+        )
+        if placement is not None and org_name:
+            employers = (
+                session.query(UserORM)
+                .filter_by(org_id=placement.org_id, role="employer")
+                .all()
+            )
+            notifications.notify_many(
+                [u.id for u in employers],
+                kind="application",
+                title=f"New applicant for {title}",
+                body=f"{current_user.name or 'A candidate'} applied.",
+                link="/#dashboard-employer-applicants",
+            )
+    except Exception:
+        pass
     return ApplicationRead.model_validate(app, from_attributes=True)
 
 @router.get("/applications", response_model=ApplicationsResponse)
@@ -187,10 +224,41 @@ def withdraw_application(
     application_id: str,
     current_user: User = Depends(require_roles("student")),
     service: ApplicationService = Depends(get_application_service),
+    session: Session = Depends(get_session),
 ) -> ApplicationRead:
     app = service.withdraw(user_id=current_user.id, application_id=application_id)
     if app is None:
         raise HTTPException(status_code=404, detail="Application not found or already processed")
+
+    row = session.get(ApplicationORM, application_id)
+    if row is not None and row.status == "Withdrawn" and pipeline.current_stage(row) != "withdrawn":
+        event = pipeline.apply_transition(
+            session=session,
+            row=row,
+            application_type="internship",
+            to_stage="withdrawn",
+            note="Withdrawn by candidate",
+            actor_id=current_user.id,
+        )
+        try:
+            placement = session.get(PlacementORM, row.placement_id)
+            if placement is not None:
+                employers = (
+                    session.query(UserORM)
+                    .filter_by(org_id=placement.org_id, role="employer")
+                    .all()
+                )
+                NotificationService(session).notify_many(
+                    [u.id for u in employers],
+                    kind="application",
+                    title=f"Application withdrawn: {placement.title}",
+                    body=f"{current_user.name or 'A candidate'} withdrew.",
+                    link="/#dashboard-employer-applicants",
+                )
+        except Exception:
+            pass
+        session.commit()
+
     return ApplicationRead.model_validate(app, from_attributes=True)
 
 

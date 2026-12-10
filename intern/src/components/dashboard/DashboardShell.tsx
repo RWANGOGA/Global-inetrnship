@@ -7,6 +7,7 @@ import { DashboardView, UserRole } from "../../types";
 import { Icon } from "../icons/Icons";
 import { listThreads } from "../../lib/chat";
 import { MessagesView } from "./common/MessagesView";
+import { NotificationsView } from "./common/NotificationsView";
 
 // Views
 import { AdminOverview } from "./admin/AdminOverview";
@@ -128,6 +129,7 @@ export function DashboardShell() {
     team: "Team Members",
     messages: "Messages",
     billing: "Billing",
+    notifications: "Notifications",
   };
 
   const currentTitle = titles[dash] || "Overview";
@@ -137,6 +139,7 @@ export function DashboardShell() {
     // Messaging is a workspace of its own, not a per-role screen, so it answers
     // before the role switch below.
     if (dash === "messages") return <MessagesView />;
+    if (dash === "notifications") return <NotificationsView />;
 
     if (role === "admin") {
       switch (dash) {

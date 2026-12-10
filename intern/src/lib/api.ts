@@ -7,7 +7,20 @@
 //
 // The backend speaks snake_case; the UI types are camelCase. This module is the
 // single translation boundary, so components never learn about either shape.
-import { Job, Org, Placement, ApplicationDto, JobApplicationDto, CompanyProfile, AdminActionLogRead, LearningResource } from "../types";
+import {
+  Job,
+  Org,
+  Placement,
+  ApplicationDto,
+  JobApplicationDto,
+  CompanyProfile,
+  AdminActionLogRead,
+  LearningResource,
+  NotificationDto,
+  NotificationListDto,
+  NotificationPreferencesDto,
+  ApplicationTimelineDto,
+} from "../types";
 
 export type { LearningResource } from "../types";
 
@@ -2840,4 +2853,47 @@ export interface HomeStatsDto {
 
 export async function fetchHomeStats(): Promise<HomeStatsDto> {
   return getJson<HomeStatsDto>("/home/stats");
+}
+
+// ---- Notifications ---------------------------------------------------------
+
+export async function fetchNotifications(unreadOnly = false): Promise<NotificationListDto> {
+  const q = unreadOnly ? "?unread_only=true" : "";
+  return getJson<NotificationListDto>(`/notifications${q}`);
+}
+
+export async function fetchUnreadNotificationCount(): Promise<{ unread: number }> {
+  return getJson<{ unread: number }>("/notifications/unread-count");
+}
+
+export async function markNotificationRead(id: string): Promise<NotificationDto> {
+  return postJson<NotificationDto>(`/notifications/${id}/read`, {});
+}
+
+export async function markAllNotificationsRead(): Promise<{ marked: number }> {
+  return postJson<{ marked: number }>("/notifications/read-all", {});
+}
+
+export async function fetchNotificationPreferences(): Promise<NotificationPreferencesDto> {
+  return getJson<NotificationPreferencesDto>("/notifications/preferences");
+}
+
+export async function updateNotificationPreferences(
+  patch: Partial<NotificationPreferencesDto>
+): Promise<NotificationPreferencesDto> {
+  return putJson<NotificationPreferencesDto>("/notifications/preferences", patch);
+}
+
+// ---- Application timeline ---------------------------------------------------
+
+export async function fetchApplicationTimeline(applicationId: string): Promise<ApplicationTimelineDto> {
+  return getJson<ApplicationTimelineDto>(`/applications/${applicationId}/timeline`);
+}
+
+export async function transitionApplication(
+  applicationId: string,
+  stage: string,
+  note = ""
+): Promise<ApplicationTimelineDto> {
+  return postJson<ApplicationTimelineDto>(`/applications/${applicationId}/transition`, { stage, note });
 }

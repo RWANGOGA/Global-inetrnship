@@ -346,7 +346,8 @@ export type DashboardView =
   | "team"
   | "analytics"
   | "messages"
-  | "billing";
+  | "billing"
+  | "notifications";
 
 export interface OrganizationRead {
   id: string;
@@ -434,4 +435,49 @@ export interface ModalConfig {
   body: React.ReactNode;
   okLabel?: string | null;
   onOk?: (() => void) | null;
+}
+
+export interface NotificationDto {
+  id: string;
+  user_id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link: string;
+  read_at: string | null;
+  emailed_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationListDto {
+  total: number;
+  unread: number;
+  items: NotificationDto[];
+}
+
+export interface NotificationPreferencesDto {
+  in_app_enabled: boolean;
+  email_enabled: boolean;
+  digest_frequency: string;
+}
+
+export interface ApplicationEventDto {
+  id: string;
+  application_id: string;
+  application_type: string;
+  from_status: string;
+  to_status: string;
+  from_stage: string;
+  to_stage: string;
+  note: string;
+  actor_id: string | null;
+  created_at: string;
+}
+
+export interface ApplicationTimelineDto {
+  application_id: string;
+  stage: string;
+  status: string;
+  allowed_transitions: string[];
+  events: ApplicationEventDto[];
 }

@@ -167,6 +167,17 @@ def ensure_schema() -> None:
             statements.append("ALTER TABLE student_documents ADD COLUMN author_role VARCHAR DEFAULT 'student'")
         if "author_id" not in doc_columns:
             statements.append("ALTER TABLE student_documents ADD COLUMN author_id VARCHAR")
+    for table in ("applications", "job_applications"):
+        if table in inspector.get_table_names():
+            columns = {c["name"] for c in inspector.get_columns(table)}
+            if "stage" not in columns:
+                statements.append(
+                    f"ALTER TABLE {table} ADD COLUMN stage VARCHAR DEFAULT 'applied'"
+                )
+    if "interviews" in inspector.get_table_names():
+        interview_columns = {c["name"] for c in inspector.get_columns("interviews")}
+        if "application_id" not in interview_columns:
+            statements.append("ALTER TABLE interviews ADD COLUMN application_id VARCHAR")
     if "student_profiles" in inspector.get_table_names():
         profile_columns = {c["name"] for c in inspector.get_columns("student_profiles")}
         if "skills_confidence" not in profile_columns:

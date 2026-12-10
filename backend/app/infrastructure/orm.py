@@ -103,6 +103,7 @@ class InterviewORM(Base):
     user_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
     placement_id: Mapped[str | None] = mapped_column(String, nullable=True)
     job_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    application_id: Mapped[str | None] = mapped_column(String, index=True, nullable=True)
     scheduled_at: Mapped[str] = mapped_column(String, nullable=False)
     duration_minutes: Mapped[int] = mapped_column(Integer, default=30)
     mode: Mapped[str] = mapped_column(String, default="online")
@@ -156,6 +157,10 @@ class ApplicationORM(Base):
     document_ids: Mapped[list] = mapped_column(JSON, default=list)
     # Shortlist flag
     shortlisted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Pipeline stage (applied, screening, shortlist, interview, offer, hired,
+    # rejected, withdrawn). ``status`` stays the human-readable label so older
+    # clients and reports keep working; stage is the machine state.
+    stage: Mapped[str] = mapped_column(String, default="applied", index=True)
 
 
 class JobApplicationORM(Base):
@@ -188,6 +193,8 @@ class JobApplicationORM(Base):
     document_ids: Mapped[list] = mapped_column(JSON, default=list)
     # Shortlist flag
     shortlisted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Pipeline stage — see ApplicationORM.stage.
+    stage: Mapped[str] = mapped_column(String, default="applied", index=True)
 
 
 class StudentProfileORM(Base):
@@ -526,3 +533,71 @@ class UserChatSettingsORM(Base):
     font_size: Mapped[int] = mapped_column(Integer, default=14)
     created_at: Mapped[str] = mapped_column(String, default="")
     updated_at: Mapped[str] = mapped_column(String, default="")
+
+
+# =============================================================================
+# MARKETPLACE: NOTIFICATIONS, SAVED SEARCHES, PIPELINE TIMELINE
+# =============================================================================
+
+class NotificationORM(Base):
+    """One in-app notification for a user.
+
+    ``dedupe_key`` lets a producer avoid duplicates (for example the same
+    deadline reminder) without a second lookup table. Email delivery is
+    tracked separately so a transient SMTP failure can be retried without
+    re-creating the row.
+    """
+
+    __tablename__ = "notifications"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String, default="system", index=True)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    body: Mapped[str] = mapped_column(Text, default="")
+    link: Mapped[str] = mapped_column(String, default="")
+    read_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    emailed_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    dedupe_key: Mapped[str | None] = mapped_column(String, index=True, nullable=True)
+    created_at: Mapped[str] = mapped_column(String, default="", index=True)
+
+
+class NotificationPreferenceORM(Base):
+    __tablename__ = "notification_preferences"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    in_app_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    email_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    digest_frequency: Mapped[str] = mapped_column(String, default="instant")  # instant | daily | weekly | off
+    updated_at: Mapped[str] = mapped_column(String, default="")
+
+
+class SavedSearchORM(Base):
+    __tablename__ = "saved_searches"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String, default="Saved search")
+    scope: Mapped[str] = mapped_column(String, default="internship")  # internship | job
+    filters: Mapped[dict] = mapped_column(JSON, default=dict)
+    alerts_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_alert_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[str] = mapped_column(String, default="")
+    updated_at: Mapped[str] = mapped_column(String, default="")
+
+
+class ApplicationEventORM(Base):
+    """Append-only timeline for one internship or job application."""
+
+    __tablename__ = "application_events"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    application_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    application_type: Mapped[str] = mapped_column(String, default="internship")  # internship | job
+    from_status: Mapped[str] = mapped_column(String, default="")
+    to_status: Mapped[str] = mapped_column(String, default="")
+    from_stage: Mapped[str] = mapped_column(String, default="")
+    to_stage: Mapped[str] = mapped_column(String, default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    actor_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[str] = mapped_column(String, default="", index=True)

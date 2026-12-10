@@ -47,6 +47,22 @@ class Settings(BaseSettings):
     # deployments should set SEED_DEMO_DATA=false (migrations are separate).
     seed_demo_data: bool = True
 
+    # Transactional email. With no SMTP_HOST the console sender is used: mail
+    # is logged instead of sent, so local development and the test suite never
+    # need a provider. Production supplies SMTP credentials.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = True
+    email_from: str = "BrighterWorks <no-reply@brighterworks.example>"
+    # Public base URL used in email links (no trailing slash).
+    frontend_base_url: str = "http://localhost:3000"
+
+    @property
+    def is_email_configured(self) -> bool:
+        return bool(self.smtp_host.strip())
+
     @property
     def is_flutterwave_configured(self) -> bool:
         return bool(self.flutterwave_secret_key and self.flutterwave_webhook_hash)

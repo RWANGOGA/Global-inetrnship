@@ -53,6 +53,7 @@ from app.presentation.routers import (
     webhooks,
     ai_enrichment,
     chat,
+    marketplace,
 )
 
 
@@ -115,6 +116,7 @@ def create_sub_app() -> FastAPI:
     sub.include_router(webhooks.router)
     sub.include_router(ai_enrichment.router)
     sub.include_router(chat.router)
+    sub.include_router(marketplace.router)
     return sub
 
 

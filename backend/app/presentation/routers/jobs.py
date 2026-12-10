@@ -5,11 +5,13 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.application import pipeline
+from app.application.notifications import NotificationService
 from app.application.ports import JobApplicationRepository, SavedJobsRepository
 from app.domain.commands import JobUpdate
 from app.domain.entities import User
 from app.infrastructure.db import get_session
-from app.infrastructure.orm import JobApplicationORM, JobORM
+from app.infrastructure.orm import JobApplicationORM, JobORM, UserORM
 from app.infrastructure.repositories import SqlAlchemyJobRepository
 from app.presentation.deps import get_current_user, require_roles, get_job_application_repository, get_saved_jobs_repository
 from app.presentation.schemas import (
@@ -132,6 +134,27 @@ def apply_to_job(
     job.applicants = (job.applicants or 0) + 1
     session.commit()
 
+    try:
+        notifications = NotificationService(session)
+        notifications.notify(
+            user_id=current_user.id,
+            kind="application",
+            title=f"Application sent: {job.title}",
+            body="Your application is in. We will tell you when the employer moves it forward.",
+            link="/#dashboard-jobseeker-apps",
+            dedupe_key=f"job-applied:{application.id}",
+        )
+        employers = session.query(UserORM).filter_by(org_id=job.org_id, role="employer").all()
+        notifications.notify_many(
+            [u.id for u in employers],
+            kind="application",
+            title=f"New applicant for {job.title}",
+            body=f"{current_user.name or 'A candidate'} applied.",
+            link="/#dashboard-employer-applicants",
+        )
+    except Exception:
+        pass
+
     return JobApplicationRead.model_validate(application)
 
 
@@ -188,11 +211,34 @@ def update_job_application_status(
     if job is None or job.org_id != current_user.org_id:
         raise HTTPException(status_code=403, detail="Not authorized to update this application")
 
-    valid_statuses = ["Submitted", "In Review", "Accepted", "Rejected", "Withdrawn"]
+    valid_statuses = list(pipeline.STATUS_TO_STAGE.keys())
     if payload.status not in valid_statuses:
         raise HTTPException(status_code=422, detail=f"Invalid status. Must be one of: {', '.join(valid_statuses)}")
 
-    updated = repo.update_status(application_id, payload.status)
+    event = pipeline.apply_transition(
+        session=session,
+        row=app_orm,
+        application_type="job",
+        to_stage=pipeline.stage_for_status(payload.status),
+        note="",
+        actor_id=current_user.id,
+    )
+    session.commit()
+
+    try:
+        label = pipeline.STAGE_LABELS[pipeline.stage_for_status(payload.status)]
+        NotificationService(session).notify(
+            user_id=app_orm.user_id,
+            kind="application",
+            title=f"{job.title}: {label}",
+            body=f"Your application moved to {label}.",
+            link="/#dashboard-jobseeker-apps",
+            dedupe_key=f"job-transition:{event.id}",
+        )
+    except Exception:
+        pass
+
+    updated = repo.find_by_id(application_id)
     if updated is None:
         raise HTTPException(status_code=404, detail="Application not found")
 
@@ -248,7 +294,29 @@ def withdraw_job_application(
     job = session.query(JobORM).filter_by(id=app_orm.job_id).first()
     if job:
         job.applicants = max(0, (job.applicants or 0) - 1)
-        session.commit()
+
+    if pipeline.current_stage(app_orm) != "withdrawn":
+        event = pipeline.apply_transition(
+            session=session,
+            row=app_orm,
+            application_type="job",
+            to_stage="withdrawn",
+            note="Withdrawn by candidate",
+            actor_id=current_user.id,
+        )
+        try:
+            if job:
+                employers = session.query(UserORM).filter_by(org_id=job.org_id, role="employer").all()
+                NotificationService(session).notify_many(
+                    [u.id for u in employers],
+                    kind="application",
+                    title=f"Application withdrawn: {job.title}",
+                    body=f"{current_user.name or 'A candidate'} withdrew.",
+                    link="/#dashboard-employer-applicants",
+                )
+        except Exception:
+            pass
+    session.commit()
 
     return JobApplicationRead.model_validate(updated)
 

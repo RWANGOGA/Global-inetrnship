@@ -5,6 +5,8 @@ import { useApp } from "../../../context/AppContext";
 import { ApplicationDto } from "../../../types";
 import { Icon } from "../../icons/Icons";
 import { SimpleDataState } from "../../../components/common/DataState";
+import { fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
+import type { ApplicationTimelineDto } from "../../../types";
 
 function StatusBadge({ status }: { status: string }) {
   const colors: Record<string, string> = {
@@ -25,7 +27,7 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={classMap[color] || "tg"}>{status}</span>;
 }
 
-function ApplicationDetail({ application }: { application: ApplicationDto }) {
+function ApplicationDetail({ application, timeline }: { application: ApplicationDto; timeline: ApplicationTimelineDto | null }) {
   const { getPlacement, getOrg } = useApp();
   const placement = getPlacement(application.placement_id);
   const org = placement ? getOrg(placement.orgId) : undefined;
@@ -139,6 +141,31 @@ function ApplicationDetail({ application }: { application: ApplicationDto }) {
             </ul>
           </section>
         )}
+        {timeline && (
+          <section style={{ border: "1px solid var(--rule)", borderRadius: "var(--r-md)", padding: "16px" }}>
+            <h4 className="lbl" style={{ marginBottom: "8px" }}>Progress</h4>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
+              {(timeline.allowed_transitions || []).length === 0 ? (
+                <span style={{ fontSize: "12px", color: "var(--muted)" }}>No further actions available.</span>
+              ) : (
+                timeline.allowed_transitions.map((s) => (
+                  <span key={s} className="tg">{s.replace("_", " ")}</span>
+                ))
+              )}
+            </div>
+            {timeline.events && timeline.events.length > 0 && (
+              <div style={{ display: "grid", gap: "8px", marginTop: "8px" }}>
+                {timeline.events.slice(-6).reverse().map((ev) => (
+                  <div key={ev.id} style={{ fontSize: "12px", color: "var(--ink-2)", borderLeft: "2px solid var(--rule)", paddingLeft: "10px" }}>
+                    <div style={{ fontWeight: 600 }}>{(ev.to_stage || ev.to_status || "").replace("_", " ")}</div>
+                    {ev.note && <div style={{ color: "var(--muted)" }}>{ev.note}</div>}
+                    <div style={{ color: "var(--muted)", fontSize: "11px" }}>{ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );
@@ -148,8 +175,22 @@ export function StudentApplications() {
   const { applications, getPlacement, getOrg, withdrawApplication, toast } = useApp();
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
   const [withdrawing, setWithdrawing] = React.useState<string | null>(null);
+  const [timelines, setTimelines] = React.useState<Record<string, ApplicationTimelineDto | null>>({});
 
   const canWithdraw = (status: string) => ["Submitted", "In Review"].includes(status);
+
+  async function toggleExpand(id: string) {
+    const next = expandedId === id ? null : id;
+    setExpandedId(next);
+    if (next && timelines[next] === undefined) {
+      try {
+        const t = await fetchApplicationTimeline(next);
+        setTimelines((m) => ({ ...m, [next]: t }));
+      } catch {
+        setTimelines((m) => ({ ...m, [next]: null }));
+      }
+    }
+  }
 
   return (
     <>
@@ -183,7 +224,7 @@ export function StudentApplications() {
                 <button
                   type="button"
                   className="dashboard-recommendation"
-                  onClick={() => setExpandedId(isExpanded ? null : application.id)}
+                  onClick={() => toggleExpand(application.id)}
                 >
                   <span>
                     <b>{placement?.title || "Internship application"}</b>
@@ -239,7 +280,7 @@ export function StudentApplications() {
                 </div>
                 {isExpanded && (
                   <div style={{ padding: "0 16px 16px" }}>
-                    <ApplicationDetail application={application} />
+                    <ApplicationDetail application={application} timeline={timelines[application.id] ?? null} />
                   </div>
                 )}
               </div>

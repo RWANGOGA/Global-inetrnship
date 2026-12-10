@@ -12,6 +12,7 @@ from fastapi.responses import Response
 from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.application.notifications import NotificationService
 from app.application.services import StudentDocumentService
 from app.domain.entities import AdminActionLog, User
 from app.infrastructure.db import get_session
@@ -435,6 +436,7 @@ def verify_document(
     document_id: str,
     payload: StudentDocumentVerifyRequest,
     service: StudentDocumentService = Depends(get_student_document_service),
+    session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> StudentDocumentVerifyResponse:
     _require_admin(current_user)
@@ -450,6 +452,23 @@ def verify_document(
     )
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found")
+
+    try:
+        label = "verified" if decision == "verified" else "needs attention"
+        NotificationService(session).notify(
+            user_id=document.user_id,
+            kind="document",
+            title=f"Document {label}",
+            body=(
+                f"Your {document.document_type.replace('_', ' ')} was verified."
+                if decision == "verified"
+                else f"{document.document_type.replace('_', ' ')}: {payload.rejection_reason}"
+            ),
+            link="/#dashboard-student-verification",
+            dedupe_key=f"document:{document.id}:{decision}",
+        )
+    except Exception:
+        pass
     return StudentDocumentVerifyResponse.model_validate(document, from_attributes=True)
 
 
