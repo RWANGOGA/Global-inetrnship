@@ -347,7 +347,8 @@ export type DashboardView =
   | "analytics"
   | "messages"
   | "billing"
-  | "notifications";
+  | "notifications"
+  | "saved-searches";
 
 export interface OrganizationRead {
   id: string;
@@ -480,4 +481,26 @@ export interface ApplicationTimelineDto {
   status: string;
   allowed_transitions: string[];
   events: ApplicationEventDto[];
+}
+
+export interface SavedSearchDto {
+  id: string;
+  user_id: string;
+  name: string;
+  scope: string;
+  filters: Record<string, any>;
+  alerts_enabled: boolean;
+  last_alert_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SavedSearchListDto {
+  total: number;
+  items: SavedSearchDto[];
+}
+
+export interface SavedSearchMatchesDto {
+  total: number;
+  items: Array<Record<string, any>>;
 }

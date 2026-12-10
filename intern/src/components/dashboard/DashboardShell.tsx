@@ -8,6 +8,7 @@ import { Icon } from "../icons/Icons";
 import { listThreads } from "../../lib/chat";
 import { MessagesView } from "./common/MessagesView";
 import { NotificationsView } from "./common/NotificationsView";
+import { SavedSearchesView } from "./common/SavedSearchesView";
 
 // Views
 import { AdminOverview } from "./admin/AdminOverview";
@@ -130,6 +131,7 @@ export function DashboardShell() {
     messages: "Messages",
     billing: "Billing",
     notifications: "Notifications",
+    "saved-searches": "Saved searches",
   };
 
   const currentTitle = titles[dash] || "Overview";
@@ -140,6 +142,7 @@ export function DashboardShell() {
     // before the role switch below.
     if (dash === "messages") return <MessagesView />;
     if (dash === "notifications") return <NotificationsView />;
+    if (dash === "saved-searches") return <SavedSearchesView />;
 
     if (role === "admin") {
       switch (dash) {

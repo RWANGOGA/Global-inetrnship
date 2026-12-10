@@ -20,6 +20,9 @@ import {
   NotificationListDto,
   NotificationPreferencesDto,
   ApplicationTimelineDto,
+  SavedSearchDto,
+  SavedSearchListDto,
+  SavedSearchMatchesDto,
 } from "../types";
 
 export type { LearningResource } from "../types";
@@ -2896,4 +2899,27 @@ export async function transitionApplication(
   note = ""
 ): Promise<ApplicationTimelineDto> {
   return postJson<ApplicationTimelineDto>(`/applications/${applicationId}/transition`, { stage, note });
+}
+
+// ---- Saved searches ---------------------------------------------------------
+
+export async function fetchSavedSearches(): Promise<SavedSearchListDto> {
+  return getJson<SavedSearchListDto>("/saved-searches");
+}
+
+export async function createSavedSearch(payload: {
+  name: string;
+  scope: string;
+  filters: Record<string, any>;
+  alerts_enabled?: boolean;
+}): Promise<SavedSearchDto> {
+  return postJson<SavedSearchDto>("/saved-searches", payload);
+}
+
+export async function deleteSavedSearch(id: string): Promise<{ deleted: boolean }> {
+  return deleteJson<{ deleted: boolean }>(`/saved-searches/${id}`);
+}
+
+export async function fetchSavedSearchMatches(id: string): Promise<SavedSearchMatchesDto> {
+  return getJson<SavedSearchMatchesDto>(`/saved-searches/${id}/matches`);
 }

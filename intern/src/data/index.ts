@@ -342,7 +342,8 @@ export const NAV: Record<UserRole, [string, string, string][]> = {
     ["testimonial", "Testimonial", "09"],
     ["messages", "Messages", "10"],
     ["notifications", "Notifications", "11"],
-    ["billing", "Billing", "12"],
+    ["saved-searches", "Saved searches", "12"],
+    ["billing", "Billing", "13"],
   ],
   jobseeker: [
     ["overview", "Overview", "01"],
@@ -350,6 +351,7 @@ export const NAV: Record<UserRole, [string, string, string][]> = {
     ["apps", "Applications", "03"],
     ["messages", "Messages", "04"],
     ["notifications", "Notifications", "05"],
+    ["saved-searches", "Saved searches", "06"],
   ],
   lecturer: [
     ["overview", "Overview", "01"],
