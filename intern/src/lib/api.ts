@@ -582,34 +582,29 @@ export interface InterviewDto {
 }
 
 export async function fetchOrgInterviews(): Promise<InterviewDto[]> {
-  const data = await getJson<{ interviews: InterviewDto[] }>("/organization/interviews");
-  return data.interviews || [];
+  return getJson<InterviewDto[]>("/interviews");
 }
 
 export async function createOrgInterview(input: {
-  user_id: string;
-  placement_id?: string | null;
-  job_id?: string | null;
+  application_id: string;
   scheduled_at: string;
   duration_minutes?: number;
   mode?: string;
   location?: string;
   notes?: string;
 }): Promise<InterviewDto> {
-  const data = await postJson<{ interview: InterviewDto }>("/organization/interviews", input);
-  return data.interview;
+  return postJson<InterviewDto>("/interviews", input);
 }
 
 export async function updateOrgInterview(
   interviewId: string,
   patch: Partial<Pick<InterviewDto, "scheduled_at" | "duration_minutes" | "mode" | "location" | "status" | "notes">>
 ): Promise<InterviewDto> {
-  const data = await patchJson<{ interview: InterviewDto }>(`/organization/interviews/${interviewId}`, patch);
-  return data.interview;
+  return patchJson<InterviewDto>(`/interviews/${interviewId}`, patch);
 }
 
 export function interviewIcsUrl(interviewId: string): string {
-  return `${API_BASE}/organization/interviews/${interviewId}/ics`;
+  return `${API_BASE}/interviews/${interviewId}/ics`;
 }
 
 // Admin Applications

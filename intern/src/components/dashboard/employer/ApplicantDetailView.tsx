@@ -578,9 +578,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                   setInterviewBusy(true);
                   try {
                     const iv = await createOrgInterview({
-                      user_id: d.student_id,
-                      placement_id: d.application_type === "internship" ? d.placement_id : null,
-                      job_id: d.application_type === "job" ? d.job_id : null,
+                      application_id: d.application_id,
                       scheduled_at: new Date(interviewWhen).toISOString(),
                       duration_minutes: interviewDuration,
                       mode: interviewMode,
