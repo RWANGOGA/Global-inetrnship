@@ -305,6 +305,9 @@ def get_optional_current_user(
     if user.deleted:
         # Deleted accounts lose their sessions until the admin restores them.
         raise HTTPException(status_code=401, detail="Account has been deleted")
+    if not user.is_active:
+        # Suspension takes effect immediately, not when the token expires.
+        raise HTTPException(status_code=403, detail="This account is suspended")
     return user
 
 

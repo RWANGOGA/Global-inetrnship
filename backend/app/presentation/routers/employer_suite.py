@@ -394,11 +394,19 @@ def respond_to_offer(
         raise HTTPException(status_code=409, detail=f"This offer is {row.status} and can no longer be answered.")
 
     accepted = payload.decision == "accept"
+    app = _load_application(session, row.application_id)
+    if app is not None and pipeline.current_stage(app.row) in ("rejected", "withdrawn"):
+        row.status = "withdrawn"
+        row.updated_at = _now()
+        session.commit()
+        raise HTTPException(status_code=409, detail="This application has been closed, so the offer is no longer open.")
     row.status = "accepted" if accepted else "declined"
     row.response_note = payload.note.strip()
     row.responded_at = _now()
     row.updated_at = row.responded_at
-    app = _load_application(session, row.application_id)
+    # Flush the answer first so the pipeline's "close open offers" step
+    # does not overwrite this offer's own status.
+    session.flush()
     if app is not None:
         if accepted:
             _move(session, app, "offer", "Offer sent", current_user.id)

@@ -7,7 +7,7 @@ or response shape was changed.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
@@ -393,6 +393,16 @@ def create_interview(
     org_id = _owner_org(session, row, kind)
     if not org_id:
         raise HTTPException(status_code=422, detail="Application has no organisation")
+    if pipeline.current_stage(row) in ("hired", "rejected", "withdrawn"):
+        raise HTTPException(status_code=409, detail="This application is closed; no interview can be scheduled")
+    try:
+        when = datetime.fromisoformat(str(payload.scheduled_at).replace("Z", "+00:00"))
+        if when.tzinfo is not None:
+            when = when.astimezone(timezone.utc).replace(tzinfo=None)
+        if when < datetime.utcnow() - timedelta(minutes=5):
+            raise HTTPException(status_code=422, detail="Choose a time in the future")
+    except ValueError:
+        raise HTTPException(status_code=422, detail="scheduled_at must be an ISO date-time")
 
     interview = InterviewORM(
         id=f"iv_{datetime.utcnow().timestamp():.0f}_{row.id[:6]}",

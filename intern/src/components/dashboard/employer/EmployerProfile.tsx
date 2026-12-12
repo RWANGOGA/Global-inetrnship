@@ -261,7 +261,7 @@ export function EmployerProfile() {
     <>
       <div className="dpane-h">
         <div>
-          <h2 style={{ fontWeight: 800, color: "var(--ink)", fontSize: "22px" }}>
+          <h2 className="page-title" style={{ fontWeight: 800, fontSize: "22px" }}>
             Organization Profile
           </h2>
           <p

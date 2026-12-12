@@ -46,7 +46,7 @@ def _eligible_student(client, placement_id: str) -> dict:
     for doc_type in docs:
         client.put(
             f"/documents/{doc_type}",
-            files={"file": (f"{doc_type}.pdf", b"doc content", "application/pdf")},
+            files={"file": (f"{doc_type}.pdf", b"%PDF-1.4 doc content", "application/pdf")},
             headers=h,
         )
     return h
@@ -268,19 +268,19 @@ def test_student_can_upload_replace_and_download_resume(client):
     h = _login(client, STUDENT)
     first = client.put(
         "/resume",
-        files={"file": ("resume.pdf", b"first resume", "application/pdf")},
+        files={"file": ("resume.pdf", b"%PDF-1.4 first resume", "application/pdf")},
         headers=h,
     )
     assert first.status_code == 200
     assert first.json()["filename"] == "resume.pdf"
-    assert first.json()["size_bytes"] == len(b"first resume")
+    assert first.json()["size_bytes"] == len(b"%PDF-1.4 first resume")
 
     replacement = client.put(
         "/resume",
         files={
             "file": (
                 "resume.docx",
-                b"replacement resume",
+                b"PK\x03\x04replacement resume",
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             )
         },
@@ -290,7 +290,7 @@ def test_student_can_upload_replace_and_download_resume(client):
     assert replacement.json()["filename"] == "resume.docx"
     downloaded = client.get("/resume/download", headers=h)
     assert downloaded.status_code == 200
-    assert downloaded.content == b"replacement resume"
+    assert downloaded.content == b"PK\x03\x04replacement resume"
     assert client.get("/resume", headers=h).json()["filename"] == "resume.docx"
 
 
@@ -317,7 +317,7 @@ def test_student_can_upload_replace_and_list_documents(client):
 
     uploaded = client.put(
         "/documents/transcript",
-        files={"file": ("transcript.pdf", b"transcript", "application/pdf")},
+        files={"file": ("transcript.pdf", b"%PDF-1.4 transcript", "application/pdf")},
         headers=h,
     )
     assert uploaded.status_code == 200
@@ -326,20 +326,20 @@ def test_student_can_upload_replace_and_list_documents(client):
 
     replacement = client.put(
         "/documents/transcript",
-        files={"file": ("new-transcript.pdf", b"new", "application/pdf")},
+        files={"file": ("new-transcript.pdf", b"%PDF-1.4 new", "application/pdf")},
         headers=h,
     )
     assert replacement.status_code == 200
     assert replacement.json()["id"] == uploaded.json()["id"]
     assert replacement.json()["filename"] == "new-transcript.pdf"
-    assert client.get("/documents", headers=h).json()["items"][0]["size_bytes"] == 3
+    assert client.get("/documents", headers=h).json()["items"][0]["size_bytes"] == len(b"%PDF-1.4 new")
 
 
 def test_documents_enforce_type_and_student_authorization(client):
     student = _login(client, STUDENT)
     unsupported = client.put(
         "/documents/passport",
-        files={"file": ("passport.pdf", b"passport", "application/pdf")},
+        files={"file": ("passport.pdf", b"%PDF-1.4 passport", "application/pdf")},
         headers=student,
     )
     assert unsupported.status_code == 400
@@ -434,12 +434,12 @@ def test_verifying_testimonial_preserves_visibility_and_employer_only_sees_verif
 
     pending = client.put(
         "/documents/transcript",
-        files={"file": ("transcript.pdf", b"pending", "application/pdf")},
+        files={"file": ("transcript.pdf", b"%PDF-1.4 pending", "application/pdf")},
         headers=student,
     )
     verified = client.put(
         "/documents/student_id",
-        files={"file": ("student-id.pdf", b"verified", "application/pdf")},
+        files={"file": ("student-id.pdf", b"%PDF-1.4 verified", "application/pdf")},
         headers=student,
     )
     assert pending.status_code == verified.status_code == 200

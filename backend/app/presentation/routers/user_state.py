@@ -9,6 +9,7 @@ Grouped in one module because they share the same shape: a thin HTTP handler
 that resolves the actor, calls an application service, and maps a domain error
 to an HTTP status.
 """
+from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, Body
 from fastapi.responses import Response
 from typing import Optional
@@ -79,29 +80,31 @@ from app.presentation.schemas import (
     MarkModuleCompleteResponse,
 )
 
+from app.core.uploads import matches_declared_type, safe_filename
+
 router = APIRouter(tags=["user-state"])
 
 # ---- Helpers ----------------------------------------------------------------
 
 def _org_for(user: User, org_id: Optional[str]) -> str:
-    if org_id:
+    """The organisation the caller may act on.
+
+    The ``org_id`` parameter used to be trusted as given, so any signed-in
+    user could read or cancel another organisation's plan. Only admins may
+    name an organisation; everyone else acts on their own.
+    """
+    if org_id and user.role == "admin":
         return org_id
+    if org_id and org_id != user.org_id:
+        raise HTTPException(status_code=403, detail="You can only manage your own organisation")
     if user.org_id:
         return user.org_id
     raise HTTPException(status_code=400, detail="No organisation bound to this account")
 
 def _subscription_read(sub) -> SubscriptionRead:
-    return SubscriptionRead(
-        id=sub.id,
-        org_id=sub.org_id,
-        plan=sub.plan,
-        billing=sub.billing,
-        seats=sub.seats,
-        status=sub.status,
-        started_at=sub.started_at,
-        renews_at=sub.renews_at,
-        cancelled_at=sub.cancelled_at,
-    )
+    # The old mapper read fields (id, started_at, renews_at) that the
+    # Subscription model no longer has, so every call failed with a 500.
+    return SubscriptionRead.model_validate(sub, from_attributes=True)
 
 # ---- Placement interactions -------------------------------------------------
 
@@ -381,6 +384,8 @@ async def upload_resume(
     current_user: User = Depends(get_current_user),
     service: ResumeService = Depends(get_resume_service),
 ) -> ResumeRead:
+    if current_user.role != "student":
+        raise HTTPException(status_code=403, detail="Only students have resumes")
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Resume file is empty")
@@ -388,7 +393,9 @@ async def upload_resume(
         raise HTTPException(status_code=415, detail="Resume must be PDF or Word document")
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Resume must be 5 MB or smaller")
-    resume = service.save(user_id=current_user.id, filename=file.filename, content_type=file.content_type, content=content)
+    if not matches_declared_type(content, file.content_type):
+        raise HTTPException(status_code=415, detail="The file's content does not match its type. Upload a real PDF or Word file.")
+    resume = service.save(user_id=current_user.id, filename=safe_filename(file.filename, "resume"), content_type=file.content_type, content=content)
     return ResumeRead.model_validate(resume, from_attributes=True)
 
 @router.get("/resume/download")
@@ -402,7 +409,10 @@ def download_resume(
     return Response(
         content=resume.content,
         media_type=resume.content_type,
-        headers={"Content-Disposition": f'attachment; filename="{resume.filename}"'},
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(safe_filename(resume.filename, 'resume'), safe='')}",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 # ---- Student documents ------------------------------------------------------
@@ -449,8 +459,10 @@ async def upload_document(
             content = await file.read()
             if not content:
                 raise HTTPException(status_code=400, detail="Document file is empty")
+            if not matches_declared_type(content, file.content_type):
+                raise HTTPException(status_code=415, detail="The file's content does not match its type.")
             content_type = file.content_type
-            filename = file.filename or document_type
+            filename = safe_filename(file.filename, document_type)
         else:
             raise HTTPException(status_code=400, detail="Testimonial requires either file or text")
     else:
@@ -469,8 +481,10 @@ async def upload_document(
         content = await file.read()
         if not content:
             raise HTTPException(status_code=400, detail="Document file is empty")
+        if not matches_declared_type(content, file.content_type):
+            raise HTTPException(status_code=415, detail="The file's content does not match its type. Upload a real PDF, JPG, PNG or Word file.")
         content_type = file.content_type
-        filename = file.filename or document_type
+        filename = safe_filename(file.filename, document_type)
 
     if document_type not in StudentDocumentService.ALLOWED_TYPES:
         raise HTTPException(status_code=400, detail="Unsupported document type")
@@ -498,7 +512,7 @@ def get_subscription(
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
 ) -> SubscriptionRead:
-    return _subscription_read(service.get(_org_for(current_user, org_id)))
+    return _subscription_read(service.get_subscription(_org_for(current_user, org_id)))
 
 
 @router.post("/subscription/activate", response_model=SubscriptionRead)
@@ -507,9 +521,10 @@ def activate_plan(
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
 ) -> SubscriptionRead:
-    org = _org_for(current_user, payload.org_id)
-    s = service.activate(org, payload.plan, payload.billing, payload.seats)
-    return _subscription_read(s)
+    # This legacy endpoint switched plans on with no payment. Paid plans are
+    # started through checkout (/billing/subscriptions) so an invoice exists.
+    _org_for(current_user, payload.org_id)
+    raise HTTPException(status_code=410, detail="Use /billing/subscriptions to start or change a plan")
 
 
 @router.post("/subscription/cancel", response_model=SubscriptionRead)
@@ -519,7 +534,9 @@ def cancel_plan(
     current_user: User = Depends(get_current_user),
 ) -> SubscriptionRead:
     org = _org_for(current_user, payload.org_id)
-    return _subscription_read(service.cancel(org))
+    if current_user.role not in ("employer", "admin"):
+        raise HTTPException(status_code=403, detail="Only employers can cancel their plan")
+    return _subscription_read(service.cancel_subscription(org))
 
 
 # ---- Contact Info ----------------------------------------------------------

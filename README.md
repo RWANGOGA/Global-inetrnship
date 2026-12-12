@@ -789,7 +789,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 275 tests passing (unit + integration), incl. `test_resume_extraction.py` and `test_talent_suite_api.py`
+- **Backend**: 289 tests passing (unit + integration), incl. `test_resume_extraction.py`, `test_talent_suite_api.py` and `test_security_hardening_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---
@@ -802,6 +802,12 @@ npm run build
 - **CORS**: Restricted to frontend origin in production
 - **Secrets**: Never committed, loaded from `.env`
 - **Database**: Neon/PostgreSQL with connection pooling
+- **Suspension**: a suspended account cannot log in, and tokens it already holds stop working immediately (403)
+- **Admin guard rails**: admins cannot suspend, delete or demote themselves, or remove the last active admin
+- **Organisation scope**: billing endpoints act only on the caller's own organisation (admins excepted)
+- **Uploads**: file content must match its declared type (PDF/DOCX/DOC/JPG/PNG signatures); filenames are sanitised
+- **Exports**: CSV cells that start with `= + - @` are neutralised against spreadsheet formula injection
+- **Pipeline integrity**: eligibility needs a course and CGPA; re-applying after withdrawal is re-checked and billed; hiring cannot exceed placement slots; closing an application withdraws its open offer
 
 ---
 

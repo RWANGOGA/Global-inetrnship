@@ -8,7 +8,7 @@ from uuid import uuid4
 from datetime import date
 
 from app.application.ports import UserRepository, OrganisationRepository
-from app.core.errors import EmailAlreadyExists, InvalidCredentials, UserNotFound
+from app.core.errors import EmailAlreadyExists, InvalidCredentials, UserNotFound, AccountSuspended
 from app.core.security import hash_password, verify_password
 from app.domain.commands import UserUpdate
 from app.domain.entities import USER_ROLES, User, Organisation
@@ -88,6 +88,10 @@ class AuthService:
             # A deleted account can no longer log in; the admin recovers it
             # with PATCH /users/{id}/action, action=restore.
             raise InvalidCredentials()
+        if not user.is_active:
+            # Only reached with the right password, so naming the reason
+            # leaks nothing and saves the user a support round-trip.
+            raise AccountSuspended("This account is suspended. Contact the placement office.")
         return user
 
     def get(self, user_id: str) -> User:

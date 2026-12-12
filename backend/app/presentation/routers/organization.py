@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 import csv
+from app.core.csv_safe import safe_csv_writer
 import io
 
 from app.domain.entities import User
@@ -248,7 +249,7 @@ def export_org_placements_csv(
     rows = session.query(PlacementORM).filter(PlacementORM.org_id == org_id).order_by(PlacementORM.published_at.desc()).all()
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "ID", "Title", "Location", "Mode", "Duration", "Stipend", "Deadline", "Slots",
         "Status", "Applicants", "Review Status", "Published At", "Closes At", "Starts At",
@@ -285,7 +286,7 @@ def export_org_jobs_csv(
     rows = session.query(JobORM).filter(JobORM.org_id == org_id).order_by(JobORM.published_at.desc()).all()
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "ID", "Title", "Location", "Mode", "Employment Type", "Salary", "Closes At",
         "Summary", "Requirements", "Status", "Review Status", "Published At", "Applicants"
@@ -322,7 +323,7 @@ def export_org_placement_applicants_csv(
     users = {u.id: u for u in session.query(UserORM).filter(UserORM.id.in_([a.user_id for a in apps])).all()}
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "Application ID", "User ID", "User Name", "User Email", "Status",
         "Statement", "Cover Letter", "CV URL", "GitHub", "LinkedIn", "Portfolio",
@@ -367,7 +368,7 @@ def export_org_job_applicants_csv(
     users = {u.id: u for u in session.query(UserORM).filter(UserORM.id.in_([a.user_id for a in apps])).all()}
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "Application ID", "User ID", "User Name", "User Email", "Status",
         "Statement", "Cover Letter", "CV URL", "GitHub", "LinkedIn", "Portfolio",

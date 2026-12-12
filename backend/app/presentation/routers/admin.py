@@ -68,6 +68,7 @@ from app.presentation.schemas import (
 )
 from fastapi.responses import StreamingResponse
 import csv
+from app.core.csv_safe import safe_csv_writer
 import io
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -792,7 +793,7 @@ def sanction_organization(
     
     if not reason:
         raise HTTPException(status_code=422, detail="Reason is required")
-    
+
     if action == "suspend":
         org.is_active = False
         message = f"Organization suspended: {reason}"
@@ -1000,7 +1001,24 @@ def user_action(
     
     if not reason:
         raise HTTPException(status_code=422, detail="Reason is required")
-    
+
+    # Guard rails: an admin must not lock themselves (or everyone) out.
+    if user.id == current_user.id and action in ("suspend", "delete", "change_role"):
+        raise HTTPException(status_code=409, detail="You cannot suspend, delete or change the role of your own account")
+    removes_admin = user.role == "admin" and (
+        action in ("suspend", "delete")
+        or (action == "change_role" and payload.new_role and payload.new_role != "admin")
+    )
+    if removes_admin:
+        other_admins = (
+            session.query(UserORM)
+            .filter(UserORM.role == "admin", UserORM.id != user.id, UserORM.deleted.is_(False))
+            .filter(UserORM.is_active.isnot(False))
+            .count()
+        )
+        if other_admins == 0:
+            raise HTTPException(status_code=409, detail="This is the last active administrator; add another admin first")
+
     if action == "suspend":
         if not user.is_active:
             raise HTTPException(status_code=409, detail="User already suspended")
@@ -1015,6 +1033,13 @@ def user_action(
         new_role = payload.new_role
         if not new_role or new_role not in ("student", "employer", "employee", "admin", "jobseeker"):
             raise HTTPException(status_code=422, detail="Invalid role")
+        if new_role == user.role:
+            raise HTTPException(status_code=409, detail=f"User is already {new_role}")
+        if new_role == "employer" and not user.org_id:
+            raise HTTPException(
+                status_code=422,
+                detail="Link this account to an organisation before making it an employer",
+            )
         user.role = new_role
         message = f"User role changed to {new_role}"
     elif action == "delete":
@@ -1025,6 +1050,8 @@ def user_action(
         user.is_active = False
         message = f"User deleted: {reason}"
     elif action == "restore":
+        if not user.deleted:
+            raise HTTPException(status_code=409, detail="User is not deleted")
         user.deleted = False
         user.deleted_at = None
         user.is_active = True
@@ -1674,7 +1701,7 @@ def export_placements_report_csv(
     rows = query.order_by(PlacementORM.published_at.desc()).all()
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "Placement ID", "Title", "Organization", "Organization Type", "Status",
         "Review Status", "Published At", "Closes At", "Starts At",
@@ -1731,7 +1758,7 @@ def export_applications_report_csv(
     users = {u.id: u for u in session.query(UserORM).all()}
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "Application ID", "Type", "User ID", "User Name", "User Email", "User Role",
         "Placement ID", "Placement Title", "Job ID", "Job Title", "Organization",
@@ -1792,7 +1819,7 @@ def export_hires_report_csv(
     rows = query.order_by(ApplicationORM.updated_at.desc()).all()
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "Application ID", "User ID", "User Name", "User Email",
         "Placement ID", "Placement Title", "Organization", "Organization Type",
@@ -1840,7 +1867,7 @@ def export_verification_report_csv(
     rows = query.order_by(StudentDocumentORM.uploaded_at.desc()).all()
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "Document ID", "User ID", "User Name", "User Email",
         "Document Type", "Filename", "Status", "Uploaded At",
@@ -1875,7 +1902,7 @@ def export_placements_csv(
     rows = session.query(PlacementORM).order_by(PlacementORM.published_at.desc()).all()
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "ID", "Title", "Organization ID", "Organization Name", "Organization Type",
         "Location", "Mode", "Duration", "Stipend", "Deadline", "Slots", "Status",
@@ -1915,7 +1942,7 @@ def export_jobs_csv(
     rows = session.query(JobORM).order_by(JobORM.published_at.desc()).all()
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "ID", "Title", "Organization ID", "Organization Name", "Organization Type",
         "Location", "Mode", "Employment Type", "Salary", "Closes At", "Summary",
@@ -1955,7 +1982,7 @@ def export_placement_applicants_csv(
     users = {u.id: u for u in session.query(UserORM).filter(UserORM.id.in_([a.user_id for a in apps])).all()}
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "Application ID", "User ID", "User Name", "User Email", "Status",
         "Statement", "Cover Letter", "CV URL", "GitHub", "LinkedIn", "Portfolio",
@@ -2000,7 +2027,7 @@ def export_job_applicants_csv(
     users = {u.id: u for u in session.query(UserORM).filter(UserORM.id.in_([a.user_id for a in apps])).all()}
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "Application ID", "User ID", "User Name", "User Email", "Status",
         "Statement", "Cover Letter", "CV URL", "GitHub", "LinkedIn", "Portfolio",
@@ -2044,7 +2071,7 @@ def export_all_applications_csv(
     users = {u.id: u for u in session.query(UserORM).all()}
     
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = safe_csv_writer(output)
     writer.writerow([
         "Application ID", "Type", "User ID", "User Name", "User Email", "Status",
         "Placement ID", "Placement Title", "Job ID", "Job Title",

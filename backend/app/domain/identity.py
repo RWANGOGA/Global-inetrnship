@@ -25,6 +25,9 @@ class User:
     # restores it (PATCH /users/{id}/action, action=restore).
     deleted: bool = False
     deleted_at: Optional[str] = None
+    # Suspension: an inactive account can neither log in nor use a token it
+    # already holds, until an admin re-activates it.
+    is_active: bool = True
     # Graduation support: a student can keep their account by providing a
     # personal email; on graduation the login email becomes the personal one
     # and the role moves to "jobseeker" (alumni).

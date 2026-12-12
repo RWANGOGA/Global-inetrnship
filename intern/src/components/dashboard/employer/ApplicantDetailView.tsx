@@ -145,7 +145,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
           </button>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px" }}>
-              <h2 style={{ fontWeight: 800, fontSize: "22px", margin: 0, color: "var(--ink)" }}>
+              <h2 className="page-title" style={{ fontWeight: 800, fontSize: "22px", margin: 0 }}>
                 {d.student_name || `Candidate ${d.student_id.slice(0, 8)}…`}
               </h2>
               <StatusBadge status={d.status} />
