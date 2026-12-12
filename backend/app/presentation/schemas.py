@@ -486,6 +486,8 @@ class StudentProfileRead(BaseModel):
     talent_search_opt_in: bool = False
     skills_confidence: dict[str, int] = {}
     skills_source: dict[str, str] = {}
+    # Skills the candidate passed an assessment for (talent search fills it).
+    verified_skills: list[str] = []
 
 
 class StudentProfileUpdate(BaseModel):
@@ -631,6 +633,10 @@ class ApplicantDetailRead(BaseModel):
 
     # Match score
     match_score: ApplicantMatchScore | None = None
+    # Verified skills (passed assessments): [{skill, score, level, verified_at}]
+    verified_skills: list[dict] = []
+    # Pipeline stage machine state, so the UI can offer the next step.
+    stage: str = ""
 
 
 # ---------------- Admin dashboard --------------------------------------------

@@ -54,6 +54,9 @@ from app.presentation.routers import (
     ai_enrichment,
     chat,
     marketplace,
+    resume_parsing,
+    assessments,
+    employer_suite,
 )
 
 
@@ -117,6 +120,9 @@ def create_sub_app() -> FastAPI:
     sub.include_router(ai_enrichment.router)
     sub.include_router(chat.router)
     sub.include_router(marketplace.router)
+    sub.include_router(resume_parsing.router)
+    sub.include_router(assessments.router)
+    sub.include_router(employer_suite.router)
     return sub
 
 
