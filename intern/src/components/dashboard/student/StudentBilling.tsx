@@ -204,10 +204,10 @@ export function StudentBilling() {
             }
           : current,
       );
-      toast("Student Plus is active");
+      toast(`${plusName} is active`);
       await loadData();
     } catch (error) {
-      setCheckoutError(error instanceof Error ? error.message : "Student Plus checkout failed");
+      setCheckoutError(error instanceof Error ? error.message : `${plusName} checkout failed`);
     } finally {
       setCheckoutBusy(false);
     }
@@ -219,7 +219,7 @@ export function StudentBilling() {
       if (action === "cancel") await cancelStudentSubscription();
       else await resumeStudentSubscription();
       setConfirmCancel(false);
-      toast(action === "cancel" ? "Cancellation scheduled for the end of this billing period" : "Student Plus subscription resumed");
+      toast(action === "cancel" ? "Cancellation scheduled for the end of this billing period" : `${plusName} subscription resumed`);
       await loadData();
     } catch (error) {
       // The plan may have lapsed in another tab; resync so the buttons match
@@ -275,6 +275,10 @@ export function StudentBilling() {
   const overageCents = usage?.overage_cents ?? DEMO_OVERAGE_CENTS;
   const over = usage?.overage_apps ?? Math.max(0, used - limit);
   const isPlus = plan === "Student Plus";
+  // The same allowance and Plus plan serve job seekers and alumni; they see
+  // their own plan name and job-focused wording.
+  const isStudent = session?.role === "student";
+  const plusName = isStudent ? "Student Plus" : "Career Plus";
   const checkoutEnabled = isApiEnabled && Boolean(usage?.checkout_enabled);
   // Live deployments collect card and mobile-money details on the provider's
   // hosted page. Development uses the in-app sandbox form, which validates the
@@ -311,7 +315,7 @@ export function StudentBilling() {
       {checkoutOpen ? (
         <div className="panel" style={{ marginBottom: "20px", overflow: "hidden" }}>
           <div className="ph">
-            <span className="lbl blue">Student Plus checkout</span>
+            <span className="lbl blue">{plusName} checkout</span>
             <button type="button" className="btn btn-sm" onClick={() => setCheckoutOpen(false)}>Close</button>
           </div>
           <div className="pb" style={{ padding: "18px 20px 20px" }}>
@@ -341,9 +345,11 @@ export function StudentBilling() {
 
             {checkoutStep === 0 && (
               <div>
-                <h3 style={{ margin: "0 0 8px", fontSize: "17px", color: "var(--ink)" }}>Student Plus — $10/month</h3>
+                <h3 style={{ margin: "0 0 8px", fontSize: "17px", color: "var(--ink)" }}>{plusName} — $10/month</h3>
                 <p style={{ margin: "0 0 12px", fontSize: "12px", color: "var(--ink-2)", lineHeight: 1.6 }}>
-                  Get 60 applications per calendar month, application statement review, explanations of your internship fit, and a monthly progress review.
+                  {isStudent
+                    ? "Get 60 applications per calendar month, application statement review, explanations of your internship fit, and a monthly progress review."
+                    : "Get 60 job applications per calendar month instead of 30, with no overage charges until you pass 60."}
                 </p>
                 <p style={{ margin: 0, fontSize: "11px", color: "var(--muted)" }}>Renews monthly. You can schedule cancellation from this billing page.</p>
               </div>
@@ -366,7 +372,7 @@ export function StudentBilling() {
             {checkoutStep === 2 && (
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", borderBottom: "1px solid var(--rule)", paddingBottom: "12px", marginBottom: "12px", fontSize: "13px" }}>
-                  <span>Student Plus · monthly</span><strong>$10.00</strong>
+                  <span>{plusName} · monthly</span><strong>$10.00</strong>
                 </div>
                 <p style={{ margin: "0 0 14px", fontSize: "11px", color: "var(--muted)", lineHeight: 1.6 }}>
                   {hostedCheckout
@@ -440,7 +446,7 @@ export function StudentBilling() {
 
                 <label style={{ display: "flex", alignItems: "flex-start", gap: "8px", fontSize: "12px", lineHeight: 1.5, color: "var(--ink-2)" }}>
                   <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
-                  I authorize the $10 monthly Student Plus charge and agree to the subscription terms.
+                  I authorize the $10 monthly {plusName} charge and agree to the subscription terms.
                 </label>
               </div>
             )}
@@ -467,14 +473,14 @@ export function StudentBilling() {
         </div>
       ) : (
         <div className="panel" style={{ marginBottom: "20px", overflow: "hidden" }}>
-          <div className="ph"><span className="lbl blue">{isPlus ? "Student Plus plan" : "Upgrade your plan"}</span></div>
+          <div className="ph"><span className="lbl blue">{isPlus ? `${plusName} plan` : "Upgrade your plan"}</span></div>
           <div className="pb" style={{ padding: "16px 20px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
             <div>
               <strong style={{ display: "block", fontSize: "14px", color: "var(--ink)" }}>
-                {isPlus ? "$10/month · Student Plus" : "Student Plus · $10/month"}
+                {isPlus ? `$10/month · ${plusName}` : `${plusName} · $10/month`}
               </strong>
               <span style={{ display: "block", marginTop: "4px", fontSize: "12px", color: "var(--ink-2)" }}>
-                {isPlus ? `${limit} applications per month${usage?.current_period_end ? ` · renews ${formatDate(usage.current_period_end)}` : ""}` : "60 applications per month plus career-support tools"}
+                {isPlus ? `${limit} applications per month${usage?.current_period_end ? ` · renews ${formatDate(usage.current_period_end)}` : ""}` : isStudent ? "60 applications per month plus career-support tools" : "60 applications per month — no overage until you pass 60"}
               </span>
               {usage?.cancel_at_period_end && (
                 <span style={{ display: "block", marginTop: "5px", fontSize: "11px", color: "var(--red)" }}>Cancellation is scheduled at the end of this billing period.</span>
@@ -496,18 +502,19 @@ export function StudentBilling() {
               )
             ) : (
               <button type="button" className="btn btn-sm btn-blue" disabled={!checkoutEnabled} onClick={startCheckout}>
-                {checkoutEnabled ? "Upgrade to Student Plus" : "Checkout unavailable"}
+                {checkoutEnabled ? `Upgrade to ${plusName}` : "Checkout unavailable"}
               </button>
             )}
           </div>
           {!isPlus && isApiEnabled && usage && !usage.checkout_enabled && (
             <p style={{ margin: "0 20px 16px", fontSize: "11px", color: "var(--muted)" }}>
-              Student checkout is not enabled for live payments yet. Contact support if you want to join the plan.
+              Online checkout is not enabled for live payments yet. Contact support if you want to join the plan.
             </p>
           )}
         </div>
       )}
 
+      {isStudent && (
       <div className="panel" style={{ marginBottom: "20px", overflow: "hidden" }}>
         <div className="ph"><span className="lbl blue">Career support included with Student Plus</span></div>
         <div className="pb" style={{ padding: "16px 20px 18px" }}>
@@ -529,6 +536,7 @@ export function StudentBilling() {
           {!isPlus && <p style={{ margin: "12px 0 0", fontSize: "11px", color: "var(--muted)" }}>Upgrade to Student Plus to use these guided reviews. Your application pack and existing tools remain available on Free.</p>}
         </div>
       </div>
+      )}
 
       {/* Application counter — usage meter */}
       <div className="panel" style={{ marginBottom: "20px", overflow: "hidden" }}>
@@ -536,7 +544,7 @@ export function StudentBilling() {
         <div className="pb" style={{ padding: "16px 20px 20px" }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "14px", marginBottom: "14px" }}>
             <UsageRow label="Used" value={used} sub={`of ${limit} applications`} color={used >= limit ? "var(--red)" : "var(--blue)"} tint={used >= limit ? "var(--red-tint)" : "var(--blue-tint)"} />
-            <UsageRow label="Limit" value={limit} sub={isPlus ? "Student Plus · resets monthly" : "Free tier · resets monthly"} color="var(--green)" tint="var(--green-tint)" />
+            <UsageRow label="Limit" value={limit} sub={isPlus ? `${plusName} · resets monthly` : "Free tier · resets monthly"} color="var(--green)" tint="var(--green-tint)" />
             <UsageRow label="Overage" value={over} sub={`${formatCents(overageCents)} per app`} color={over > 0 ? "var(--red)" : "var(--ink-2)"} tint="var(--paper)" />
           </div>
 
@@ -603,12 +611,12 @@ export function StudentBilling() {
 
       {/* How billing works */}
       <div className="panel" style={{ overflow: "hidden" }}>
-        <div className="ph"><span className="lbl blue">How student billing works</span></div>
+        <div className="ph"><span className="lbl blue">How billing works</span></div>
         <div className="pb" style={{ padding: "16px 20px 20px" }}>
           {/* The global reset sets list-style:none, so the bullets have to be
               asked for explicitly. */}
           <ul style={{ margin: 0, paddingLeft: "22px", listStyleType: "disc", fontSize: "12px", color: "var(--ink-2)", lineHeight: 1.8, fontWeight: 500 }}>
-            <li>Your current plan includes <b>{limit} applications</b> each month.</li>
+            <li>Your current plan includes <b>{limit} applications</b> each month{isStudent ? " (internships and jobs together)" : ""}.</li>
             <li>After that, <b>{formatCents(overageCents)} per application</b>.</li>
             <li>Overage invoices are generated automatically when you exceed the limit.</li>
             <li>Pay the invoice to unlock further applications for that month.</li>

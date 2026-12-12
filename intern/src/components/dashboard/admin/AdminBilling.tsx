@@ -515,7 +515,7 @@ export function AdminBilling() {
                         <div style={{ fontWeight: 600, color: "var(--ink)", fontSize: "12px" }}>{p.name || "—"}</div>
                         <div style={{ fontSize: "11px", color: "var(--muted)" }}>{p.email || p.id}</div>
                       </td>
-                      <td style={{ padding: "10px 12px", fontSize: "12px", textTransform: "capitalize", color: "var(--ink-2)" }}>{p.kind}</td>
+                      <td style={{ padding: "10px 12px", fontSize: "12px", textTransform: "capitalize", color: "var(--ink-2)" }}>{p.kind === "employer" ? "Employer" : String((p as any).role || "student").replace("jobseeker", "Job seeker")}</td>
                       <td style={{ padding: "10px 12px", fontSize: "12px", color: "var(--ink-2)" }}>{p.plan || "Free"}</td>
                       <td style={{ padding: "10px 12px", fontWeight: 600, color: "var(--ink)", fontSize: "12px" }}>{formatCents(p.total_paid_cents)}</td>
                       <td style={{ padding: "10px 12px", fontSize: "12px", color: p.outstanding_cents > 0 ? "var(--red)" : "var(--ink-2)" }}>{formatCents(p.outstanding_cents)}</td>
@@ -621,7 +621,7 @@ export function AdminBilling() {
                           {inv.invoice_number}
                         </button>
                       </td>
-                      <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontSize: "12px" }}>{inv.user_id ? "Student account" : inv.org_id || "—"}</td>
+                      <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontSize: "12px" }}>{inv.user_id ? "Candidate account" : inv.org_id || "—"}</td>
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontSize: "12px" }}>{formatDate(inv.created_at)}</td>
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontSize: "12px" }}>{formatDate(inv.due_date)}</td>
                       <td style={{ padding: "10px 12px", fontWeight: 600, color: "var(--ink)", fontSize: "12px" }}>{formatCents(inv.amount_cents)}</td>
