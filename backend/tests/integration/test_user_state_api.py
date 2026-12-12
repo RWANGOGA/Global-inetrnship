@@ -302,8 +302,11 @@ def test_resume_rejects_unsupported_files_and_non_students(client):
         headers=student,
     )
     assert bad.status_code == 415
+    # Job seekers keep a CV for job applications (no CV yet -> 404); other roles cannot.
     jobseeker = _login(client, JOBSEEKER)
-    assert client.get("/resume", headers=jobseeker).status_code == 403
+    assert client.get("/resume", headers=jobseeker).status_code == 404
+    employer = _login(client, "hiring@lumenlabs.example")
+    assert client.get("/resume", headers=employer).status_code == 403
 
 
 # ---- Student documents -----------------------------------------------------

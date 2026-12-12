@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useApp } from "../../../context/AppContext";
-import { fetchApplicantDetail, ApplicantDetail, createOrgInterview, interviewIcsUrl, fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
+import { downloadApplicantCv, fetchApplicantDetail, ApplicantDetail, createOrgInterview, interviewIcsUrl, fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
 import type { ApplicationTimelineDto } from "../../../types";
 import { Icon, IconName } from "../../icons/Icons";
 import { sendDirectMessage } from "../../../lib/chat";
@@ -287,11 +287,24 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
             )}
 
             {/* Links */}
-            {(d.cv_url || d.github_url || d.linkedin_url || d.portfolio_url) && (
+            {(d.has_resume || /^https?:\/\//.test(d.cv_url || "") || d.github_url || d.linkedin_url || d.portfolio_url) && (
               <div>
-                <SectionHeader title="Links & Portfolio" icon="arrow" />
+                <SectionHeader title="CV & links" icon="arrow" />
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
-                  {d.cv_url && <a href={d.cv_url} target="_blank" rel="noopener" className="btn btn-ghost"><Icon name="doc" size={14} /> CV</a>}
+                  {d.has_resume && (
+                    <button type="button" className="btn btn-blue" onClick={async () => {
+                      try {
+                        const { blob, filename } = await downloadApplicantCv(d.application_id);
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      } catch (e) {
+                        toast(e instanceof Error ? e.message : "Could not download the CV");
+                      }
+                    }}><Icon name="download" size={14} /> Download CV</button>
+                  )}
+                  {/^https?:\/\//.test(d.cv_url || "") && <a href={d.cv_url!} target="_blank" rel="noopener" className="btn btn-ghost"><Icon name="doc" size={14} /> CV link</a>}
                   {d.github_url && <a href={d.github_url} target="_blank" rel="noopener" className="btn btn-ghost"><Icon name="arrow" size={14} /> GitHub</a>}
                   {d.linkedin_url && <a href={d.linkedin_url} target="_blank" rel="noopener" className="btn btn-ghost"><Icon name="user" size={14} /> LinkedIn</a>}
                   {d.portfolio_url && <a href={d.portfolio_url} target="_blank" rel="noopener" className="btn btn-ghost"><Icon name="brief" size={14} /> Portfolio</a>}

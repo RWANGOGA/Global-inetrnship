@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import { useApp } from "../../../context/AppContext";
 import {
   ApiError,
-  fetchJobApplications,
   fetchMyJobApplications,
   withdrawJobApplication,
   withdrawApplicationApi,
@@ -35,13 +34,16 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export function JobSeekerApps() {
-  const { session, toast } = useApp();
-  const [applications, setApplications] = useState<ApplicationDto[]>([]);
+  const { session, toast, dashGo } = useApp();
+  const [jobMap, setJobMap] = useState<Map<string, Job>>(new Map());
   const [jobApplications, setJobApplications] = useState<JobApplicationDto[]>([]);
   const [savedJobs, setSavedJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"internships" | "jobs" | "saved">("internships");
+  // Job seekers apply to jobs only. The old default "Internships" tab called
+  // the student-only /applications endpoint, which failed with 403 and took
+  // the whole page (including the job applications) down with it.
+  const [activeTab, setActiveTab] = useState<"jobs" | "saved">("jobs");
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,19 +57,16 @@ export function JobSeekerApps() {
   async function loadApplications() {
     setLoading(true);
     try {
-      const [internships, jobs, saved] = await Promise.all([
-        fetchJobApplications(),
+      const [jobs, saved, allJobs] = await Promise.all([
         fetchMyJobApplications(),
-        fetchSavedJobs(),
+        fetchSavedJobs().catch(() => [] as string[]),
+        fetchJobs().catch(() => [] as Job[]),
       ]);
-      setApplications(internships);
       setJobApplications(jobs.items);
-
-      if (saved.length > 0) {
-        const allJobs = await fetchJobs();
-        const savedJobMap = new Map(allJobs.map((j) => [j.id, j]));
-        setSavedJobs(saved.map((id) => savedJobMap.get(id)).filter(Boolean) as Job[]);
-      }
+      const map = new Map(allJobs.map((j) => [j.id, j]));
+      setJobMap(map);
+      setSavedJobs(saved.map((id) => map.get(id)).filter(Boolean) as Job[]);
+      setError("");
       setLoading(false);
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "Unable to load applications");
@@ -95,12 +94,7 @@ export function JobSeekerApps() {
     }
   }
 
-  const currentApps =
-    activeTab === "internships"
-      ? applications
-      : activeTab === "jobs"
-      ? jobApplications
-      : savedJobs;
+  const currentApps = activeTab === "jobs" ? jobApplications : savedJobs;
   const openCount = activeTab === "saved"
     ? 0
     : currentApps.filter(
@@ -114,18 +108,11 @@ export function JobSeekerApps() {
           <h2>Applications</h2>
           <p>
             {activeTab === "saved"
-              ? `${savedJobs.length} saved job{savedJobs.length === 1 ? "" : "s"}`
-              : `${currentApps.length} application{currentApps.length === 1 ? "" : "s"} · {openCount} open`}
+              ? `${savedJobs.length} saved job${savedJobs.length === 1 ? "" : "s"}`
+              : `${currentApps.length} application${currentApps.length === 1 ? "" : "s"} · ${openCount} open`}
           </p>
         </div>
         <div style={{ display: "flex", gap: "8px" }}>
-          <button
-            type="button"
-            className={`btn btn-sm ${activeTab === "internships" ? "btn-blue" : ""}`}
-            onClick={() => setActiveTab("internships")}
-          >
-            <Icon name="brief" size={13} /> Internships
-          </button>
           <button
             type="button"
             className={`btn btn-sm ${activeTab === "jobs" ? "btn-blue" : ""}`}
@@ -191,7 +178,7 @@ export function JobSeekerApps() {
                         type="button"
                         className="btn btn-sm btn-blue"
                         style={{ marginTop: "12px" }}
-                        onClick={() => setActiveTab("jobs")}
+                        onClick={() => dashGo("roles")}
                       >
                         <Icon name="brief" size={13} /> Browse Jobs
                       </button>
@@ -200,8 +187,9 @@ export function JobSeekerApps() {
                 </tr>
               ) : (
                 currentApps.map((app) => {
-                  const isInternship = activeTab === "internships";
+                  const isInternship = false;
                   const isJob = activeTab === "jobs";
+                  const job = isJob ? jobMap.get((app as JobApplicationDto).job_id) : undefined;
                   const isSaved = activeTab === "saved";
                   const appAny = app as ApplicationDto | JobApplicationDto | Job;
                   return (
@@ -211,14 +199,14 @@ export function JobSeekerApps() {
                           {isInternship
                             ? (appAny as ApplicationDto).placement_id
                             : isJob
-                            ? (appAny as JobApplicationDto).job_id
+                            ? job?.title || "Job no longer listed"
                             : (appAny as Job).title}
                         </b>
                         <span>
                           {isInternship
                             ? "Internship"
                             : isJob
-                            ? "Full time"
+                            ? job?.employmentType || "Job"
                             : (appAny as Job).employmentType}
                         </span>
                       </td>
@@ -226,7 +214,7 @@ export function JobSeekerApps() {
                         {isInternship
                           ? "Employer"
                           : isJob
-                          ? "Employer"
+                          ? job?.orgName || "—"
                           : (appAny as Job).orgName}
                       </td>
                       <td className="num" data-label={activeTab === "saved" ? "Closes" : "Applied"}>
@@ -246,7 +234,7 @@ export function JobSeekerApps() {
                           <button
                             type="button"
                             className="btn btn-sm btn-ghost"
-                            onClick={() => setActiveTab("jobs")}
+                            onClick={() => dashGo("roles")}
                           >
                             <Icon name="send" size={13} /> View & Apply
                           </button>
@@ -260,7 +248,7 @@ export function JobSeekerApps() {
                               onClick={() =>
                                 handleWithdraw(
                                   app.id,
-                                  activeTab === "internships" ? "internship" : "job"
+                                  "job"
                                 )
                               }
                             >

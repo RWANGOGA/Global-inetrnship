@@ -142,11 +142,7 @@ def apply_to_job(
             )
         )
     )
-    # Keep the posting's applicant counter in step (it stayed at 0 before).
-    job.applicants = (job.applicants or 0) + 1
-    session.commit()
-
-    # Increment applicant count
+    # Keep the posting's applicant counter in step (it was incremented twice).
     job.applicants = (job.applicants or 0) + 1
     session.commit()
 
@@ -157,7 +153,7 @@ def apply_to_job(
             kind="application",
             title=f"Application sent: {job.title}",
             body="Your application is in. We will tell you when the employer moves it forward.",
-            link="/#dashboard-jobseeker-apps",
+            link="/#dashboard-student-apps" if current_user.role == "student" else "/#dashboard-jobseeker-apps",
             dedupe_key=f"job-applied:{application.id}",
         )
         employers = session.query(UserORM).filter_by(org_id=job.org_id, role="employer").all()

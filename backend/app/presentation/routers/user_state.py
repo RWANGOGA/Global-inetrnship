@@ -370,8 +370,10 @@ def get_resume(
     current_user: User = Depends(get_current_user),
     service: ResumeService = Depends(get_resume_service),
 ) -> ResumeRead:
-    if current_user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students have resumes")
+    # Job seekers and alumni attach a CV to job applications too; this used to
+    # be students only, so their CV upload was silently dropped.
+    if current_user.role not in ("student", "jobseeker", "alumni"):
+        raise HTTPException(status_code=403, detail="Only candidate accounts have a CV")
     resume = service.get(current_user.id)
     if resume is None:
         raise HTTPException(status_code=404, detail="Resume not found")
@@ -384,8 +386,10 @@ async def upload_resume(
     current_user: User = Depends(get_current_user),
     service: ResumeService = Depends(get_resume_service),
 ) -> ResumeRead:
-    if current_user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students have resumes")
+    # Job seekers and alumni attach a CV to job applications too; this used to
+    # be students only, so their CV upload was silently dropped.
+    if current_user.role not in ("student", "jobseeker", "alumni"):
+        raise HTTPException(status_code=403, detail="Only candidate accounts have a CV")
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Resume file is empty")

@@ -4,14 +4,16 @@ import React, { useEffect, useState } from "react";
 import { useApp } from "../../../context/AppContext";
 import {
   ApiError,
-  fetchJobApplications,
+  fetchJobs,
+  fetchMyJobApplications,
   isApiEnabled,
 } from "../../../lib/api";
-import { ApplicationDto } from "../../../types";
+import { Job, JobApplicationDto } from "../../../types";
 
 export function JobSeekerOverview() {
   const { session, dashGo } = useApp();
-  const [applications, setApplications] = useState<ApplicationDto[]>([]);
+  const [applications, setApplications] = useState<JobApplicationDto[]>([]);
+  const [jobMap, setJobMap] = useState<Map<string, Job>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -20,9 +22,12 @@ export function JobSeekerOverview() {
       setLoading(false);
       return;
     }
-    fetchJobApplications()
-      .then((apps) => {
-        setApplications(apps);
+    // Job applications, not the student-only internship list (that call
+    // failed with 403, so the overview always showed zero).
+    Promise.all([fetchMyJobApplications(), fetchJobs().catch(() => [] as Job[])])
+      .then(([apps, jobs]) => {
+        setApplications(apps.items);
+        setJobMap(new Map(jobs.map((j) => [j.id, j])));
         setLoading(false);
       })
       .catch((cause) => {
@@ -63,11 +68,11 @@ export function JobSeekerOverview() {
         </div>
         <div className="kpi">
           <b>{(applications || []).filter((a) => a.status === "Accepted").length}</b>
-          <span className="lbl">interviews</span>
+          <span className="lbl">accepted</span>
         </div>
         <div className="kpi">
-          <b>{session ? "82%" : "—"}</b>
-          <span className="lbl">record complete</span>
+          <b>{jobMap.size ? Array.from(jobMap.values()).filter((j) => j.status === "Open").length : "—"}</b>
+          <span className="lbl">open roles to browse</span>
         </div>
       </div>
       <div className="panel">
@@ -97,11 +102,11 @@ export function JobSeekerOverview() {
                 (applications || []).map((app) => (
                   <tr key={app.id}>
                     <td className="who">
-                      <b>{app.placement_id}</b>
-                      <span>Full time</span>
+                      <b>{jobMap.get(app.job_id)?.title || "Job no longer listed"}</b>
+                      <span>{jobMap.get(app.job_id)?.employmentType || "Job"}</span>
                     </td>
-                    <td>Employer</td>
-                    <td className="num">{app.created_at}</td>
+                    <td>{jobMap.get(app.job_id)?.orgName || "—"}</td>
+                    <td className="num">{(app.created_at || "").split("T")[0]}</td>
                     <td>
                       <span className="tg gold">{app.status}</span>
                     </td>

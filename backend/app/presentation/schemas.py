@@ -589,6 +589,7 @@ class ApplicantDetailRead(BaseModel):
     # Application info
     application_id: str
     application_type: str  # "internship" | "job"
+    has_resume: bool = False  # a CV file the employer can download
     status: str
     statement: str
     cover_letter: str = ""
