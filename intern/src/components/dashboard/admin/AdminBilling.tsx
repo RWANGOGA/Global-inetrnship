@@ -6,6 +6,7 @@ import type { InvoiceResponse, TransactionResponse } from "../../../lib/api";
 import {
   fetchAdminInvoices,
   fetchAdminPayerProfile,
+  voidInvoiceAdmin,
   fetchAdminPayers,
   fetchAdminRevenue,
   fetchAdminTransactions,
@@ -15,6 +16,37 @@ import {
 import { Icon } from "../../icons/Icons";
 import { BillingStatusBanner } from "../common/BillingStatusBanner";
 import billingStyles from "../common/Billing.module.css";
+
+/** Cancel an unpaid invoice (e.g. waive an overage). The reason is logged and sent to the payer. */
+function VoidInvoiceForm({ invoice, onDone }: { invoice: InvoiceResponse; onDone: (ok: boolean, message: string) => void }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit() {
+    if (!reason.trim()) { setError("Give a reason — it is logged and sent to the payer."); return; }
+    setBusy(true); setError("");
+    try {
+      await voidInvoiceAdmin(invoice.id, reason.trim());
+      onDone(true, `Invoice ${invoice.invoice_number} cancelled.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not cancel the invoice.");
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="tstack" style={{ gap: "8px", borderTop: "1px solid var(--rule)", paddingTop: "12px" }}>
+      <span className="lbl">Cancel this unpaid invoice</span>
+      <div className="field">
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={2}
+          placeholder="Why — e.g. overage waived after a system outage" style={{ height: "auto", padding: "8px 12px" }} />
+      </div>
+      {error && <div className="tnote err">{error}</div>}
+      <div className="trow" style={{ justifyContent: "flex-end" }}>
+        <button type="button" className="btn btn-sm btn-red" onClick={submit} disabled={busy}>{busy ? "Cancelling…" : "Cancel invoice"}</button>
+      </div>
+    </div>
+  );
+}
 
 const MOCK_INVOICES: InvoiceResponse[] = [
   { id: "inv_1", org_id: "org_1", subscription_id: "sub_1", amount_cents: 3000, currency: "USD", status: "paid", invoice_number: "INV-2026-001", description: "Pro Plan - Monthly", line_items: [{ description: "Pro Plan - Monthly", quantity: 1, unit_amount_cents: 3000 }], metadata: {}, due_date: "2026-01-15", paid_at: "2026-01-10", payment_gateway: "stripe", gateway_invoice_id: "inv_stripe_1", gateway_payment_intent_id: "pi_1", created_at: "2026-01-01", updated_at: "2026-01-10" },
@@ -379,6 +411,13 @@ export function AdminBilling() {
             </div>
           ))}
         </div>
+        {inv.status === "open" && isApiEnabled && (
+          <VoidInvoiceForm invoice={inv} onDone={(ok, message) => {
+            closeModal();
+            toast(message);
+            if (ok) void loadData();
+          }} />
+        )}
       </div>,
       null
     );
@@ -586,7 +625,7 @@ export function AdminBilling() {
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontSize: "12px" }}>{formatDate(inv.created_at)}</td>
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontSize: "12px" }}>{formatDate(inv.due_date)}</td>
                       <td style={{ padding: "10px 12px", fontWeight: 600, color: "var(--ink)", fontSize: "12px" }}>{formatCents(inv.amount_cents)}</td>
-                      <td style={{ padding: "10px 12px" }}><span className={`tg ${inv.status === "paid" ? "green" : inv.status === "open" ? "blue" : "red"}`}>{inv.status}</span></td>
+                      <td style={{ padding: "10px 12px" }}><span className={`tg ${inv.status === "paid" ? "green" : inv.status === "open" ? "gold" : ""}`}>{inv.status === "void" ? "cancelled" : inv.status === "open" ? "unpaid" : inv.status}</span></td>
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontSize: "12px" }}>{inv.payment_gateway || "—"}</td>
                     </tr>
                   ))}
@@ -642,7 +681,10 @@ export function AdminBilling() {
                       >
                         {txn.gateway_transaction_id?.slice(0, 12) || "—"}
                       </td>
-                      <td style={{ padding: "10px 12px" }}><span className={`tg ${txn.status === "succeeded" ? "blue" : ""}`} style={{ fontSize: "10px" }}>{txn.status}</span></td>
+                      <td style={{ padding: "10px 12px" }}>
+                        <span className={`tg ${txn.status === "succeeded" ? "green" : txn.status === "failed" ? "red" : ""}`} style={{ fontSize: "10px" }}>{txn.status}</span>
+                        {(txn as any).metadata?.needs_refund && <span className="tg red" style={{ fontSize: "10px", marginLeft: "4px" }} title="Money arrived for a cancelled invoice">Refund due</span>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

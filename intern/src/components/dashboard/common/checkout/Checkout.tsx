@@ -14,6 +14,7 @@ import {
   type CheckoutPreviewResponse,
   type PaymentMethodResponse,
 } from "../../../../lib/api";
+import { rememberPendingPayment } from "../../../../lib/pendingPayment";
 import { OrderSummary } from "./OrderSummary";
 import { PaymentMethodPicker } from "./PaymentMethodPicker";
 import { OrderConfirmation } from "./OrderConfirmation";
@@ -196,7 +197,7 @@ export function Checkout({
     setHostedPlacing(true);
     setError(null);
     try {
-      const { session } = await startEmployerSubscriptionSession({
+      const { session, invoice } = await startEmployerSubscriptionSession({
         plan: "Pro",
         billing_cycle: cycle,
         billing_email: billingEmail,
@@ -207,6 +208,7 @@ export function Checkout({
       if (!session?.hosted_url) {
         throw new Error("The payment provider did not return a checkout link.");
       }
+      rememberPendingPayment(invoice.id, "employer");
       window.location.assign(session.hosted_url);
     } catch (err) {
       setError(

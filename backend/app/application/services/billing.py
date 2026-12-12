@@ -132,10 +132,13 @@ class BillingService:
         # Count active/open placements for this org
         if session:
             from app.infrastructure.orm import PlacementORM
+            # Postings awaiting review count too: before, a Free organisation
+            # could submit any number while the first three were pending and
+            # have them all approved past the limit.
             current = session.query(PlacementORM).filter(
                 PlacementORM.org_id == org_id,
                 PlacementORM.status.in_(["Open", "Closing"]),
-                PlacementORM.review_status == "approved"
+                PlacementORM.review_status.in_(["approved", "pending_review"]),
             ).count()
         else:
             # Fallback for tests without session
@@ -150,6 +153,59 @@ class BillingService:
                 f"Free plan allows {limit} placements. Upgrade to Pro for unlimited."
                 if not allowed else None
             )
+        }
+
+    RENEWAL_WINDOW_DAYS = 7
+
+    def _paid_period_start(self, org_id: str, plan: str, billing_cycle: str) -> datetime:
+        """When a new paid period for ``plan`` should start, or refuse a double charge.
+
+        Buying the plan you already have used to charge again and restart the
+        period from today, throwing away the paid remainder. Now: refused while
+        more than a week is left; inside that window it renews from the current
+        end date, so no paid day is lost. Switching plan or cycle starts now.
+        """
+        now = datetime.utcnow()
+        current = self._subscriptions.get(org_id)
+        if not current.is_premium or current.plan != plan or (current.billing or "monthly") != billing_cycle:
+            return now
+        end = current.period_end
+        if end is None:
+            raise ValueError(f"{plan} is already active")
+        if end - now > timedelta(days=self.RENEWAL_WINDOW_DAYS):
+            raise ValueError(
+                f"{plan} is already active until {end.date().isoformat()}. "
+                f"You can renew in the last {self.RENEWAL_WINDOW_DAYS} days of the period."
+            )
+        return max(now, end)
+
+    def _schedule_downgrade(self, org_id: str) -> Optional[Subscription]:
+        """Choosing Free while a paid period is running ends it at period end."""
+        current = self._subscriptions.get(org_id)
+        if current.is_premium:
+            return self.cancel_subscription(org_id)
+        return None
+
+    def check_job_limit(self, org_id: str, session: Session = None, subscription: Subscription = None) -> dict:
+        """Same allowance for job postings. Jobs had no limit at all on Free."""
+        sub = subscription or self.get_subscription(org_id)
+        effective_plan = sub.plan if sub.is_premium else "Free"
+        limit = self.PLACEMENT_LIMITS.get(effective_plan, 3)
+        session = session or self._session
+        current = 0
+        if session:
+            from app.infrastructure.orm import JobORM
+            current = session.query(JobORM).filter(
+                JobORM.org_id == org_id,
+                JobORM.status.in_(["Open", "Closing"]),
+                JobORM.review_status.in_(["approved", "pending_review"]),
+            ).count()
+        allowed = limit == -1 or current < limit
+        return {
+            "allowed": allowed,
+            "current": current,
+            "limit": limit,
+            "reason": None if allowed else f"Free plan allows {limit} open jobs. Upgrade to Pro for unlimited.",
         }
 
     def create_subscription(
@@ -189,8 +245,12 @@ class BillingService:
                     raise ValueError("Select a valid saved payment method for this organisation")
 
             # Free plan: no gateway customer, no invoice, no payment — just a
-            # local Free subscription record.
+            # local Free subscription record. A running paid period is not
+            # thrown away: it is cancelled at period end instead.
             if plan == "Free":
+                scheduled = self._schedule_downgrade(org_id)
+                if scheduled is not None:
+                    return scheduled
                 now = datetime.utcnow()
                 subscription = Subscription(
                     org_id=org_id,
@@ -210,6 +270,7 @@ class BillingService:
 
             if not payment_method_id:
                 raise ValueError("A saved payment method is required for a paid subscription")
+            period_start = self._paid_period_start(org_id, plan, billing_cycle)
             gateway = self._gateways.get(payment_gateway)
             self._validate_gateway(gateway, org.currency if hasattr(org, 'currency') else "USD")
 
@@ -225,9 +286,10 @@ class BillingService:
             #    payment method is required) has succeeded. Otherwise the
             #    invoice stays open and the subscription stays past_due so we
             #    never hand out Pro for free.
-            now = datetime.utcnow()
+            now = period_start
             period = Period.for_cycle(now, billing_cycle)
             period_end = period.end
+            previous = self._subscriptions.get(org_id)
             subscription = Subscription(
                 org_id=org_id,
                 plan=plan,
@@ -254,6 +316,10 @@ class BillingService:
                 self._events.publish(
                     SubscriptionActivated(org_id=org_id, plan=plan)
                 )
+            elif previous.is_premium:
+                # A failed early renewal must not cut off the period already paid for.
+                self._subscriptions.save(previous)
+                return previous
 
             return subscription
 
@@ -386,7 +452,7 @@ class BillingService:
     def cancel_subscription(self, org_id: str) -> Subscription:
         """Cancel subscription at period end (does not immediately downgrade)."""
         subscription = self._subscriptions.get(org_id)
-        if subscription.plan == "Free":
+        if subscription.plan == "Free" or subscription.is_expired:
             return subscription
 
         with self._transaction():
@@ -420,6 +486,10 @@ class BillingService:
             return subscription
         if not subscription.cancel_at_period_end:
             return subscription
+        if subscription.is_expired:
+            raise ValueError("This plan has already ended. Subscribe again to continue.")
+        if subscription.status not in ("active", "trialing"):
+            raise ValueError("Pay the open invoice before resuming this plan.")
 
         with self._transaction():
             gateway = self._gateways.get(subscription.payment_gateway)
@@ -432,7 +502,7 @@ class BillingService:
                 billing=subscription.billing,
                 seats=subscription.seats,
                 since=subscription.since,
-                status="active",
+                status=subscription.status,
                 current_period_start=subscription.current_period_start,
                 current_period_end=subscription.current_period_end,
                 cancel_at_period_end=False,
@@ -493,15 +563,17 @@ class BillingService:
         invoice = self._invoices.get(invoice_id)
         if transaction.status == "succeeded" and invoice and invoice.org_id:
             subscription = self._subscriptions.get(invoice.org_id)
-            if subscription.status == "past_due":
+            if subscription.status == "past_due" and not subscription.is_expired:
                 self._subscriptions.save(replace(subscription, status="active"))
         return transaction
 
     def void_invoice(self, invoice_id: str) -> Invoice:
         """Void an invoice (admin only)."""
         invoice = self._invoices.get(invoice_id)
-        if invoice.status == "paid":
-            raise ValueError("Cannot void paid invoice")
+        if invoice is None:
+            raise LookupError("Invoice not found")
+        if invoice.status != "open":
+            raise ValueError(f"Only open invoices can be voided (this one is {invoice.status})")
         
         invoice = replace(invoice, status="void")
         self._invoices.save(invoice)
@@ -624,6 +696,19 @@ class BillingService:
             "cancel_at_period_end": bool(active and subscription.cancel_at_period_end),
         }
 
+    def _student_plus_blocks_purchase(self, user_id: str) -> None:
+        """Student Plus can be bought again only in the last week of a period."""
+        plan = self.get_student_plan(user_id)
+        if plan["plan"] != "Student Plus":
+            return
+        end = plan["current_period_end"]
+        if end and datetime.fromisoformat(end) - datetime.utcnow() <= timedelta(days=self.RENEWAL_WINDOW_DAYS):
+            return
+        raise ValueError(
+            "Student Plus is already active"
+            + (f" until {end[:10]}. You can renew in the last {self.RENEWAL_WINDOW_DAYS} days." if end else ".")
+        )
+
     def checkout_student_plan(
         self,
         user_id: str,
@@ -664,8 +749,7 @@ class BillingService:
                 "transaction": existing,
             }
 
-        if self.get_student_plan(user_id)["plan"] == "Student Plus":
-            raise ValueError("Student Plus is already active")
+        self._student_plus_blocks_purchase(user_id)
 
         invoice = next(
             (
@@ -754,8 +838,7 @@ class BillingService:
             raise ValueError("Live checkout is not configured")
         if self._session is None:
             raise ValueError("Student subscription storage is not configured")
-        if self.get_student_plan(user_id)["plan"] == "Student Plus":
-            raise ValueError("Student Plus is already active")
+        self._student_plus_blocks_purchase(user_id)
 
         key = f"student-plus-{user_id}-{idempotency_key}"
         invoice = next(
@@ -824,13 +907,7 @@ class BillingService:
         if self._session is None:
             raise ValueError("Subscription storage is not configured")
 
-        current = self.get_subscription(org_id)
-        if (
-            current.is_premium
-            and current.plan == plan
-            and current.billing == billing_cycle
-        ):
-            raise ValueError(f"{plan} is already active")
+        self._paid_period_start(org_id, plan, billing_cycle)  # refuses a double charge
 
         key = f"subscription-{org_id}-{idempotency_key}"
         invoice = next(
@@ -893,12 +970,18 @@ class BillingService:
         if subscription is None:
             subscription = SubscriptionORM(org_id=invoice.org_id)
 
+        # A renewal paid before the period ends continues from the current end
+        # date instead of restarting today (which silently dropped paid days).
+        current = self._subscriptions.get(invoice.org_id)
+        start = now
+        if current.is_premium and current.plan == plan and (current.billing or "monthly") == billing_cycle and current.period_end:
+            start = max(now, current.period_end)
         subscription.plan = plan
         subscription.billing = billing_cycle
         subscription.status = "active"
-        subscription.since = now.date().isoformat()
-        subscription.current_period_start = now
-        subscription.current_period_end = now + (
+        subscription.since = subscription.since if start != now and subscription.since else now.date().isoformat()
+        subscription.current_period_start = start
+        subscription.current_period_end = start + (
             timedelta(days=365) if billing_cycle == "annual" else timedelta(days=30)
         )
         subscription.cancel_at_period_end = False
@@ -955,13 +1038,21 @@ class BillingService:
         )
         now = datetime.utcnow()
         subscription = self._student_subscription_row(user_id)
+        start = now
+        if (
+            subscription is not None
+            and subscription.status == "active"
+            and subscription.current_period_end
+            and subscription.current_period_end > now
+        ):
+            start = subscription.current_period_end  # renewal keeps the paid remainder
         if subscription is None:
             subscription = StudentSubscriptionORM(user_id=user_id)
         subscription.plan = "Student Plus"
         subscription.billing_cycle = "monthly"
         subscription.status = "active"
-        subscription.current_period_start = now
-        subscription.current_period_end = now + timedelta(days=30)
+        subscription.current_period_start = start
+        subscription.current_period_end = start + timedelta(days=30)
         subscription.cancel_at_period_end = False
         subscription.payment_gateway = gateway_id
         subscription.gateway_customer_id = customer.id
@@ -989,7 +1080,12 @@ class BillingService:
             }
 
         invoices = self.list_student_invoices(user_id)
-        overage_invoices = [inv for inv in invoices if inv.invoice_metadata.get("type") == "student_overage"]
+        # Only an unpaid overage invoice blocks. Paid ones used to count too, so a
+        # student who paid was blocked for the rest of the month.
+        overage_invoices = [
+            inv for inv in invoices
+            if inv.status == "open" and inv.invoice_metadata.get("type") == "student_overage"
+        ]
 
         if overage_invoices:
             unpaid = overage_invoices[0]
@@ -1245,8 +1341,17 @@ class BillingService:
                     "replayed": True,
                 }
 
-        # Free plan: no gateway customer, no invoice, no payment.
+        # Free plan: no gateway customer, no invoice, no payment. A running
+        # paid period is cancelled at its end rather than thrown away.
         if plan == "Free":
+            scheduled = self._schedule_downgrade(org_id)
+            if scheduled is not None:
+                return {
+                    "subscription": self._subscription_to_dict(scheduled),
+                    "invoice": None,
+                    "transaction": None,
+                    "replayed": False,
+                }
             now = datetime.utcnow()
             subscription = Subscription(
                 org_id=org_id,
@@ -1269,6 +1374,8 @@ class BillingService:
                 "replayed": False,
             }
 
+        period_start = self._paid_period_start(org_id, plan, billing_cycle)
+        previous = self._subscriptions.get(org_id)
         customer = gateway.get_or_create_customer(org_id)
         price_id = self._plan_to_price_id(plan, billing_cycle)
         gateway.create_subscription(customer.id, price_id)
@@ -1284,7 +1391,7 @@ class BillingService:
             address = str(details.get("billing_address", "")).strip()
             organisation.billing_address = {"formatted": address} if address else {}
 
-        now = datetime.utcnow()
+        now = period_start
         period_end = now + timedelta(days=30 if billing_cycle == "monthly" else 365)
 
         line_items = [{
@@ -1320,6 +1427,10 @@ class BillingService:
         if transaction and transaction.status == "succeeded":
             subscription = replace(subscription, status="active")
             self._subscriptions.save(subscription)
+        elif previous.is_premium:
+            # A failed early renewal keeps the period already paid for.
+            self._subscriptions.save(previous)
+            subscription = previous
 
         return {
             "subscription": self._subscription_to_dict(subscription),
@@ -1337,7 +1448,7 @@ class BillingService:
             "billing_cycle": subscription.billing,
             "seats": subscription.seats,
             "since": subscription.since,
-            "status": subscription.status,
+            "status": subscription.effective_status,
             "current_period_start": subscription.current_period_start,
             "current_period_end": subscription.current_period_end,
             "cancel_at_period_end": subscription.cancel_at_period_end,
@@ -1425,14 +1536,47 @@ class BillingService:
         if invoice.status == "paid":
             return
 
-        # Never trust a provider amount that disagrees with the server invoice.
+        # Never trust a provider amount or currency that disagrees with the
+        # server invoice. Flutterwave always reports the amount, so a callback
+        # without one is refused rather than taken on faith.
         reported_amount = data.get("amount_cents")
+        if reported_amount is None and gateway_id == "flutterwave":
+            raise ValueError("Webhook amount is missing")
         if reported_amount is not None:
             try:
                 if int(reported_amount) != int(invoice.amount_cents):
                     raise ValueError("Webhook amount does not match the invoice")
             except (TypeError, ValueError) as exc:
                 raise ValueError("Webhook amount does not match the invoice") from exc
+        reported_currency = data.get("currency")
+        if reported_currency and str(reported_currency).upper() != str(invoice.currency).upper():
+            raise ValueError("Webhook currency does not match the invoice")
+
+        # Money arrived for an invoice the office already voided: record it for
+        # a refund, but grant nothing.
+        if invoice.status != "open":
+            late_key = f"inv_{invoice.id}_late_{gw_payment_id}"
+            if self._transactions.find_by_idempotency_key(late_key):
+                return
+            self._transactions.save(Transaction(
+                id=f"txn_{uuid4().hex[:12]}",
+                org_id=invoice.org_id,
+                user_id=invoice.user_id,
+                invoice_id=invoice.id,
+                subscription_id=invoice.subscription_id,
+                amount_cents=invoice.amount_cents,
+                currency=invoice.currency,
+                type="payment",
+                status="succeeded",
+                payment_gateway=gateway_id,
+                gateway_transaction_id=gw_payment_id,
+                gateway_response=event.raw_data,
+                idempotency_key=late_key,
+                description=f"Payment received for {invoice.status} invoice {invoice.invoice_number} — refund due",
+                transaction_metadata={"needs_refund": True, "invoice_status": invoice.status},
+                processed_at=datetime.utcnow(),
+            ))
+            return
 
         invoice = replace(
             invoice,
@@ -1472,7 +1616,6 @@ class BillingService:
         if (
             invoice.invoice_metadata.get("type") == "student_subscription"
             and invoice.user_id
-            and self.get_student_plan(invoice.user_id)["plan"] != "Student Plus"
         ):
             self._activate_student_subscription(
                 invoice.user_id, invoice, transaction, invoice.payment_gateway or gateway_id

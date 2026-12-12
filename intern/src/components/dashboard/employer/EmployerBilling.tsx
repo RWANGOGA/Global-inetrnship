@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import { useApp } from "../../../context/AppContext";
 import { Icon } from "../../icons/Icons";
 import { Checkout } from "../common/checkout/Checkout";
@@ -20,6 +20,7 @@ import {
   type GatewayOption,
   type EmployerBillingUsage,
 } from "../../../lib/api";
+import { usePendingPaymentWatcher } from "../../../lib/pendingPayment";
 
 const PLAN_PRICES: Record<string, { monthly: number; annual: number; limit: number }> = {
   Free: { monthly: 0, annual: 0, limit: 3 },
@@ -101,6 +102,16 @@ export function EmployerBilling() {
     setLoading(false);
   };
 
+  // Back from Flutterwave: ask the server whether the payment landed.
+  const onPaymentResult = useCallback((outcome: "paid" | "pending" | "failed") => {
+    if (outcome === "paid") toast("Payment received — your plan is up to date.");
+    else if (outcome === "pending") toast("Payment is still being confirmed by Flutterwave. This page updates once it lands.");
+    else toast("That invoice was cancelled, so the payment was not applied. Contact the placement office for a refund.");
+    void loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  usePendingPaymentWatcher("employer", isApiEnabled, onPaymentResult);
+
   const handleUpgrade = (billingCycle: "monthly" | "annual") => {
     setCheckoutCycle(billingCycle);
     setCheckoutOpen(true);
@@ -139,6 +150,15 @@ export function EmployerBilling() {
   const remainingPlacements = placementUsage?.remaining_placements
     ?? (placementLimit === -1 ? null : Math.max(0, placementLimit - currentPlacements));
   const overdue = invoices.some((inv) => inv.status === "open" && inv.due_date && new Date(inv.due_date) < new Date());
+  // Only the organisation's owner or admins may spend money; others see a read-only page.
+  const canManage = placementUsage?.can_manage !== false;
+  const openInvoice = invoices.find((invoice) => invoice.status === "open");
+  const periodEnd = subscription?.current_period_end ? new Date(subscription.current_period_end) : null;
+  const daysLeft = periodEnd ? Math.ceil((periodEnd.getTime() - Date.now()) / 86400000) : null;
+  const canRenew = subPlan === "Pro" && subStatus === "active" && daysLeft !== null && daysLeft <= 7;
+  const statusTone = subStatus === "active" ? "green" : subStatus === "past_due" || subStatus === "expired" ? "gold" : "";
+  const jobLimit = placementUsage?.job_limit ?? placementLimit;
+  const currentJobs = placementUsage?.current_jobs ?? 0;
 
   if (loading) {
     return <div className="dpane-h" style={{ padding: "24px", textAlign: "center" }}><p style={{ fontWeight: 600, color: "var(--ink)" }}>Loading billing…</p></div>;
@@ -172,15 +192,30 @@ export function EmployerBilling() {
         plan={subPlan}
         status={subStatus}
         overdue={overdue}
-        onUpgrade={() => {
-          const openInvoice = invoices.find((invoice) => invoice.status === "open");
+        onUpgrade={canManage ? () => {
           if (openInvoice) {
             handlePayInvoice(openInvoice);
           } else {
-            handleUpgrade("monthly");
+            handleUpgrade(subBilling === "annual" ? "annual" : "monthly");
           }
-        }}
+        } : undefined}
       />
+
+      {!canManage && (
+        <div className="tnote" style={{ marginBottom: "16px" }}>
+          You can see your organisation&apos;s plan and invoices. Only the owner or an admin can upgrade, pay or cancel.
+        </div>
+      )}
+      {subStatus === "past_due" && openInvoice && (
+        <div className="tnote warn" style={{ marginBottom: "16px" }}>
+          Your {subPlan} plan is waiting for payment of invoice {openInvoice.invoice_number}. Paid features switch on as soon as it is paid.
+        </div>
+      )}
+      {subStatus === "expired" && (
+        <div className="tnote warn" style={{ marginBottom: "16px" }}>
+          Your {subPlan} period ended{periodEnd ? ` on ${periodEnd.toLocaleDateString()}` : ""}. Free limits apply until you renew; nothing was deleted.
+        </div>
+      )}
 
       {/* Current plan */}
       <div className="panel" style={{ marginBottom: "20px", overflow: "hidden" }}>
@@ -190,7 +225,7 @@ export function EmployerBilling() {
             <div style={{ minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px", flexWrap: "wrap" }}>
                 <h3 className={billingStyles.employerPlanTitle}>{subPlan}</h3>
-                <span className={`tg blue`} style={{ fontSize: "10px", padding: "3px 8px", fontWeight: 700 }}>{subStatus}</span>
+                <span className={`tg ${statusTone}`} style={{ fontSize: "10px", padding: "3px 8px", fontWeight: 700 }}>{subStatus === "past_due" ? "payment due" : subStatus}</span>
               </div>
               <p style={{ color: "var(--ink-2)", margin: "0 0 12px", fontSize: "12px", fontWeight: 500 }}>{subPlan === "Free" ? "Free tier — 3 placement limit" : subPlan === "Pro" ? `Pro — ${subBilling} billing · $${subBilling === "monthly" ? "30" : "300"}/${subBilling === "monthly" ? "mo" : "yr"}` : "Enterprise — custom pricing"}</p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", fontSize: "12px", color: "var(--ink-2)", fontWeight: 500 }}>
@@ -200,15 +235,23 @@ export function EmployerBilling() {
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: 0 }}>
-              {subPlan === "Free" ? (
+              {!canManage ? (
+                <p className={billingStyles.employerNote}>Ask your organisation&apos;s owner or an admin to change the plan.</p>
+              ) : subPlan === "Free" || subStatus === "expired" ? (
                 <>
-                  <button className="btn btn-sm btn-blue" onClick={() => handleUpgrade("monthly")} style={{ width: "100%", fontWeight: 700, fontSize: "11.5px" }}>Upgrade to Pro — $30/mo</button>
-                  <button className="btn btn-sm btn-ghost" onClick={() => handleUpgrade("annual")} style={{ width: "100%", fontWeight: 700, fontSize: "11.5px" }}>Upgrade to Pro — $300/yr (save 17%)</button>
+                  <button className="btn btn-sm btn-blue" onClick={() => handleUpgrade("monthly")} style={{ width: "100%", fontWeight: 700, fontSize: "11.5px" }}>{subStatus === "expired" ? "Renew" : "Upgrade to"} Pro — $30/mo</button>
+                  <button className="btn btn-sm btn-ghost" onClick={() => handleUpgrade("annual")} style={{ width: "100%", fontWeight: 700, fontSize: "11.5px" }}>{subStatus === "expired" ? "Renew" : "Upgrade to"} Pro — $300/yr (save 17%)</button>
                 </>
               ) : subPlan === "Pro" ? (
                 <>
+                  {subStatus === "past_due" && openInvoice && (
+                    <button className="btn btn-sm btn-blue" onClick={() => handlePayInvoice(openInvoice)} style={{ width: "100%", fontWeight: 700, fontSize: "11.5px" }}>Pay invoice to activate</button>
+                  )}
+                  {canRenew && !subscription?.cancel_at_period_end && (
+                    <button className="btn btn-sm btn-blue" onClick={() => handleUpgrade(subBilling === "annual" ? "annual" : "monthly")} style={{ width: "100%", fontWeight: 700, fontSize: "11.5px" }}>Renew now — {daysLeft} day{daysLeft === 1 ? "" : "s"} left</button>
+                  )}
                   {subscription?.cancel_at_period_end ? (
-                    <button className="btn btn-sm btn-blue" onClick={handleResume} disabled={resuming} style={{ width: "100%", fontWeight: 700, fontSize: "11.5px" }}>{resuming ? "Resuming…" : "Resume subscription"}</button>
+                    <button className="btn btn-sm btn-blue" onClick={handleResume} disabled={resuming || subStatus !== "active"} style={{ width: "100%", fontWeight: 700, fontSize: "11.5px" }}>{resuming ? "Resuming…" : "Resume subscription"}</button>
                   ) : (
                     <button className="btn btn-sm btn-ghost" onClick={handleCancel} disabled={subStatus === "cancelled" || canceling} style={{ width: "100%", fontWeight: 700, fontSize: "11.5px" }}>{canceling ? "Cancelling…" : "Cancel at period end"}</button>
                   )}
@@ -228,7 +271,7 @@ export function EmployerBilling() {
         <div className="pb" style={{ padding: "16px 20px 20px" }}>
           <div className={billingStyles.employerMetricGrid}>
             <div className={billingStyles.employerMetric} style={{ background: "var(--blue-tint)" }}>
-              <div className={billingStyles.employerMetricLabel}>Active placements</div>
+              <div className={billingStyles.employerMetricLabel}>Internships (open or in review)</div>
               <div className={billingStyles.employerMetricValue} style={{ color: "var(--blue)" }}>{currentPlacements}</div>
             </div>
             <div className={billingStyles.employerMetric} style={{ background: subPlan === "Free" ? "var(--blue-tint)" : "var(--green-tint)" }}>
@@ -239,11 +282,15 @@ export function EmployerBilling() {
               <div className={billingStyles.employerMetricLabel}>Remaining</div>
               <div className={billingStyles.employerMetricValue} style={{ color: placementLimit === -1 ? "var(--green)" : "var(--ink)" }}>{remainingPlacements === null ? "∞" : remainingPlacements}</div>
             </div>
+            <div className={billingStyles.employerMetric} style={{ background: "var(--blue-tint)" }}>
+              <div className={billingStyles.employerMetricLabel}>Jobs (open or in review)</div>
+              <div className={billingStyles.employerMetricValue} style={{ color: "var(--blue)" }}>{currentJobs}<span style={{ fontSize: "14px", color: "var(--muted)" }}> / {jobLimit === -1 ? "∞" : jobLimit}</span></div>
+            </div>
           </div>
-          {subPlan === "Free" && (
+          {(subPlan === "Free" || subStatus === "expired") && (
             <div className={billingStyles.employerUpsell}>
-              <p style={{ margin: "0 0 6px", fontSize: "12px", color: "var(--blue)", fontWeight: 700 }}><strong>Free plan limit: 3 placements</strong></p>
-              <button className="btn btn-sm btn-blue" onClick={() => handleUpgrade("monthly")} style={{ fontWeight: 700, fontSize: "11.5px" }}>Upgrade to Pro for unlimited placements</button>
+              <p style={{ margin: "0 0 6px", fontSize: "12px", color: "var(--blue)", fontWeight: 700 }}><strong>Free plan: 3 internships and 3 jobs open or in review at a time</strong></p>
+              {canManage && <button className="btn btn-sm btn-blue" onClick={() => handleUpgrade("monthly")} style={{ fontWeight: 700, fontSize: "11.5px" }}>Upgrade to Pro for unlimited postings</button>}
             </div>
           )}
         </div>
@@ -290,8 +337,8 @@ export function EmployerBilling() {
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontWeight: 500, fontSize: "12px" }}>{formatDate(inv.created_at)}</td>
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontWeight: 500, fontSize: "12px" }}>{formatDate(inv.due_date)}</td>
                       <td style={{ padding: "10px 12px", fontWeight: 700, color: "var(--ink)", fontSize: "12px" }}>{formatCents(inv.amount_cents)}</td>
-                      <td style={{ padding: "10px 12px" }}><span className={`tg ${inv.status === "paid" ? "green" : inv.status === "open" ? "blue" : "red"}`} style={{ fontWeight: 700, fontSize: "10px" }}>{inv.status}</span></td>
-                      <td style={{ padding: "10px 12px" }}>{inv.status === "open" ? (<button className="btn btn-sm btn-blue" onClick={() => handlePayInvoice(inv)} style={{ padding: "5px 12px", fontWeight: 700, fontSize: "11.5px" }}>Pay now</button>) : (<span className="lbl blue" style={{ fontSize: "10px", fontWeight: 700 }}>Paid</span>)}</td>
+                      <td style={{ padding: "10px 12px" }}><span className={`tg ${inv.status === "paid" ? "green" : inv.status === "open" ? "gold" : ""}`} style={{ fontWeight: 700, fontSize: "10px" }}>{inv.status === "void" ? "cancelled" : inv.status === "open" ? "unpaid" : inv.status}</span></td>
+                      <td style={{ padding: "10px 12px" }}>{inv.status === "open" && canManage ? (<button className="btn btn-sm btn-blue" onClick={() => handlePayInvoice(inv)} style={{ padding: "5px 12px", fontWeight: 700, fontSize: "11.5px" }}>Pay now</button>) : (<span className="lbl" style={{ fontSize: "10px", fontWeight: 700 }}>{inv.status === "paid" ? "Paid" : inv.status === "void" ? "Cancelled" : inv.status === "open" ? "Awaiting owner" : inv.status}</span>)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -330,7 +377,7 @@ export function EmployerBilling() {
                       <td style={{ padding: "10px 12px", fontWeight: 700, color: "var(--ink)", fontSize: "12px" }}>{formatCents(txn.amount_cents)}</td>
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontWeight: 500, fontSize: "12px" }}>{txn.type}</td>
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontWeight: 500, fontSize: "12px" }}>{txn.payment_gateway}</td>
-                      <td style={{ padding: "10px 12px" }}><span className={`tg ${txn.status === "succeeded" ? "blue" : ""}`} style={{ fontSize: "10px", fontWeight: 700 }}>{txn.status}</span></td>
+                      <td style={{ padding: "10px 12px" }}><span className={`tg ${txn.status === "succeeded" ? "green" : txn.status === "failed" ? "red" : ""}`} style={{ fontSize: "10px", fontWeight: 700 }}>{txn.status}</span></td>
                     </tr>
                   ))}
                 </tbody>

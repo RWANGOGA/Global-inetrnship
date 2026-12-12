@@ -825,6 +825,28 @@ for photographed IDs, a certificate issuer) can be added as another `RegistryPro
 
 ---
 
+## Billing safeguards
+
+Rules the billing code enforces (regression tests in `backend/tests/integration/test_billing_loopholes.py`):
+
+| Rule | Why |
+|---|---|
+| Payments settle locally **only** in the sandbox (`ENVIRONMENT` development/test and Flutterwave not in live mode) | The student "pay invoice" shortcut used the always-succeeding simulator in production, so Student Plus and overage invoices could be paid for free |
+| Live invoices are paid on Flutterwave's hosted page and settled only by the signed webhook | Amount **and** currency must match the invoice; Flutterwave callbacks without an amount are refused |
+| Paid access ends when the paid period ends (`expired`) | One payment used to keep Pro forever, and "cancel at period end" never took effect |
+| Resume never re-activates an unpaid (`past_due`) or ended plan | Cancel → resume turned an unpaid plan into an active one |
+| Buying the plan you already have is refused; renewal opens in the last 7 days and continues from the current end date | Avoids double charges and lost paid days |
+| Choosing Free while a paid period runs cancels at period end | The paid remainder used to be thrown away |
+| Free plan: 3 internships **and** 3 jobs, open or awaiting review | Pending postings were not counted and jobs had no limit |
+| Students: one monthly allowance across internships **and** jobs | Job applications skipped the allowance; a paid overage invoice no longer blocks applying |
+| Only the organisation's owner or admins can subscribe, pay, cancel or change payment methods | Any recruiter or member could |
+| Admins can cancel (void) only unpaid invoices, with a reason that is logged and sent to the payer | Money paid against a cancelled invoice is recorded as *Refund due*, and grants nothing |
+
+Live checkout round trip: before redirecting to Flutterwave the app remembers the invoice; back on the
+billing page it asks the server (`GET /api/billing/payments/status`) whether the payment landed.
+
+---
+
 ## Deployment
 
 ### Backend (Render/Railway/Fly.io)
@@ -853,7 +875,7 @@ npm run export  # outputs to /out for GitHub Pages
 | `DATABASE_URL` | Yes | Neon/PostgreSQL connection string |
 | `SECRET_KEY` | Yes | JWT signing key (32+ chars) |
 | `NEXT_PUBLIC_API_BASE_URL` | Frontend | Backend URL (e.g. `https://api.example.com/api`) |
-| `ENVIRONMENT` | Optional | `production` / `test` / `development` |
+| `ENVIRONMENT` | **Yes in production** | `production` / `test` / `development`. Must be `production` on the live server: in `development`/`test` payments settle locally against simulated gateways (sandbox). |
 | `VERIFY_NIRA_URL` / `VERIFY_NIRA_KEY` | Optional | National ID registry for automatic document checks |
 | `VERIFY_UNIVERSITY_URL` / `VERIFY_UNIVERSITY_KEY` | Optional | University records API for transcripts and student IDs |
 
@@ -891,7 +913,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 310 tests passing (unit + integration), incl. `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 324 tests passing (unit + integration), incl. `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

@@ -113,6 +113,29 @@ def validate_runtime_config(settings: Settings | None = None) -> None:
     if problems:
         raise ConfigurationError("Invalid configuration: " + "; ".join(problems))
 
+    db = settings.database_url.lower()
+    remote_db = db.startswith("postgres") and not any(h in db for h in ("localhost", "127.0.0.1", "@db:", "@postgres:"))
+    if remote_db and billing_sandbox_enabled(settings):
+        import logging
+        logging.getLogger(__name__).warning(
+            "Billing sandbox is ON against a remote database (ENVIRONMENT=%s). Set ENVIRONMENT=production "
+            "in production, or simulated payments will grant paid plans.", settings.environment,
+        )
+
+
+def billing_sandbox_enabled(settings=None) -> bool:
+    """True when payments may settle locally against the simulated gateways.
+
+    Only development and test, and never once Flutterwave runs in live mode.
+    Every local "pay now" shortcut is behind this, so a production deploy
+    that forgot ENVIRONMENT=production still cannot hand out paid plans when
+    live keys are set. Production must set ENVIRONMENT=production.
+    """
+    s = settings or get_settings()
+    env = str(getattr(s, "environment", "development") or "development").lower()
+    mode = str(getattr(s, "flutterwave_mode", "test") or "test").lower()
+    return env in ("development", "test") and mode != "live"
+
 
 @lru_cache
 def get_settings() -> Settings:

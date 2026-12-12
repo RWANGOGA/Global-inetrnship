@@ -1,6 +1,18 @@
 """Billing bounded context: subscriptions, invoices, transactions, usage."""
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Optional
+
+
+def _as_datetime(value) -> Optional[datetime]:
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=None)
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        return None
 
 
 @dataclass(frozen=True)
@@ -26,8 +38,27 @@ class Subscription:
     gateway_subscription_id: Optional[str] = None
 
     @property
+    def period_end(self) -> Optional[datetime]:
+        return _as_datetime(self.current_period_end)
+
+    @property
+    def is_expired(self) -> bool:
+        """A paid plan whose paid period has run out (nothing renews it)."""
+        end = self.period_end
+        return self.plan != "Free" and end is not None and end <= datetime.utcnow()
+
+    @property
     def is_premium(self) -> bool:
-        return self.plan != "Free" and self.status in ("active", "trialing")
+        # Paid access lasts exactly as long as the paid period. Before this,
+        # one payment kept Pro forever and "cancel at period end" never ended.
+        return self.plan != "Free" and self.status in ("active", "trialing") and not self.is_expired
+
+    @property
+    def effective_status(self) -> str:
+        """Status to show and enforce: an ended paid period reads as expired."""
+        if self.is_expired and self.status in ("active", "trialing", "past_due"):
+            return "expired"
+        return self.status
 
 
 @dataclass(frozen=True)

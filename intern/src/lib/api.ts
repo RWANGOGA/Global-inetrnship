@@ -68,7 +68,13 @@ export class ApiError extends Error {
   status: number;
   detail: string | ApiErrorDetail;
   constructor(status: number, detail: string | ApiErrorDetail) {
-    super(typeof detail === "string" ? detail : JSON.stringify(detail));
+    // Structured details (limit errors etc.) carry a readable message or
+    // reason; showing the raw JSON to users was a bug.
+    super(
+      typeof detail === "string"
+        ? detail
+        : String((detail as any)?.message || (detail as any)?.reason || `Request failed (${status})`)
+    );
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;
@@ -1435,10 +1441,22 @@ export async function fetchGateways(): Promise<GatewayOption[]> {
   return data.gateways;
 }
 
+/** Whether the server settles payments locally (development/test only). */
+export async function fetchBillingSandbox(): Promise<boolean> {
+  const data = await getJson<{ sandbox_mode?: boolean }>("/billing/gateways");
+  return Boolean(data.sandbox_mode);
+}
+
 export interface EmployerBillingUsage {
   plan: string;
   billing_cycle: string;
   status: string;
+  is_premium?: boolean;
+  /** Owner or admin of the organisation — only they can change billing. */
+  can_manage?: boolean;
+  current_jobs?: number;
+  job_limit?: number;
+  remaining_jobs?: number | null;
   current_period_start: string | null;
   current_period_end: string | null;
   seats: number;
@@ -1525,6 +1543,10 @@ export async function startPaymentSession(
     invoice_id,
     terms_accepted,
   });
+}
+
+export async function voidInvoiceAdmin(invoice_id: string, reason: string): Promise<{ invoice_id: string; status: string }> {
+  return postJson(`/billing/admin/invoices/${encodeURIComponent(invoice_id)}/void`, { reason });
 }
 
 export async function fetchPaymentStatus(invoice_id: string): Promise<{

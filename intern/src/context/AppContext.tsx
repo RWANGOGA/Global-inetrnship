@@ -129,7 +129,7 @@ function toLocalSubscription(s: SubscriptionDto): Subscription {
     "crypto",
     "",
   ] as const;
-  const validStatuses = ["active", "trialing", "past_due", "cancelled", ""] as const;
+  const validStatuses = ["active", "trialing", "past_due", "cancelled", "expired", ""] as const;
 
   const billing_cycle = validBillingCycles.includes(
     s.billing_cycle as typeof validBillingCycles[number]
@@ -144,7 +144,7 @@ function toLocalSubscription(s: SubscriptionDto): Subscription {
     : "";
 
   const status = validStatuses.includes(s.status as typeof validStatuses[number])
-    ? (s.status as "active" | "trialing" | "past_due" | "cancelled" | "")
+    ? (s.status as Subscription["status"])
     : "";
 
   return {
@@ -1379,7 +1379,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Billing actions and derived state. Declared before the domain actions so
   // newPlacement's placement-fee gate can read them.
-  const isPremium = subscription.plan !== "Free";
+  // Paid features only while the plan is actually paid up: an unpaid
+  // (past_due) or ended (expired) plan used to count as premium here.
+  const periodEnded = Boolean(
+    subscription.current_period_end && new Date(subscription.current_period_end).getTime() <= Date.now()
+  );
+  const isPremium =
+    subscription.plan !== "Free" &&
+    (subscription.status === "active" || subscription.status === "trialing" || subscription.status === "") &&
+    !periodEnded;
   const employerLiveCount = placements.filter(
     (p) => p.orgId === session?.org_id
   ).length;

@@ -221,6 +221,22 @@ def create_organization_job(
         raise HTTPException(status_code=422, detail="Closing date must be in the future")
     if not payload.title.strip():
         raise HTTPException(status_code=422, detail="Job title is required")
+    # Jobs share the plan allowance; before, a Free organisation could post
+    # unlimited jobs.
+    from app.presentation.deps import get_billing_service
+    billing_service = get_billing_service(session)
+    job_limit = billing_service.check_job_limit(org_id, session)
+    if not job_limit["allowed"]:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "error": "job_limit_exceeded",
+                "message": job_limit["reason"],
+                "current": job_limit["current"],
+                "limit": job_limit["limit"],
+                "plan": billing_service.get_subscription(org_id).plan,
+            },
+        )
     row = JobORM(
         id=f"j-{uuid4().hex[:12]}",
         title=payload.title.strip(),

@@ -647,7 +647,8 @@ def test_webhook_signature_and_idempotency_with_real_adapter(client: TestClient,
     factory = PaymentGatewayFactory()
     factory._gateways["flutterwave"] = gw
     factory._configs["flutterwave"] = {"webhook_hash": "whash-secret", "mode": "test"}
-    factory_module._gateway_factory = factory
+    # monkeypatch restores the global afterwards (it used to leak into later tests).
+    monkeypatch.setattr(factory_module, "_gateway_factory", factory)
 
     headers = _login(client, STUDENT)
     session_response = client.post(
