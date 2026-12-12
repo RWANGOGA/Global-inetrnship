@@ -57,6 +57,7 @@ from app.presentation.routers import (
     resume_parsing,
     assessments,
     employer_suite,
+    admin_monitoring,
 )
 
 
@@ -123,6 +124,7 @@ def create_sub_app() -> FastAPI:
     sub.include_router(resume_parsing.router)
     sub.include_router(assessments.router)
     sub.include_router(employer_suite.router)
+    sub.include_router(admin_monitoring.router)
     return sub
 
 

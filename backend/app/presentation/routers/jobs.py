@@ -1,7 +1,7 @@
 """Public Jobs Portal catalogue and application endpoints."""
 from typing import Optional
 from uuid import uuid4
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -90,8 +90,21 @@ def apply_to_job(
     job = session.query(JobORM).filter_by(id=job_id).first()
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    if job.status != "Open":
+    # Only candidates apply. This used to accept any signed-in account, so an
+    # employer could apply to jobs — including their own organisation's.
+    if current_user.role not in ("jobseeker", "student", "alumni"):
+        raise HTTPException(status_code=403, detail="Only candidate accounts can apply to jobs")
+    if current_user.org_id and current_user.org_id == job.org_id:
+        raise HTTPException(status_code=403, detail="You cannot apply to your own organisation's job")
+    if job.status != "Open" or (getattr(job, "review_status", "approved") or "approved") != "approved":
         raise HTTPException(status_code=409, detail="Job is not accepting applications")
+    closes = (getattr(job, "closes_at", "") or "")[:10]
+    if closes:
+        try:
+            if date.fromisoformat(closes) < date.today():
+                raise HTTPException(status_code=409, detail="The closing date for this job has passed")
+        except ValueError:
+            pass
 
     # Check if already applied
     existing = repo.find(current_user.id, job_id)
@@ -129,6 +142,9 @@ def apply_to_job(
             )
         )
     )
+    # Keep the posting's applicant counter in step (it stayed at 0 before).
+    job.applicants = (job.applicants or 0) + 1
+    session.commit()
 
     # Increment applicant count
     job.applicants = (job.applicants or 0) + 1

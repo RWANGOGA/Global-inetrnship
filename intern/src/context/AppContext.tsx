@@ -163,7 +163,12 @@ function toLocalSubscription(s: SubscriptionDto): Subscription {
 // The four dashboards are selected by an account's role. Guard against a bad
 // value from the API so role-dependent lookups stay total.
 function mapApiRole(r: string): UserRole {
-  return r === "jobseeker" || r === "employer" || r === "admin" ? r : "student";
+  // Every account gets its own dashboard. Employees used to fall through to
+  // the student dashboard (which the API then refused); alumni use the job
+  // seeker dashboard, which is where graduate roles live.
+  if (r === "jobseeker" || r === "employer" || r === "admin" || r === "employee") return r;
+  if (r === "alumni") return "jobseeker";
+  return "student";
 }
 
 interface AppContextType {
@@ -1189,6 +1194,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       const p = getPlacement(id);
       if (!p) return;
+      // Only students apply to placements. Employers, admins and staff used to
+      // reach the form (and the API accepted job applications from them).
+      if (session && session.role !== "student") {
+        toast(
+          session.role === "employer"
+            ? "Employers can't apply. Manage candidates from your Applicants page."
+            : "Only student accounts can apply to placements."
+        );
+        return;
+      }
       const o = getOrg(p.orgId);
       const orgName = o ? o.name : "the organisation";
 

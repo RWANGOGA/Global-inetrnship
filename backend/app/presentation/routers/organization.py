@@ -106,8 +106,7 @@ def create_organization_internship(
 ) -> InternshipPostingRead:
     org_id = _require_employer(current_user)
     _validate_dates(payload)
-    if session.get(OrganisationORM, org_id) is None:
-        raise HTTPException(status_code=409, detail="Organisation record was not found")
+    _require_active_org(session, org_id)
     if not payload.title.strip() or not payload.courses:
         raise HTTPException(status_code=422, detail="Title and at least one eligible course are required")
 
@@ -181,6 +180,13 @@ def delete_organization_internship(
         raise HTTPException(status_code=404, detail="Internship not found")
     if placement.org_id != org_id:
         raise HTTPException(status_code=403, detail="Not authorized to delete this internship")
+    # Deleting a posting that students applied to would orphan their
+    # applications (and their history). Close it instead.
+    if session.query(ApplicationORM).filter_by(placement_id=placement.id).first() is not None:
+        placement.status = "Closed"
+        session.commit()
+        return {"deleted": False, "closed": True, "id": internship_id,
+                "message": "This internship has applicants, so it was closed instead of deleted."}
     session.delete(placement)
     session.commit()
     return {"deleted": True, "id": internship_id}
@@ -206,8 +212,7 @@ def create_organization_job(
     current_user: User = Depends(get_current_user),
 ) -> JobRead:
     org_id = _require_employer(current_user)
-    if session.get(OrganisationORM, org_id) is None:
-        raise HTTPException(status_code=409, detail="Organisation record was not found")
+    _require_active_org(session, org_id)
     try:
         closing_date = date.fromisoformat(payload.closes_at)
     except ValueError as exc:
@@ -457,8 +462,50 @@ def update_organization_profile(
 
 # ---- Organization Team Management -------------------------------------------
 
+def _require_active_org(session: Session, org_id: str) -> OrganisationORM:
+    """Write actions are refused while the placement office has the
+    organisation suspended (admin sanction)."""
+    org = session.get(OrganisationORM, org_id)
+    if org is None:
+        raise HTTPException(status_code=409, detail="Organisation record was not found")
+    if org.is_active is False:
+        raise HTTPException(status_code=403, detail="Your organisation is suspended. Contact the placement office.")
+    return org
+
+
+def _ensure_owner_membership(session: Session, user: User, org_id: str) -> None:
+    """Give the founding employer an owner membership row.
+
+    Registration created the organisation but never a membership, so every
+    owner got 403 on the Team page. The account that owns the organisation —
+    or, for organisations created before ownership was recorded, the first
+    employer account linked to it — becomes the owner on first use.
+    """
+    if user.role != "employer" or user.org_id != org_id:
+        return
+    mine = session.query(OrganizationMemberORM).filter_by(org_id=org_id, user_id=user.id).first()
+    if mine is not None:
+        return
+    org = session.get(OrganisationORM, org_id)
+    if org is None:
+        return
+    has_owner = session.query(OrganizationMemberORM).filter_by(org_id=org_id, role="owner").first() is not None
+    if org.owner_id not in (None, "", user.id) or has_owner:
+        return
+    from uuid import uuid4 as _uuid4
+    now = date.today().isoformat()
+    session.add(OrganizationMemberORM(
+        id=f"om-{_uuid4().hex[:12]}", org_id=org_id, user_id=user.id, role="owner",
+        invited_by=None, invited_at=now, joined_at=now, status="active", created_at=now,
+    ))
+    if not org.owner_id:
+        org.owner_id = user.id
+    session.commit()
+
+
 def _require_org_owner_or_admin(user: User, session: Session, org_id: str) -> None:
     """Check if user is owner or admin of the organization."""
+    _ensure_owner_membership(session, user, org_id)
     member = session.query(OrganizationMemberORM).filter_by(
         org_id=org_id, user_id=user.id
     ).first()
@@ -512,9 +559,15 @@ def invite_organization_member(
     _require_org_owner_or_admin(current_user, session, org_id)
     
     # Find user by email
-    user = session.query(UserORM).filter_by(email=payload.email.lower()).first()
+    user = session.query(UserORM).filter_by(email=payload.email.strip().lower()).first()
     if not user:
         raise HTTPException(status_code=404, detail="User with this email not found")
+    # Only staff can join an organisation: employees, or employer accounts not
+    # yet linked elsewhere. Students and job seekers can't be pulled in.
+    if user.role not in ("employee", "employer"):
+        raise HTTPException(status_code=422, detail="Only employee or employer accounts can join an organisation")
+    if user.org_id and user.org_id != org_id:
+        raise HTTPException(status_code=409, detail="This person already belongs to another organisation")
     
     # Check if already a member
     existing = session.query(OrganizationMemberORM).filter_by(
@@ -643,7 +696,11 @@ def remove_organization_member(
     # Prevent self-removal
     if member.user_id == current_user.id:
         raise HTTPException(status_code=422, detail="Cannot remove yourself")
-    
+
+    # Removing someone must also end their access to the organisation.
+    target = session.get(UserORM, member.user_id)
+    if target is not None and target.org_id == org_id:
+        target.org_id = None
     session.delete(member)
     session.commit()
     
@@ -1017,21 +1074,22 @@ def get_employer_hiring_funnel_analytics(
         "entry_level": len([a for a in internship_apps if a.placement_id and session.query(PlacementORM).filter_by(id=a.placement_id).first().opportunity_type == "entry_level"]),
     }
     
-    # Funnel stages
+    # Funnel stages — cumulative and driven by the pipeline stage, so an
+    # application at Shortlist/Interview/Offer is counted. The old funnel only
+    # matched the Submitted/In Review/Accepted labels and lost everything else.
+    from app.application.pipeline import current_stage as _stage
     total_apps = len(all_apps)
-    submitted = len([a for a in all_apps if a.status in ["Submitted", "Pending"]])
-    in_review = len([a for a in all_apps if a.status == "In Review"])
-    accepted = len([a for a in all_apps if a.status == "Accepted"])
-    rejected = len([a for a in all_apps if a.status == "Rejected"])
-    withdrawn = len([a for a in all_apps if a.status == "Withdrawn"])
-    
+    stage_of = [_stage(a) for a in all_apps]
+    reached = {
+        "Applications": total_apps,
+        "Reviewed": sum(1 for st in stage_of if st not in ("applied", "withdrawn")),
+        "Shortlisted": sum(1 for st in stage_of if st in ("shortlist", "interview", "offer", "hired")),
+        "Offer": sum(1 for st in stage_of if st in ("offer", "hired")),
+        "Hired": sum(1 for st in stage_of if st == "hired"),
+    }
     stages = []
     prev_count = total_apps
-    for stage_name, count in [
-        ("Submitted", submitted),
-        ("In Review", in_review),
-        ("Accepted", accepted),
-    ]:
+    for stage_name, count in reached.items():
         rate = round((count / prev_count * 100) if prev_count > 0 else 0, 2)
         stages.append(FunnelStageMetrics(
             stage=stage_name,
@@ -1095,3 +1153,82 @@ def get_employer_hiring_funnel_analytics(
         top_skills_in_demand=top_skills,
         conversion_by_posting=conversion_by_posting,
     )
+
+
+# ---- Invitations (the invited person's side) ---------------------------------
+
+
+class InvitationRead(BaseModel):
+    id: str
+    org_id: str
+    org_name: str
+    role: str
+    invited_at: str
+    invited_by_name: str = ""
+
+
+@router.get("/invitations/me", response_model=list[InvitationRead])
+def my_invitations(
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> list[InvitationRead]:
+    rows = session.query(OrganizationMemberORM).filter_by(user_id=current_user.id, status="pending").all()
+    out = []
+    for row in rows:
+        org = session.get(OrganisationORM, row.org_id)
+        inviter = session.get(UserORM, row.invited_by) if row.invited_by else None
+        out.append(InvitationRead(
+            id=row.id, org_id=row.org_id, org_name=org.name if org else "", role=row.role,
+            invited_at=row.invited_at, invited_by_name=inviter.name if inviter else "",
+        ))
+    return out
+
+
+@router.get("/membership/me", response_model=Optional[InvitationRead])
+def my_membership(
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """The organisation the caller works for, if any (employee dashboard)."""
+    if not current_user.org_id:
+        return None
+    row = session.query(OrganizationMemberORM).filter_by(user_id=current_user.id, org_id=current_user.org_id).first()
+    org = session.get(OrganisationORM, current_user.org_id)
+    return InvitationRead(
+        id=row.id if row else "", org_id=current_user.org_id, org_name=org.name if org else "",
+        role=row.role if row else "owner", invited_at=(row.joined_at or row.invited_at) if row else "",
+    )
+
+
+@router.post("/invitations/{member_id}/{decision}", response_model=dict)
+def answer_invitation(
+    member_id: str,
+    decision: str,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    if decision not in ("accept", "decline"):
+        raise HTTPException(status_code=404, detail="Unknown action")
+    row = session.get(OrganizationMemberORM, member_id)
+    if row is None or row.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+    if row.status != "pending":
+        raise HTTPException(status_code=409, detail=f"This invitation is already {row.status}")
+    now = date.today().isoformat()
+    if decision == "decline":
+        row.status = "revoked"
+        row.updated_at = now
+        session.commit()
+        return {"status": "declined"}
+    user = session.get(UserORM, current_user.id)
+    if user.org_id and user.org_id != row.org_id:
+        raise HTTPException(status_code=409, detail="Leave your current organisation before joining another")
+    org = session.get(OrganisationORM, row.org_id)
+    if org is None or org.is_active is False:
+        raise HTTPException(status_code=409, detail="This organisation is not accepting members right now")
+    user.org_id = row.org_id
+    row.status = "active"
+    row.joined_at = now
+    row.updated_at = now
+    session.commit()
+    return {"status": "active", "org_id": row.org_id, "org_name": org.name}

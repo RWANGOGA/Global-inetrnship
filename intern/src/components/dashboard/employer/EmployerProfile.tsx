@@ -25,13 +25,15 @@ function SectionCard({
   return (
     <div className="panel">
       <div className="ph">
-        {icon && (
-          <span className="section-icon">
-            <Icon name={icon} size={13} />
-          </span>
-        )}
-        <span className="lbl blue">{title}</span>
-        {description && <span className="tg blue">{description}</span>}
+        <span className="trow" style={{ gap: "8px", flexWrap: "nowrap" }}>
+          {icon && (
+            <span className="section-icon">
+              <Icon name={icon} size={13} />
+            </span>
+          )}
+          <span className="lbl ink">{title}</span>
+        </span>
+        {description && <span className="tsub" style={{ textAlign: "right" }}>{description}</span>}
       </div>
       <div className="pb">{children}</div>
     </div>
@@ -276,13 +278,6 @@ export function EmployerProfile() {
             job detail pages.
           </p>
         </div>
-        <button
-          type="button"
-          className="lbl blue"
-          onClick={() => toast("No new notifications")}
-        >
-          <Icon name="bell" size={12} />
-        </button>
       </div>
 
       {error && <FormError message={error} />}
@@ -346,10 +341,10 @@ export function EmployerProfile() {
                   letterSpacing: "0.14em",
                   textTransform: "uppercase",
                   fontWeight: 700,
-                  color: "var(--blue)",
+                  color: "var(--ink)",
                 }}
               />
-              <span className="lbl blue">Emoji or short text shown as avatar (max 4 chars)</span>
+              <span className="tsub">Emoji or up to 4 characters, shown as your avatar</span>
             </div>
           </div>
         </SectionCard>
@@ -367,7 +362,7 @@ export function EmployerProfile() {
               onChange={(e) => setForm({ ...form, about: e.target.value })}
               placeholder="Describe your organization, mission, culture, and what makes you a great place to work..."
             />
-            <span className="lbl blue">Describe your mission, culture, and what makes you a great place to work</span>
+            <span className="tsub">Your mission, culture and what makes you a great place to work. For a richer page, use Employer brand.</span>
           </div>
         </SectionCard>
 
@@ -386,7 +381,7 @@ export function EmployerProfile() {
                 placeholder="billing@company.com"
                 autoComplete="email"
               />
-              <span className="lbl blue">For invoices and receipts</span>
+              <span className="tsub">For invoices and receipts</span>
             </div>
             <div className="field">
               <label>Tax ID / Registration Number</label>
@@ -477,11 +472,8 @@ export function EmployerProfile() {
           gap: 10px;
           padding: 12px 16px;
           border-radius: var(--r-sm);
-          font-size: 12.5px;
-          font-weight: 700;
-          font-family: var(--mono);
-          letter-spacing: 0.06em;
-          text-transform: uppercase;
+          font-size: var(--fs-base);
+          font-weight: 500;
           margin-bottom: 14px;
         }
         .form-alert.error {

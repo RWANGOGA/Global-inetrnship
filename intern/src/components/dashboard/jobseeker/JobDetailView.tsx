@@ -405,7 +405,12 @@ export function JobDetailView({ jobId, onClose }: JobDetailViewProps) {
             <Icon name="x" size={13} />
           </span> Close
         </button>
-        {isJobOpen && session && !applying && (
+        {isJobOpen && session && !["jobseeker", "student", "alumni"].includes(session.role) && (
+          <span className="tsub" style={{ alignSelf: "center" }}>
+            {session.role === "employer" ? "Employers can't apply to jobs." : "Only candidate accounts can apply."}
+          </span>
+        )}
+        {isJobOpen && session && ["jobseeker", "student", "alumni"].includes(session.role) && !applying && (
           <button
             type="button"
             className="btn btn-sm btn-blue"

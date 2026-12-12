@@ -87,6 +87,12 @@ def _require_employer(user: User) -> str:
     return user.org_id
 
 
+def _require_active_org(session: Session, org_id: str) -> None:
+    org = session.get(OrganisationORM, org_id)
+    if org is not None and org.is_active is False:
+        raise HTTPException(status_code=403, detail="Your organisation is suspended. Contact the placement office.")
+
+
 def _notify(session: Session, user_id: str | None, **kwargs) -> None:
     if not user_id:
         return
@@ -211,6 +217,7 @@ def upsert_my_scorecard(
     current_user: User = Depends(get_current_user),
 ) -> ScorecardRead:
     org_id = _require_employer(current_user)
+    _require_active_org(session, org_id)
     app = _org_application(session, org_id, application_id)
     criteria = [r.criterion.strip() for r in payload.ratings]
     if len(set(c.lower() for c in criteria)) != len(criteria):
@@ -303,6 +310,7 @@ def create_offer(
     current_user: User = Depends(get_current_user),
 ) -> OfferRead:
     org_id = _require_employer(current_user)
+    _require_active_org(session, org_id)
     app = _org_application(session, org_id, payload.application_id)
     stage = pipeline.current_stage(app.row)
     if stage in ("hired", "rejected", "withdrawn"):
@@ -461,6 +469,7 @@ def create_pool(
     current_user: User = Depends(get_current_user),
 ) -> TalentPoolRead:
     org_id = _require_employer(current_user)
+    _require_active_org(session, org_id)
     name = payload.name.strip()
     clash = session.query(TalentPoolORM).filter(TalentPoolORM.org_id == org_id).all()
     if any(p.name.lower() == name.lower() for p in clash):
@@ -631,6 +640,7 @@ def create_referral(
     current_user: User = Depends(get_current_user),
 ) -> ReferralRead:
     org_id = _require_employer(current_user)
+    _require_active_org(session, org_id)
     title = ""
     if payload.posting_id:
         if payload.posting_type == "job":
@@ -729,6 +739,7 @@ def update_my_branding(
     current_user: User = Depends(get_current_user),
 ) -> BrandingRead:
     org_id = _require_employer(current_user)
+    _require_active_org(session, org_id)
     brand = session.get(OrgBrandingORM, org_id)
     if brand is None:
         brand = OrgBrandingORM(org_id=org_id)

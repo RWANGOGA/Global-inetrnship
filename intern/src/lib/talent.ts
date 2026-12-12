@@ -457,3 +457,100 @@ export function daysUntil(iso: string): number {
 }
 
 export const LEVEL_LABEL: Record<number, string> = { 1: "Beginner", 2: "Intermediate", 3: "Advanced" };
+
+// ---- Organisation membership (employees and invited staff) ----------------------------------
+
+export interface Invitation {
+  id: string;
+  org_id: string;
+  org_name: string;
+  role: string;
+  invited_at: string;
+  invited_by_name: string;
+}
+
+export const fetchMyInvitations = () => request<Invitation[]>("GET", "/organization/invitations/me");
+export const fetchMyMembership = () => request<Invitation | null>("GET", "/organization/membership/me");
+export const answerInvitation = (id: string, decision: "accept" | "decline") =>
+  request<{ status: string; org_id?: string; org_name?: string }>("POST", `/organization/invitations/${id}/${decision}`);
+
+export interface OwnDocument {
+  id: string;
+  document_type: string;
+  filename: string;
+  status: string;
+  rejection_reason: string;
+  uploaded_at: string;
+  is_public: boolean;
+}
+export const fetchMyDocuments = () => request<{ items: OwnDocument[] }>("GET", "/documents");
+
+// ---- Admin monitoring --------------------------------------------------------------------
+
+export type ActivityCategory =
+  | "account" | "application" | "pipeline" | "posting" | "document" | "interview"
+  | "offer" | "evaluation" | "referral" | "talent" | "assessment" | "resume"
+  | "team" | "brand" | "billing" | "admin";
+
+export interface ActivityItem {
+  id: string;
+  at: string;
+  category: ActivityCategory;
+  action: string;
+  actor_id: string;
+  actor_name: string;
+  actor_role: string;
+  org_id: string;
+  org_name: string;
+  subject: string;
+  tone: string;
+}
+
+export interface ActivityFeed {
+  generated_at: string;
+  total: number;
+  counts: Record<ActivityCategory, number>;
+  roles: Record<string, number>;
+  items: ActivityItem[];
+}
+
+export interface MonitorOverview {
+  generated_at: string;
+  users: Record<string, number>;
+  accounts: Record<string, number>;
+  organisations: Record<string, number>;
+  postings: Record<string, number>;
+  applications: Record<string, number>;
+  offers: Record<string, number>;
+  referrals: Record<string, number>;
+  assessments: Record<string, number>;
+  documents: Record<string, number>;
+  interviews: Record<string, number>;
+  team: Record<string, number>;
+  activity: Record<string, number>;
+  attention: { key: string; label: string; view: string; tone: string }[];
+}
+
+export function fetchActivityFeed(filters: {
+  category?: string;
+  role?: string;
+  org_id?: string;
+  q?: string;
+  since?: string;
+  until?: string;
+  limit?: number;
+}): Promise<ActivityFeed> {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => {
+    if (v !== undefined && v !== "" && v !== null) params.append(k, String(v));
+  });
+  return request<ActivityFeed>("GET", `/admin/monitor/activity?${params.toString()}`);
+}
+
+export const fetchMonitorOverview = () => request<MonitorOverview>("GET", "/admin/monitor/overview");
+
+export function submitTestimonialText(text: string) {
+  const body = new FormData();
+  body.append("testimonial_text", text);
+  return request<OwnDocument>("PUT", "/documents/testimonial", body);
+}

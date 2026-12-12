@@ -718,7 +718,28 @@ were referred to them (`app/application/talent_access.py`).
 | GET/PUT | `/api/employer/branding` | Edit employer brand |
 | GET | `/api/organizations/{org_id}/branding` | Public brand (company page, offers) |
 
-New dashboard views: student **Resume import**, **Skill assessments**, **Offers**;
+**Admin monitoring** — one feed of everything happening on the platform
+(sign-ups, applications, pipeline moves, postings, documents, interviews,
+offers, scorecards, referrals, talent pools, assessments, resume imports, team
+changes, branding, billing and admin actions), assembled from the tables those
+features already write, plus a live overview with items needing attention.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/admin/monitor/activity` | Feed; filters `category`, `role`, `org_id`, `q`, `since`, `until`, `limit` |
+| GET | `/api/admin/monitor/overview` | Counts by role, stage, offer/referral status, verification, and attention items |
+
+**Organisation membership** — employers invite staff (Employee or Employer
+accounts) from Team; the invited person accepts on their dashboard.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/organization/invitations/me` | Pending invitations for the caller |
+| POST | `/api/organization/invitations/{id}/accept` · `/decline` | Answer an invitation |
+| GET | `/api/organization/membership/me` | The caller's organisation |
+
+New dashboard views: admin **System activity**; employee **Overview** (invitations,
+organisation, testimonial status); student **Resume import**, **Skill assessments**, **Offers**;
 job seeker **Skill assessments**, **Offers**; employer **Offers**, **Talent pools**,
 **Referrals**, **Employer brand**, and an **Evaluation & offer** tab on every
 applicant.
@@ -789,7 +810,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 289 tests passing (unit + integration), incl. `test_resume_extraction.py`, `test_talent_suite_api.py` and `test_security_hardening_api.py`
+- **Backend**: 296 tests passing (unit + integration), incl. `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---
@@ -807,6 +828,8 @@ npm run build
 - **Organisation scope**: billing endpoints act only on the caller's own organisation (admins excepted)
 - **Uploads**: file content must match its declared type (PDF/DOCX/DOC/JPG/PNG signatures); filenames are sanitised
 - **Exports**: CSV cells that start with `= + - @` are neutralised against spreadsheet formula injection
+- **Applying**: only candidate accounts apply; never to your own organisation, unapproved or closed postings
+- **Suspended organisations**: cannot post, send offers, refer, brand or build pools
 - **Pipeline integrity**: eligibility needs a course and CGPA; re-applying after withdrawal is re-checked and billed; hiring cannot exceed placement slots; closing an application withdraws its open offer
 
 ---

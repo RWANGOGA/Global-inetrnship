@@ -14,6 +14,7 @@ import {
 import { Icon } from "../../icons/Icons";
 
 const ROLES: Array<InviteMemberRequest["role"]> = ["owner", "admin", "recruiter", "member"];
+const INVITE_ROLES = ROLES.filter((r) => r !== "owner");
 
 /** Status colours for a membership record; anything unrecognised falls back to red. */
 function statusTone(status: string) {
@@ -178,7 +179,7 @@ export function EmployerTeam() {
                 value={inviteRole}
                 onChange={(event) => setInviteRole(event.target.value as InviteMemberRequest["role"])}
               >
-                {ROLES.map((role) => (
+                {INVITE_ROLES.map((role) => (
                   <option key={role} value={role}>
                     {role.charAt(0).toUpperCase() + role.slice(1)}
                   </option>
@@ -188,6 +189,9 @@ export function EmployerTeam() {
             <button type="submit" className="btn btn-sm btn-blue" disabled={inviting}>
               {inviting ? "Sending…" : "Send invite"}
             </button>
+            <p className="tsub" style={{ flexBasis: "100%" }}>
+              Invite staff by the email they signed up with (Employee or Employer accounts). They accept from their dashboard and then appear here as Active.
+            </p>
             {inviteError && (
               <p style={{ flexBasis: "100%", color: "var(--red)", fontSize: "12px" }} role="alert">
                 {inviteError}
@@ -217,67 +221,75 @@ export function EmployerTeam() {
           </div>
         ) : (
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13.5px" }}>
+            <table className="dtable" style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
-                <tr style={{ background: "var(--paper-2)", borderBottom: "1px solid var(--rule)" }}>
-                  <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Member</th>
-                  <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Role</th>
-                  <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Status</th>
-                  <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Invited</th>
-                  <th style={{ padding: "14px 16px", textAlign: "right", fontWeight: 600, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", width: "200px" }}>Actions</th>
+                <tr>
+                  <th>Member</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Invited</th>
+                  <th className="act" />
                 </tr>
               </thead>
               <tbody>
-                {members.map((member) => (
-                  <tr key={member.id} style={{ borderBottom: "1px solid var(--rule-2)" }}>
-                    <td style={{ padding: "16px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                        <div className="candidate-avatar" style={{ width: 36, height: 36, fontSize: "11px" }}>
-                          {member.user_name?.charAt(0).toUpperCase() || member.user_email?.charAt(0).toUpperCase() || "?"}
-                        </div>
-                        <div>
-                          <div style={{ fontWeight: 600, color: "var(--ink)" }}>
-                            {member.user_name || "Unnamed"}
+                {members.map((member) => {
+                  // The owner and your own row can't be changed or removed — the
+                  // API refuses both, so the controls are not offered.
+                  const locked = member.role === "owner" || member.user_id === session?.id;
+                  return (
+                    <tr key={member.id}>
+                      <td>
+                        <div className="trow" style={{ gap: "10px", flexWrap: "nowrap" }}>
+                          <div className="candidate-avatar">
+                            {member.user_name?.charAt(0).toUpperCase() || member.user_email?.charAt(0).toUpperCase() || "?"}
                           </div>
-                          <div style={{ fontSize: "12px", color: "var(--muted)" }}>{member.user_email}</div>
+                          <div className="who">
+                            <b>{member.user_name || "Unnamed"}{member.user_id === session?.id ? " (you)" : ""}</b>
+                            <span>{member.user_email}</span>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td style={{ padding: "16px" }}>
-                      <select
-                        value={member.role}
-                        disabled={busyMemberId === member.id}
-                        aria-label={`Role for ${member.user_name || member.user_email}`}
-                        onChange={(event) => handleRoleChange(member, event.target.value)}
-                        style={{ height: "30px", fontSize: "12px", padding: "0 6px", border: "1px solid var(--rule)", borderRadius: "var(--r-sm)", background: "var(--white)" }}
-                      >
-                        {ROLES.map((role) => (
-                          <option key={role} value={role}>
-                            {role.charAt(0).toUpperCase() + role.slice(1)}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td style={{ padding: "16px" }}>
-                      <span className={`tg ${statusTone(member.status)}`}>{member.status}</span>
-                    </td>
-                    <td style={{ padding: "16px", color: "var(--ink-2)", fontSize: "13px" }}>
-                      {member.invited_at ? new Date(member.invited_at).toLocaleDateString() : "—"}
-                    </td>
-                    <td style={{ padding: "16px", textAlign: "right" }}>
-                      {/* Used to render a hardcoded "Active" badge here, which repeated
-                          the status column and offered no action at all. */}
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={busyMemberId === member.id}
-                        onClick={() => confirmRemove(member)}
-                      >
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td>
+                        {locked ? (
+                          <span className="tg dark" style={{ textTransform: "capitalize" }}>{member.role}</span>
+                        ) : (
+                          <select
+                            className="input"
+                            value={member.role}
+                            disabled={busyMemberId === member.id}
+                            aria-label={`Role for ${member.user_name || member.user_email}`}
+                            onChange={(event) => handleRoleChange(member, event.target.value)}
+                            style={{ height: "32px", fontSize: "var(--fs-sm)" }}
+                          >
+                            {ROLES.filter((r) => r !== "owner").map((role) => (
+                              <option key={role} value={role}>
+                                {role.charAt(0).toUpperCase() + role.slice(1)}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </td>
+                      <td>
+                        <span className={`tg ${statusTone(member.status)}`}>
+                          {member.status === "pending" ? "Invited" : member.status}
+                        </span>
+                      </td>
+                      <td className="num">{member.invited_at ? new Date(member.invited_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}</td>
+                      <td className="act">
+                        {!locked && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            disabled={busyMemberId === member.id}
+                            onClick={() => confirmRemove(member)}
+                          >
+                            {member.status === "pending" ? "Cancel invite" : "Remove"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

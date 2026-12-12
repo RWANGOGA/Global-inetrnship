@@ -422,10 +422,15 @@ def list_documents(
     service: StudentDocumentService = Depends(get_student_document_service),
     current_user: User = Depends(get_current_user),
 ) -> StudentDocumentsResponse:
-    if current_user.role != "student":
+    if current_user.role not in ("student", "employer", "employee"):
         raise HTTPException(status_code=403, detail="Only students have documents")
+    docs = service.list(current_user.id)
+    if current_user.role != "student":
+        # Staff and employers only submit testimonials; they can follow its
+        # review status here (they could not see it at all before).
+        docs = [d for d in docs if d.document_type == "testimonial"]
     return StudentDocumentsResponse(
-        items=[StudentDocumentRead.model_validate(d, from_attributes=True) for d in service.list(current_user.id)]
+        items=[StudentDocumentRead.model_validate(d, from_attributes=True) for d in docs]
     )
 
 
@@ -443,6 +448,11 @@ async def upload_document(
             raise HTTPException(status_code=403, detail="Only students, employers, employees, and admins can submit testimonials")
         # For testimonials, accept either file or text content
         if testimonial_text:
+            testimonial_text = testimonial_text.strip()
+            if len(testimonial_text) < 20:
+                raise HTTPException(status_code=422, detail="Write at least a sentence (20+ characters)")
+            if len(testimonial_text) > 4000:
+                raise HTTPException(status_code=422, detail="Keep the testimonial under 4,000 characters")
             content = testimonial_text.encode('utf-8')
             content_type = "text/plain"
             filename = "testimonial.txt"
@@ -461,6 +471,8 @@ async def upload_document(
                 raise HTTPException(status_code=400, detail="Document file is empty")
             if not matches_declared_type(content, file.content_type):
                 raise HTTPException(status_code=415, detail="The file's content does not match its type.")
+            if file.content_type == "text/plain" and len(content) > 16000:
+                raise HTTPException(status_code=422, detail="Keep the testimonial under 4,000 characters")
             content_type = file.content_type
             filename = safe_filename(file.filename, document_type)
         else:

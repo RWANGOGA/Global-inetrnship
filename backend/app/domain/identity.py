@@ -4,7 +4,7 @@ from typing import Optional
 
 
 # Account roles. Mirrors the four dashboards the product exposes.
-USER_ROLES = ("student", "jobseeker", "employer", "admin", "lecturer", "university", "alumni")
+USER_ROLES = ("student", "jobseeker", "employer", "employee", "admin", "lecturer", "university", "alumni")
 
 
 @dataclass(frozen=True)
