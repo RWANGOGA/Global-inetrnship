@@ -1561,3 +1561,9 @@ select.input{padding-right:32px}
 /* Dashboard page titles: brand red, extra bold, emphasised. Shared by panes
    that render their own heading instead of .dpane-h. */
 .page-title{font-family:var(--serif);font-weight:800;font-style:italic;color:var(--blue);letter-spacing:-.02em;line-height:1.1}
+
+/* Shared two-column panel grid and a wider bar row for values like "12 · 40%". */
+.dgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.bar-row.wide{grid-template-columns:minmax(110px,170px) 1fr minmax(56px,auto)}
+.bar-row.wide b{white-space:nowrap}
+@media(max-width:900px){.dgrid2{grid-template-columns:1fr}}

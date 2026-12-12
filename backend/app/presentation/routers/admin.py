@@ -254,8 +254,10 @@ def list_admin_activity(
 
     # Recent placement posts
     recent_placements = (
-        session.query(PlacementORM, UserORM)
-        .join(UserORM, PlacementORM.org_id == UserORM.id)
+        # Postings belong to organisations, not users: the old join on
+        # UserORM.id never matched, so posts never appeared here.
+        session.query(PlacementORM, OrganisationORM)
+        .join(OrganisationORM, PlacementORM.org_id == OrganisationORM.id)
         .order_by(PlacementORM.published_at.desc())
         .limit(5)
         .all()
@@ -491,7 +493,7 @@ def toggle_document_public(
 @router.get("/testimonials", response_model=list[PublicTestimonialRead])
 def list_testimonials(
     status: str = "verified",
-    limit: int = 10,
+    limit: int = Query(10, ge=1, le=50),
     role: str = Query(None, description="Filter by author role: student, employer, employee, admin"),
     service: StudentDocumentService = Depends(get_student_document_service),
     current_user: User | None = Depends(get_optional_current_user),

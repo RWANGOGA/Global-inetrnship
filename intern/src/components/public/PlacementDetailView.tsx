@@ -31,6 +31,8 @@ export function PlacementDetailView() {
     isSaved,
     placements,
     meta,
+    session,
+    openDashboardFor,
   } = useApp();
 
   // The catalog arrives from the API; render nothing until it has landed
@@ -442,32 +444,55 @@ export function PlacementDetailView() {
                   <span className="muted">Closes</span>
                   <b>{p.deadline}</b>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span className="muted">Your grade</span>
-                  <b>
-                    {student.cgpa} · {student.course}
-                  </b>
-                </div>
+                {(!session || session.role === "student") && (
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span className="muted">Your grade</span>
+                    <b>
+                      {student.cgpa} · {student.course}
+                    </b>
+                  </div>
+                )}
               </div>
-              <button
-                type="button"
-                className="btn btn-blue btn-block"
-                style={{ marginTop: "14px" }}
-                onClick={() => applyTo(p.id)}
-              >
-                {ok ? "Apply with my pack" : "Request an exception"}
-              </button>
-              <button
-                type="button"
-                className="btn btn-block"
-                style={{ marginTop: "8px" }}
-                onClick={() => go("signin")}
-              >
-                Open my documents
-              </button>
+              {session && session.role !== "student" ? (
+                // Employers, admins and staff see the posting but cannot apply.
+                <div className="tnote" style={{ marginTop: "14px" }}>
+                  {session.role === "employer" && session.org_id === p.orgId ? (
+                    <>
+                      This is your organisation's posting.{" "}
+                      <button type="button" className="btn btn-sm" style={{ marginTop: "8px" }} onClick={() => openDashboardFor("employer")}>
+                        Review applicants
+                      </button>
+                    </>
+                  ) : session.role === "admin" ? (
+                    "You are viewing as the placement office. Only students can apply."
+                  ) : (
+                    "Only student accounts can apply to placements."
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-blue btn-block"
+                  style={{ marginTop: "14px" }}
+                  onClick={() => applyTo(p.id)}
+                >
+                  {ok ? "Apply with my pack" : "Request an exception"}
+                </button>
+              )}
+              {(!session || session.role === "student") && (
+                <button
+                  type="button"
+                  className="btn btn-block"
+                  style={{ marginTop: "8px" }}
+                  onClick={() => go("signin")}
+                >
+                  Open my documents
+                </button>
+              )}
             </div>
 
-            <div className="sbox">
+            {(!session || session.role === "student") && (
+<div className="sbox">
               <div className="sh">
                 <span className="lbl">Your documents</span>
                 <span className="lbl">
@@ -509,6 +534,7 @@ export function PlacementDetailView() {
                 </button>
               </div>
             </div>
+            )}
           </aside>
         </div>
       </div>

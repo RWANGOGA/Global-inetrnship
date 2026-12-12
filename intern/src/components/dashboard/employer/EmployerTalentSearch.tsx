@@ -381,7 +381,7 @@ export function EmployerTalentSearch() {
             </div>
           </Field>
 
-          <FilterGroup columns={3}>
+          <FilterGroup columns={1}>
             <Field label="Course">
               <Select
                 value={filters.course}

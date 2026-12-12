@@ -54,6 +54,8 @@ import { EmployerAnalytics } from "./employer/EmployerAnalytics";
 import { EmployerBilling } from "./employer/EmployerBilling";
 
 import { EmployeeTestimonial } from "./employee/EmployeeTestimonial";
+import { EmployeeOverview } from "./employee/EmployeeOverview";
+import { AdminActivity } from "./admin/AdminActivity";
 
 import { JobSeekerOverview } from "./jobseeker/JobSeekerOverview";
 import { JobSeekerRoles } from "./jobseeker/JobSeekerRoles";
@@ -145,6 +147,8 @@ export function DashboardShell() {
     pools: "Talent pools",
     referrals: "Referrals",
     branding: "Employer brand",
+    activity: "System activity",
+    jobs: "My jobs",
   };
 
   const currentTitle = titles[dash] || "Overview";
@@ -187,6 +191,8 @@ export function DashboardShell() {
           return <AdminReports />;
         case "analytics":
           return <AdminAnalytics />;
+        case "activity":
+          return <AdminActivity />;
         case "billing":
           return <AdminBilling />;
         default:
@@ -255,11 +261,11 @@ export function DashboardShell() {
     } else if (role === "employee") {
       switch (dash) {
         case "overview":
-          return <EmployeeTestimonial />;
+          return <EmployeeOverview />;
         case "testimonial":
           return <EmployeeTestimonial />;
         default:
-          return <EmployeeTestimonial />;
+          return <EmployeeOverview />;
       }
     } else {
       switch (dash) {

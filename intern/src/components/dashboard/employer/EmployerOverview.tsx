@@ -120,10 +120,10 @@ export function EmployerOverview() {
             <thead>
               <tr>
                 <th>Candidate</th>
-                <th>Course</th>
-                <th className="hide-xs">University</th>
+                <th>Placement</th>
+                <th className="hide-xs">Applied</th>
                 <th>Documents</th>
-                <th>Fit</th>
+                <th>Shortlisted</th>
                 <th></th>
               </tr>
             </thead>

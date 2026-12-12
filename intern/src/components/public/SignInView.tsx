@@ -139,6 +139,7 @@ export function SignInView() {
                   <option value="student">Student</option>
                   <option value="jobseeker">Job seeker</option>
                   <option value="employer">Employer</option>
+                  <option value="employee">Employee (staff at an organisation)</option>
                   <option value="lecturer">Lecturer</option>
                   <option value="university">University</option>
                 </select>
