@@ -772,3 +772,22 @@ class OrgBrandingORM(Base):
     social: Mapped[dict] = mapped_column(JSON, default=dict)
     hiring_process: Mapped[list] = mapped_column(JSON, default=list)
     updated_at: Mapped[str] = mapped_column(String, default="")
+
+
+class DocumentCheckORM(Base):
+    """Latest automatic verification report for one uploaded document."""
+
+    __tablename__ = "document_checks"
+
+    document_id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    document_type: Mapped[str] = mapped_column(String, default="")
+    sha256: Mapped[str] = mapped_column(String, index=True, default="")
+    document_uploaded_at: Mapped[str] = mapped_column(String, default="")  # detects re-uploads
+    recommendation: Mapped[str] = mapped_column(String, index=True, default="needs_review")
+    score: Mapped[int] = mapped_column(Integer, default=0)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    checks: Mapped[list] = mapped_column(JSON, default=list)
+    extracted: Mapped[dict] = mapped_column(JSON, default=dict)
+    providers: Mapped[list] = mapped_column(JSON, default=list)
+    run_at: Mapped[str] = mapped_column(String, default="")

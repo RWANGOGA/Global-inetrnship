@@ -1,0 +1,3 @@
+
+# Copied from pdfjs-dist on dev/build (npm run pdf-worker)
+public/pdf.worker.min.mjs

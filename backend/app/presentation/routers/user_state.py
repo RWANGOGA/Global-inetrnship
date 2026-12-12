@@ -440,6 +440,7 @@ async def upload_document(
     file: UploadFile = File(None),
     testimonial_text: str = Form(None),
     service: StudentDocumentService = Depends(get_student_document_service),
+    session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> StudentDocumentRead:
     # Allow all roles to upload testimonials, but only students for other document types
@@ -513,6 +514,18 @@ async def upload_document(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    # First-pass automatic check, so the review queue is ready when the
+    # placement office opens it. Best effort: never fails the upload.
+    try:
+        from app.application.document_verification import DocumentVerificationService
+        from app.infrastructure.orm import StudentDocumentORM
+
+        row = session.get(StudentDocumentORM, document.id)
+        if row is not None:
+            DocumentVerificationService(session).run(row)
+    except Exception:
+        session.rollback()
     return StudentDocumentRead.model_validate(document, from_attributes=True)
 
 

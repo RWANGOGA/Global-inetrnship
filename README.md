@@ -746,6 +746,85 @@ applicant.
 
 ---
 
+## Document verification (automatic checks + admin decision)
+
+Every document a student or job seeker uploads is checked automatically the moment it
+arrives. The placement office reads the findings next to the file and makes the final
+decision — the checks never verify or reject anything on their own.
+
+**Why previews used to say "This page has been blocked by Chrome":** PDFs were shown in a
+sandboxed `<iframe>`, and Chrome will not run its PDF viewer inside a sandbox. The review
+screen now draws PDF pages itself with PDF.js (`intern/src/components/dashboard/admin/PdfViewer.tsx`),
+with scripts and eval disabled, so it works in every browser. The worker file is copied
+into `public/` by `npm run pdf-worker`, which runs automatically before `dev` and `build`.
+
+### What is checked
+
+| Check | Flags |
+|---|---|
+| File integrity | Content is not really the type it claims (renamed file) — critical |
+| Readable text | Scanned images / unreadable files go to a human |
+| Document type | A certificate uploaded as a national ID, etc. — critical for transcripts and IDs |
+| Account holder's name | Owner's name missing from the document |
+| University | Profile university not mentioned |
+| CGPA | Transcript CGPA differs from the profile — critical |
+| Identifiers | NIN, student number, registration number extracted |
+| Expiry | Expired IDs — critical |
+| PDF metadata | Made/edited with Photoshop, Canva, online PDF editors; modified after creation; several saved revisions; future dates; encryption |
+| Duplicates | The same file on another account — critical for the later copy, a warning for the original |
+| External registries | NIRA (national IDs) and university records — run when configured |
+
+Result: **Likely valid**, **Needs review** or **Likely invalid**, a 0–100 score and a one-line
+summary. The queue lists the riskiest documents first. Clean documents can be verified in
+bulk; bulk verification refuses anything marked *likely invalid*. Every decision is written
+to the admin action log and shows up in *System activity*.
+
+```mermaid
+flowchart LR
+    U["Student uploads<br/>PUT /documents/{type}"] --> A["Automatic checks<br/>document_checks.py"]
+    A --> P{"Registry provider<br/>configured?"}
+    P -- yes --> R["NIRA / university API"] --> S
+    P -- no --> S["Report saved<br/>document_checks table"]
+    S --> Q["Admin review queue<br/>riskiest first"]
+    Q --> V["File (PDF.js) + report<br/>side by side"]
+    V --> D{"Admin decides"}
+    D -- verify --> OK["Verified · owner notified · logged"]
+    D -- reject + reason --> NO["Rejected · owner notified · logged"]
+```
+
+### Endpoints (admin only)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/admin/documents/queue?status=&recommendation=&q=` | Queue with owner, verdict, score, summary and counts |
+| GET | `/api/admin/documents/{id}/report` | Latest report (runs it if missing or stale) |
+| POST | `/api/admin/documents/{id}/report` | Re-run the checks |
+| POST | `/api/admin/documents/check-pending` | Check every pending document that has no current report |
+| POST | `/api/admin/documents/bulk-decision` | `{document_ids, decision, reason}` — verify or reject many |
+
+### Connecting external verification APIs later
+
+Providers live in `backend/app/application/document_verification.py`. Until configured they
+show *"Not connected yet"* in each report. To connect one, set its environment variables:
+
+| Provider | Applies to | Variables |
+|---|---|---|
+| NIRA national registry | `national_id` | `VERIFY_NIRA_URL`, `VERIFY_NIRA_KEY` |
+| University records | `transcript`, `student_id` | `VERIFY_UNIVERSITY_URL`, `VERIFY_UNIVERSITY_KEY` |
+
+The platform POSTs JSON (`Authorization: Bearer <key>`):
+
+```json
+{ "document_type": "national_id", "full_name": "Amina Nakato",
+  "university": "Makerere University", "identifiers": { "nin": ["CF03012345678A"] } }
+```
+
+and expects `{"status": "match" | "mismatch" | "not_found", "detail": "..."}`. A mismatch is a
+critical failure; timeouts and errors never block a decision. Any other body (an OCR service
+for photographed IDs, a certificate issuer) can be added as another `RegistryProvider`.
+
+---
+
 ## Deployment
 
 ### Backend (Render/Railway/Fly.io)
@@ -775,6 +854,8 @@ npm run export  # outputs to /out for GitHub Pages
 | `SECRET_KEY` | Yes | JWT signing key (32+ chars) |
 | `NEXT_PUBLIC_API_BASE_URL` | Frontend | Backend URL (e.g. `https://api.example.com/api`) |
 | `ENVIRONMENT` | Optional | `production` / `test` / `development` |
+| `VERIFY_NIRA_URL` / `VERIFY_NIRA_KEY` | Optional | National ID registry for automatic document checks |
+| `VERIFY_UNIVERSITY_URL` / `VERIFY_UNIVERSITY_KEY` | Optional | University records API for transcripts and student IDs |
 
 ### Current Deployed URLs
 - **Backend**: `https://global-inetrnship.onrender.com`
@@ -810,7 +891,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 296 tests passing (unit + integration), incl. `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 310 tests passing (unit + integration), incl. `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---
