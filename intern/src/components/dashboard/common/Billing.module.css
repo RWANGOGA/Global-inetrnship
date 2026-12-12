@@ -1,10 +1,10 @@
+/* Same width and edges as every other dashboard page (billing used to be
+   centred in a narrower column, offset from the rest of the app). */
 .page {
   display: block;
   width: 100%;
   min-width: 0;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 8px 0 24px;
+  padding: 0 0 24px;
 }
 
 .header {
@@ -107,6 +107,8 @@
 }
 
 .employerEmptyIcon {
+  display: flex;
+  justify-content: center;
   margin-bottom: 6px;
   color: var(--muted);
   font-size: 18px;

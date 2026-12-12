@@ -119,6 +119,7 @@ class StudentUsageResponse(BaseModel):
     free_limit: int = 30
     application_limit: int = 30
     plan: str = "Free"
+    plan_label: str = "Free"
     subscription_status: str = "free"
     price_cents: int = 0
     checkout_enabled: bool = False
@@ -230,6 +231,11 @@ class EmployerCheckoutSessionRequest(BaseModel):
     payment_gateway: Literal["stripe", "flutterwave"] = "flutterwave"
 
 
+# Accounts that apply for opportunities share one monthly application allowance
+# and the Plus plan. Job seekers and alumni used to have no billing at all.
+CANDIDATE_ROLES = ("student", "jobseeker", "alumni")
+
+
 class VoidRequest(BaseModel):
     reason: str = Field(default="", max_length=500)
 
@@ -282,7 +288,7 @@ def initialize_payment(
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
 
-    if current_user.role == "student" and invoice.user_id == current_user.id:
+    if current_user.role in CANDIDATE_ROLES and invoice.user_id == current_user.id:
         email = current_user.email
     elif current_user.role == "employer" and invoice.org_id == current_user.org_id:
         require_billing_manager(current_user, session)
@@ -312,7 +318,7 @@ def payment_status(
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
     owns = (
-        (current_user.role == "student" and invoice.user_id == current_user.id)
+        (current_user.role in CANDIDATE_ROLES and invoice.user_id == current_user.id)
         or (current_user.role == "employer" and invoice.org_id == current_user.org_id)
         or current_user.role == "admin"
     )
@@ -339,8 +345,8 @@ def student_plus_session(
     current_user: User = Depends(get_current_user),
 ):
     """Create a hosted Student Plus checkout (no local charge)."""
-    if current_user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students can purchase Student Plus")
+    if current_user.role not in CANDIDATE_ROLES:
+        raise HTTPException(status_code=403, detail="Only candidate accounts can purchase Plus")
     try:
         result = service.create_student_subscription_session(
             user_id=current_user.id,
@@ -424,10 +430,11 @@ def get_current_subscription(
     # Admin can specify org_id, employer uses their own org_id
     if current_user.role == "admin" and org_id:
         subscription = service.get_subscription(org_id)
-    elif current_user.role == "employer" and current_user.org_id:
+    elif current_user.role in ("employer", "employee") and current_user.org_id:
+        # Employees see their organisation's plan read-only.
         subscription = service.get_subscription(current_user.org_id)
     else:
-        raise HTTPException(status_code=403, detail="Only employers and admins can view subscriptions")
+        raise HTTPException(status_code=403, detail="Only organisation members and admins can view subscriptions")
     
     return _to_subscription_read(subscription)
 
@@ -570,9 +577,9 @@ def get_usage(
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    """Get current period usage for the organisation."""
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can view usage")
+    """Get current period usage for the organisation (employees: read-only)."""
+    if current_user.role not in ("employer", "employee") or not current_user.org_id:
+        raise HTTPException(status_code=403, detail="Only organisation members can view usage")
     
     # Return subscription info with placement counts
     subscription = service.get_subscription(current_user.org_id)
@@ -583,7 +590,7 @@ def get_usage(
         "billing_cycle": subscription.billing,
         "status": subscription.effective_status,
         "is_premium": subscription.is_premium,
-        "can_manage": can_manage_billing(current_user, session),
+        "can_manage": current_user.role == "employer" and can_manage_billing(current_user, session),
         "current_jobs": job_usage["current"],
         "job_limit": job_usage["limit"],
         "remaining_jobs": None if job_usage["limit"] == -1 else max(0, job_usage["limit"] - job_usage["current"]),
@@ -746,8 +753,8 @@ def get_student_usage(
     current_user: User = Depends(get_current_user),
 ) -> StudentUsageResponse:
     """Get current month's application usage for the student."""
-    if current_user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students can view their usage")
+    if current_user.role not in CANDIDATE_ROLES:
+        raise HTTPException(status_code=403, detail="Only candidate accounts can view their usage")
     
     usage = service.get_student_usage(current_user.id)
     plan = service.get_student_plan(current_user.id)
@@ -772,6 +779,7 @@ def get_student_usage(
         free_limit=service.STUDENT_FREE_APPS,
         application_limit=plan["application_limit"],
         plan=plan["plan"],
+        plan_label=plan["plan_label"],
         subscription_status=plan["status"],
         price_cents=plan["price_cents"],
         checkout_enabled=checkout_enabled,
@@ -791,8 +799,8 @@ def checkout_student_plan(
     current_user: User = Depends(get_current_user),
 ):
     """Purchase the monthly Student Plus plan (sandbox/dev only)."""
-    if current_user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students can purchase Student Plus")
+    if current_user.role not in CANDIDATE_ROLES:
+        raise HTTPException(status_code=403, detail="Only candidate accounts can purchase Plus")
     if not billing_sandbox_enabled():
         raise HTTPException(
             status_code=409,
@@ -836,8 +844,8 @@ def cancel_student_subscription(
     current_user: User = Depends(get_current_user),
 ):
     """Schedule Student Plus cancellation for the end of the current billing period."""
-    if current_user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students can manage their subscription")
+    if current_user.role not in CANDIDATE_ROLES:
+        raise HTTPException(status_code=403, detail="Only candidate accounts can manage their subscription")
     try:
         return service.cancel_student_subscription(current_user.id)
     except ValueError as exc:
@@ -850,8 +858,8 @@ def resume_student_subscription(
     current_user: User = Depends(get_current_user),
 ):
     """Resume Student Plus after a scheduled cancellation."""
-    if current_user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students can manage their subscription")
+    if current_user.role not in CANDIDATE_ROLES:
+        raise HTTPException(status_code=403, detail="Only candidate accounts can manage their subscription")
     try:
         return service.resume_student_subscription(current_user.id)
     except ValueError as exc:
@@ -864,8 +872,8 @@ def list_student_invoices(
     current_user: User = Depends(get_current_user),
 ) -> list[InvoiceResponse]:
     """List a student's subscription and overage invoices."""
-    if current_user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students can view their invoices")
+    if current_user.role not in CANDIDATE_ROLES:
+        raise HTTPException(status_code=403, detail="Only candidate accounts can view their invoices")
     
     invoices = service.list_student_invoices(current_user.id)
     return [InvoiceResponse.model_validate(inv, from_attributes=True) for inv in invoices]
@@ -879,8 +887,8 @@ def pay_student_invoice(
     current_user: User = Depends(get_current_user),
 ) -> TransactionResponse:
     """Pay a student's open invoice (sandbox/dev shortcut)."""
-    if current_user.role != "student":
-        raise HTTPException(status_code=403, detail="Only students can pay their invoices")
+    if current_user.role not in CANDIDATE_ROLES:
+        raise HTTPException(status_code=403, detail="Only candidate accounts can pay their invoices")
     # This path settles locally against the simulated gateways. It used to be
     # open in production whenever Flutterwave was configured, and choosing
     # "stripe" (the always-succeeding simulator) paid any invoice — including

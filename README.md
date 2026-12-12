@@ -838,8 +838,8 @@ Rules the billing code enforces (regression tests in `backend/tests/integration/
 | Buying the plan you already have is refused; renewal opens in the last 7 days and continues from the current end date | Avoids double charges and lost paid days |
 | Choosing Free while a paid period runs cancels at period end | The paid remainder used to be thrown away |
 | Free plan: 3 internships **and** 3 jobs, open or awaiting review | Pending postings were not counted and jobs had no limit |
-| Students: one monthly allowance across internships **and** jobs | Job applications skipped the allowance; a paid overage invoice no longer blocks applying |
-| Only the organisation's owner or admins can subscribe, pay, cancel or change payment methods | Any recruiter or member could |
+| Candidates (students, job seekers, alumni): one monthly allowance across internships **and** jobs; Plus plan is *Student Plus* for students and *Career Plus* for job seekers | Job applications skipped the allowance; a paid overage invoice no longer blocks applying |
+| Only the organisation's owner or admins can subscribe, pay, cancel or change payment methods; employees see their organisation's plan read-only (Billing page) | Any recruiter or member could |
 | Admins can cancel (void) only unpaid invoices, with a reason that is logged and sent to the payer | Money paid against a cancelled invoice is recorded as *Refund due*, and grants nothing |
 
 Live checkout round trip: before redirecting to Flutterwave the app remembers the invoice; back on the
@@ -913,7 +913,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 324 tests passing (unit + integration), incl. `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 329 tests passing (unit + integration), incl. `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

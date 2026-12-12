@@ -111,11 +111,10 @@ def apply_to_job(
     if existing:
         raise HTTPException(status_code=409, detail="Already applied to this job")
 
-    # Students have one monthly application allowance. Job applications used
-    # to skip it entirely, so the Free limit and overage billing only applied
-    # to internships.
+    # Every candidate has one monthly application allowance (Free or Plus).
+    # Job applications used to skip it, and job seekers had no limit at all.
     billing = None
-    if current_user.role == "student":
+    if current_user.role in ("student", "jobseeker", "alumni"):
         from app.core.errors import ApplicationLimitExceeded
         from app.presentation.deps import get_billing_service
         billing = get_billing_service(session)

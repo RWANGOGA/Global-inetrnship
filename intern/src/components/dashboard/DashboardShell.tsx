@@ -55,6 +55,7 @@ import { EmployerBilling } from "./employer/EmployerBilling";
 
 import { EmployeeTestimonial } from "./employee/EmployeeTestimonial";
 import { EmployeeOverview } from "./employee/EmployeeOverview";
+import { EmployeeBilling } from "./employee/EmployeeBilling";
 import { AdminActivity } from "./admin/AdminActivity";
 
 import { JobSeekerOverview } from "./jobseeker/JobSeekerOverview";
@@ -264,6 +265,8 @@ export function DashboardShell() {
           return <EmployeeOverview />;
         case "testimonial":
           return <EmployeeTestimonial />;
+        case "billing":
+          return <EmployeeBilling />;
         default:
           return <EmployeeOverview />;
       }
@@ -275,6 +278,9 @@ export function DashboardShell() {
           return <JobSeekerRoles />;
         case "apps":
           return <JobSeekerApps />;
+        case "billing":
+          // Job seekers share the candidate allowance and Plus plan.
+          return <StudentBilling />;
         default:
           return <JobSeekerOverview />;
       }

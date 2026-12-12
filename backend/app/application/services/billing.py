@@ -665,6 +665,14 @@ class BillingService:
         from app.infrastructure.orm import StudentSubscriptionORM
         return self._session.get(StudentSubscriptionORM, user_id)
 
+    def _plus_label(self, user_id: str) -> str:
+        """What the Plus plan is called for this account (students keep their name)."""
+        if self._session is None:
+            return "Student Plus"
+        from app.infrastructure.orm import UserORM
+        user = self._session.get(UserORM, user_id)
+        return "Student Plus" if user is None or user.role == "student" else "Career Plus"
+
     def get_student_plan(self, user_id: str) -> dict:
         """Return the student's current plan, including its application allowance."""
         subscription = self._student_subscription_row(user_id)
@@ -679,6 +687,7 @@ class BillingService:
         )
         return {
             "plan": "Student Plus" if active else "Free",
+            "plan_label": self._plus_label(user_id) if active else "Free",
             "status": subscription.status if active else (
                 "expired" if subscription and subscription.status == "active" else "free"
             ),
@@ -771,7 +780,7 @@ class BillingService:
             gateway_invoice = gateway.create_invoice(
                 customer.id,
                 [{
-                    "description": "Student Plus monthly subscription",
+                    "description": f"{self._plus_label(user_id)} monthly subscription",
                     "quantity": 1,
                     "unit_amount_cents": self.STUDENT_PLUS_PRICE_CENTS,
                 }],
@@ -787,9 +796,9 @@ class BillingService:
                 currency="USD",
                 status="open",
                 invoice_number=f"STU-{now.strftime('%Y%m%d')}-{uuid4().hex[:6].upper()}",
-                description="Student Plus monthly subscription",
+                description=f"{self._plus_label(user_id)} monthly subscription",
                 line_items=[{
-                    "description": "Student Plus monthly subscription",
+                    "description": f"{self._plus_label(user_id)} monthly subscription",
                     "quantity": 1,
                     "unit_amount_cents": self.STUDENT_PLUS_PRICE_CENTS,
                     "amount_cents": self.STUDENT_PLUS_PRICE_CENTS,
@@ -860,9 +869,9 @@ class BillingService:
                 currency="USD",
                 status="open",
                 invoice_number=f"STU-{now.strftime('%Y%m%d')}-{uuid4().hex[:6].upper()}",
-                description="Student Plus monthly subscription",
+                description=f"{self._plus_label(user_id)} monthly subscription",
                 line_items=[{
-                    "description": "Student Plus monthly subscription",
+                    "description": f"{self._plus_label(user_id)} monthly subscription",
                     "quantity": 1,
                     "unit_amount_cents": self.STUDENT_PLUS_PRICE_CENTS,
                     "amount_cents": self.STUDENT_PLUS_PRICE_CENTS,
@@ -1815,6 +1824,7 @@ class BillingService:
                 continue
             payer = payers.setdefault(key, {
                 "kind": payer_kind,
+                "role": "employer" if payer_kind == "employer" else "student",
                 "id": payer_id,
                 "name": "",
                 "email": "",
@@ -1841,9 +1851,10 @@ class BillingService:
                 user = self._session.get(UserORM, payer["id"])
                 if user:
                     payer["name"], payer["email"] = user.name, user.email
+                    payer["role"] = user.role
                 sub = self._session.get(StudentSubscriptionORM, payer["id"])
                 if sub and sub.status == "active":
-                    payer["plan"] = "Student Plus"
+                    payer["plan"] = self._plus_label(payer["id"])
             else:
                 org = self._session.get(OrganisationORM, payer["id"])
                 if org:
