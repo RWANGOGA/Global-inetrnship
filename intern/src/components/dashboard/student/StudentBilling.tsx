@@ -557,7 +557,7 @@ export function StudentBilling() {
           {over > 0 && (
             <div style={{ marginTop: "14px", padding: "14px", background: "var(--blue-tint)", border: "1px solid var(--blue)", borderRadius: "var(--r-md)" }}>
               <div style={{ display: "flex", alignItems: "start", gap: "8px" }}>
-                <span style={{ color: "var(--blue)", fontSize: "16px" }}>⚠</span>
+                <span style={{ color: "var(--blue)" }}><Icon name="alert-triangle" size={16} /></span>
                 <div>
                   <strong style={{ color: "var(--blue)", fontSize: "13px" }}>Monthly application allowance exceeded</strong>
                   <p style={{ margin: "4px 0 0", fontSize: "12px", color: "var(--ink-2)", lineHeight: 1.6 }}>You have {over} overage application{over !== 1 ? "s" : ""}. Pay the invoice below to continue applying.</p>
@@ -573,11 +573,7 @@ export function StudentBilling() {
         <div className="ph"><span className="lbl blue">Invoices</span><span className="lbl blue" style={{ fontSize: "10px", fontWeight: 700 }}>{invoices.length} total</span></div>
         <div className="pb" style={{ padding: "16px 20px 20px" }}>
           {invoices.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "32px 20px", color: "var(--muted)" }}>
-              <div style={{ fontSize: "24px", marginBottom: "10px", opacity: 0.4 }}>📄</div>
-              <p style={{ fontSize: "14px", margin: 0, fontWeight: 600, color: "var(--ink)" }}>No invoices</p>
-              <p style={{ fontSize: "12px", marginTop: "4px", color: "var(--ink-2)", fontWeight: 500 }}>No invoices are due.</p>
-            </div>
+<div className="catalog-state" style={{ border: 0 }}><span style={{ display: "flex", justifyContent: "center", color: "var(--muted)" }}><Icon name="file-text" size={22} /></span><p style={{ margin: "8px 0 0", fontWeight: 600, color: "var(--ink)" }}>No invoices</p><p className="tsub" style={{ marginTop: "4px" }}>No invoices are due.</p></div>
           ) : (
             <div style={{ overflowX: "auto", borderRadius: "var(--r-md)", border: "1px solid var(--rule)" }}>
               <table className="dtable">

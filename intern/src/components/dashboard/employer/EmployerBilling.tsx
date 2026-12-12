@@ -346,7 +346,7 @@ export function EmployerBilling() {
             </div>
           ) : (
             <div className={billingStyles.employerEmpty}>
-              <div className={billingStyles.employerEmptyIcon}>📄</div>
+              <div className={billingStyles.employerEmptyIcon}><Icon name="file-text" size={22} /></div>
               <p className={billingStyles.employerEmptyTitle}>No invoices yet</p>
               <p className={billingStyles.employerEmptyDescription}>Invoices will appear here after you upgrade to a paid plan.</p>
             </div>
@@ -385,7 +385,7 @@ export function EmployerBilling() {
             </div>
           ) : (
             <div className={billingStyles.employerEmpty}>
-              <div className={billingStyles.employerEmptyIcon}>💳</div>
+              <div className={billingStyles.employerEmptyIcon}><Icon name="doc" size={22} /></div>
               <p className={billingStyles.employerEmptyTitle}>No payments recorded yet</p>
             </div>
           )}

@@ -14,7 +14,6 @@ import {
   type AdminPayerProfile,
 } from "../../../lib/api";
 import { Icon } from "../../icons/Icons";
-import { BillingStatusBanner } from "../common/BillingStatusBanner";
 import billingStyles from "../common/Billing.module.css";
 
 /** Cancel an unpaid invoice (e.g. waive an overage). The reason is logged and sent to the payer. */
@@ -81,14 +80,12 @@ function formatDate(iso: string | null) {
   return iso ? new Date(iso).toLocaleDateString() : "—";
 }
 
-function MetricCard({ label, value, icon, color }: { label: string; value: string | number; icon: string; color: string }) {
+/** Standard dashboard KPI tile (same as every other dashboard). */
+function MetricCard({ label, value, color }: { label: string; value: string | number; icon?: string; color: string }) {
   return (
-    <div style={{ padding: "12px 14px", borderRight: "1px solid var(--rule)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-        <span style={{ fontSize: "18px" }}>{icon}</span>
-        <div style={{ fontSize: "10px", color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.12em", fontWeight: 600, fontFamily: "var(--mono)" }}>{label}</div>
-      </div>
-      <div style={{ fontSize: "20px", fontWeight: 700, color, fontFamily: "var(--sans)" }}>{value}</div>
+    <div className="kpi">
+      <b style={{ color }}>{value}</b>
+      <span className="lbl">{label}</span>
     </div>
   );
 }
@@ -439,15 +436,18 @@ export function AdminBilling() {
         </button>
       </div>
 
-      {/* Billing status banner */}
-      <BillingStatusBanner plan="All plans" status={overdue ? "open" : "active"} overdue={overdue} />
+      {overdue && (
+        <div className="tnote warn" style={{ marginBottom: "16px" }}>
+          {outstanding.length} invoice{outstanding.length === 1 ? " is" : "s are"} overdue ({formatCents(totalOutstanding)}). See Outstanding invoices below.
+        </div>
+      )}
 
       {/* Revenue overview KPI strip */}
       <div className="kpis" style={{ marginBottom: "22px" }}>
-        <MetricCard label="Total revenue" value={revenue ? formatCents(revenue.total_revenue_cents) : "—"} icon="💰" color="var(--green)" />
-        <MetricCard label="Outstanding" value={formatCents(totalOutstanding)} icon="⚠️" color={overdue ? "var(--red)" : "var(--green)"} />
-        <MetricCard label="Open invoices" value={Array.isArray(invoices) ? invoices.filter(i => i.status === "open").length : 0} icon="📄" color="var(--blue)" />
-        <MetricCard label="Paid transactions" value={paidTxns} icon="✅" color="var(--green)" />
+        <MetricCard label="Total revenue" value={revenue ? formatCents(revenue.total_revenue_cents) : "—"} color="var(--green)" />
+        <MetricCard label="Outstanding" value={formatCents(totalOutstanding)} color={overdue ? "var(--red)" : "var(--green)"} />
+        <MetricCard label="Open invoices" value={Array.isArray(invoices) ? invoices.filter(i => i.status === "open").length : 0} color="var(--blue)" />
+        <MetricCard label="Paid transactions" value={paidTxns} color="var(--green)" />
       </div>
 
       {/* Revenue by gateway */}
@@ -544,11 +544,7 @@ export function AdminBilling() {
         <div className="ph"><span className="lbl blue">Outstanding invoices</span><span className={`tg ${overdue ? "red" : "green"}`} style={{ fontSize: "10px", fontWeight: 700 }}>{outstanding.length} overdue</span></div>
         <div className="pb" style={{ padding: "16px 20px 20px" }}>
           {outstanding.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "32px 20px", color: "var(--muted)" }}>
-              <div style={{ fontSize: "24px", marginBottom: "10px" }}>✅</div>
-              <p style={{ fontSize: "14px", margin: 0, fontWeight: 600, color: "var(--ink)" }}>No overdue invoices</p>
-              <p style={{ fontSize: "12px", marginTop: "4px", color: "var(--ink-2)", fontWeight: 500 }}>All payments current.</p>
-            </div>
+<div className="catalog-state" style={{ border: 0 }}><span style={{ display: "flex", justifyContent: "center", color: "var(--muted)" }}><Icon name="check" size={22} /></span><p style={{ margin: "8px 0 0", fontWeight: 600, color: "var(--ink)" }}>No overdue invoices</p><p className="tsub" style={{ marginTop: "4px" }}>All payments current.</p></div>
           ) : (
             <div style={{ overflowX: "auto", borderRadius: "var(--r-md)", border: "1px solid var(--rule)" }}>
               <table className="dtable">
@@ -633,10 +629,7 @@ export function AdminBilling() {
               </table>
             </div>
           ) : (
-            <div style={{ textAlign: "center", padding: "32px 20px", color: "var(--muted)" }}>
-              <div style={{ fontSize: "24px", marginBottom: "10px" }}>📄</div>
-              <p style={{ fontSize: "14px", margin: 0, fontWeight: 600, color: "var(--ink)" }}>No invoices found</p>
-            </div>
+<div className="catalog-state" style={{ border: 0 }}><span style={{ display: "flex", justifyContent: "center", color: "var(--muted)" }}><Icon name="file-text" size={22} /></span><p style={{ margin: "8px 0 0", fontWeight: 600, color: "var(--ink)" }}>No invoices found</p></div>
           )}
           {Array.isArray(invoices) && invoices.length > 100 && (
             <p className="lbl" style={{ marginTop: "16px", textAlign: "center" }}>Showing 100 of {invoices.length} invoices</p>
@@ -691,10 +684,7 @@ export function AdminBilling() {
               </table>
             </div>
           ) : (
-            <div style={{ textAlign: "center", padding: "32px 20px", color: "var(--muted)" }}>
-              <div style={{ fontSize: "24px", marginBottom: "10px" }}>💳</div>
-              <p style={{ fontSize: "14px", margin: 0, fontWeight: 600, color: "var(--ink)" }}>No transactions recorded yet</p>
-            </div>
+<div className="catalog-state" style={{ border: 0 }}><span style={{ display: "flex", justifyContent: "center", color: "var(--muted)" }}><Icon name="doc" size={22} /></span><p style={{ margin: "8px 0 0", fontWeight: 600, color: "var(--ink)" }}>No transactions recorded yet</p></div>
           )}
           {Array.isArray(transactions) && transactions.length > 100 && (
             <p className="lbl" style={{ marginTop: "16px", textAlign: "center" }}>Showing 100 of {transactions.length} transactions</p>
