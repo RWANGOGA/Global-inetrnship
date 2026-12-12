@@ -9,6 +9,13 @@ import { listThreads } from "../../lib/chat";
 import { MessagesView } from "./common/MessagesView";
 import { NotificationsView } from "./common/NotificationsView";
 import { SavedSearchesView } from "./common/SavedSearchesView";
+import { AssessmentsView } from "./common/AssessmentsView";
+import { OffersView } from "./common/OffersView";
+import { ResumeImport } from "./student/ResumeImport";
+import { EmployerOffers } from "./employer/EmployerOffers";
+import { EmployerTalentPools } from "./employer/EmployerTalentPools";
+import { EmployerReferrals } from "./employer/EmployerReferrals";
+import { EmployerBranding } from "./employer/EmployerBranding";
 
 // Views
 import { AdminOverview } from "./admin/AdminOverview";
@@ -132,6 +139,12 @@ export function DashboardShell() {
     billing: "Billing",
     notifications: "Notifications",
     "saved-searches": "Saved searches",
+    resume: "Resume import",
+    assessments: "Skill assessments",
+    offers: "Offers",
+    pools: "Talent pools",
+    referrals: "Referrals",
+    branding: "Employer brand",
   };
 
   const currentTitle = titles[dash] || "Overview";
@@ -143,6 +156,8 @@ export function DashboardShell() {
     if (dash === "messages") return <MessagesView />;
     if (dash === "notifications") return <NotificationsView />;
     if (dash === "saved-searches") return <SavedSearchesView />;
+    if (dash === "assessments" && role !== "employer" && role !== "admin") return <AssessmentsView />;
+    if (dash === "offers" && role !== "employer" && role !== "admin") return <OffersView />;
 
     if (role === "admin") {
       switch (dash) {
@@ -197,6 +212,8 @@ export function DashboardShell() {
           return <StudentPack />;
         case "testimonial":
           return <StudentTestimonial />;
+        case "resume":
+          return <ResumeImport />;
         case "billing":
           return <StudentBilling />;
         default:
@@ -214,6 +231,14 @@ export function DashboardShell() {
           return <EmployerJobs />;
         case "talent-search":
           return <EmployerTalentSearch />;
+        case "offers":
+          return <EmployerOffers />;
+        case "pools":
+          return <EmployerTalentPools />;
+        case "referrals":
+          return <EmployerReferrals />;
+        case "branding":
+          return <EmployerBranding />;
         case "profile":
           return <EmployerProfile />;
         case "team":

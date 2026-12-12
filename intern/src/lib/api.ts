@@ -2266,6 +2266,8 @@ export interface ApplicantDetail {
   job_title: string | null;
   documents: any[];
   match_score: ApplicantMatchScore | null;
+  verified_skills?: { skill: string; score: number; level: string; verified_at: string }[];
+  stage?: string;
 }
 
 export async function fetchApplicantDetail(

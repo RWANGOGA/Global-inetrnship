@@ -6,6 +6,7 @@ import { fetchApplicantDetail, ApplicantDetail, createOrgInterview, interviewIcs
 import type { ApplicationTimelineDto } from "../../../types";
 import { Icon, IconName } from "../../icons/Icons";
 import { sendDirectMessage } from "../../../lib/chat";
+import { ApplicantEvaluation } from "./ApplicantEvaluation";
 
 function StatusBadge({ status }: { status: string }) {
   const colors: Record<string, { label: string; className: string }> = {
@@ -73,7 +74,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
   const [detail, setDetail] = useState<ApplicantDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "documents" | "match" | "references">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "evaluation" | "documents" | "match" | "references">("overview");
   const [interviewOpen, setInterviewOpen] = useState(false);
   const [interviewWhen, setInterviewWhen] = useState("");
   const [interviewDuration, setInterviewDuration] = useState(30);
@@ -191,6 +192,9 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
         <button type="button" className={`btn btn-sm ${activeTab === "overview" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("overview")}>
           <Icon name="user" size={14} /> Overview
         </button>
+        <button type="button" className={`btn btn-sm ${activeTab === "evaluation" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("evaluation")}>
+          <Icon name="shield-check" size={14} /> Evaluation &amp; offer
+        </button>
         <button type="button" className={`btn btn-sm ${activeTab === "documents" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("documents")}>
           <Icon name="doc" size={14} /> Documents ({d.documents.length})
         </button>
@@ -202,7 +206,22 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
         </button>
       </div>
 
+      {activeTab === "evaluation" && (
+        <ApplicantEvaluation
+          applicationId={d.application_id}
+          candidateId={d.student_id}
+          candidateName={d.student_name}
+          postingTitle={oppTitle || ""}
+          stage={timeline?.stage || d.stage || ""}
+          verifiedSkills={d.verified_skills || []}
+          onChanged={() => {
+            fetchApplicationTimeline(d.application_id).then(setTimeline).catch(() => undefined);
+          }}
+        />
+      )}
+
       {/* Tab Content */}
+      {activeTab !== "evaluation" && (
       <div style={{ background: "var(--white)", border: "1px solid var(--rule)", borderRadius: "var(--r-xl)", padding: "28px" }}>
         {activeTab === "overview" && (
           <div style={{ display: "grid", gap: "24px" }}>
@@ -239,6 +258,15 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                 </div>
               </div>
             </div>
+
+            {(d.verified_skills || []).length > 0 && (
+              <div className="trow" style={{ gap: "6px" }}>
+                <span className="lbl" style={{ marginRight: "4px" }}>Verified skills</span>
+                {(d.verified_skills || []).map((b) => (
+                  <span key={b.skill} className="tg green"><Icon name="shield-check" size={10} /> {b.skill} · {b.score}%</span>
+                ))}
+              </div>
+            )}
 
             {/* Statement & Cover Letter */}
             {d.statement && (
@@ -460,6 +488,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
         )}
 
       </div>
+      )}
 
       <style jsx>{`
         @keyframes fadeIn {

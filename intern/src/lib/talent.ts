@@ -1,0 +1,459 @@
+// Talent suite client: resume parsing, skill assessments, offers, and the
+// employer hiring tools (scorecards, talent pools, referrals, branding).
+//
+// Kept beside api.ts rather than inside it (that file is already ~3,000 lines).
+// Same conventions: the backend's snake_case DTOs are returned as-is and the
+// typed ApiError carries the server's message so screens can show it verbatim.
+import { API_BASE, ApiError, getToken } from "./api";
+
+function headers(json = true): Record<string, string> {
+  const token = getToken();
+  return {
+    Accept: "application/json",
+    ...(json ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: headers(!isForm && body !== undefined),
+    body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let detail: any = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data && data.detail !== undefined) {
+        detail = Array.isArray(data.detail)
+          ? data.detail.map((d: any) => String(d.msg || "").replace(/^Value error, /, "")).join(" ")
+          : data.detail;
+      }
+    } catch {
+      /* keep the status-derived message */
+    }
+    throw new ApiError(res.status, detail);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** Human message for any thrown value (string details and {message} objects). */
+export function errorText(error: unknown, fallback = "Something went wrong. Please try again."): string {
+  if (error instanceof ApiError) {
+    const d: any = error.detail;
+    if (typeof d === "string" && d) return d;
+    if (d && typeof d === "object" && d.message) return d.message;
+  }
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+// ---- Resume parsing ---------------------------------------------------------
+
+export type Confidence = "high" | "medium" | "low";
+
+export interface ParsedSkill {
+  name: string;
+  category: string;
+  level: number;
+  confidence: Confidence;
+  sections: string[];
+  evidence: string;
+  selected: boolean;
+  owned: boolean;
+}
+
+export interface ParsedExperience {
+  title: string;
+  organisation: string;
+  period: string;
+  months: number;
+  current: boolean;
+  highlights: string[];
+}
+
+export interface ParsedEducation {
+  institution: string;
+  qualification: string;
+  course: string;
+  period: string;
+  grade: string;
+}
+
+export interface ResumeParseResult {
+  contact: {
+    name: string;
+    email: string;
+    phone: string;
+    location: string;
+    links: { linkedin: string; github: string; portfolio: string; other: string[] };
+  };
+  summary: string;
+  education: ParsedEducation[];
+  experience: ParsedExperience[];
+  projects: { name: string; description: string; skills: string[] }[];
+  certifications: string[];
+  languages: string[];
+  skills: ParsedSkill[];
+  other_skills: string[];
+  profile_suggestion: {
+    course: string;
+    university: string;
+    year: string;
+    cgpa: number | null;
+    cgpa_scale: number | null;
+  };
+  total_experience_months: number;
+  sections_found: string[];
+  quality: { score: number; passed: string[]; tips: string[] };
+}
+
+export interface ProfileSnapshot {
+  user_id: string;
+  course: string;
+  year: string;
+  cgpa: number;
+  university: string;
+  skills: string[];
+  talent_search_opt_in: boolean;
+  skills_confidence: Record<string, number>;
+  skills_source: Record<string, string>;
+}
+
+export interface ResumeParse {
+  filename: string;
+  kind: "pdf" | "docx" | "txt";
+  page_count: number;
+  char_count: number;
+  parsed_at: string;
+  applied_at: string | null;
+  applied: { skills?: string[]; fields?: string[] };
+  result: ResumeParseResult;
+  profile: ProfileSnapshot;
+}
+
+export type ProfileField = "course" | "university" | "year" | "cgpa";
+
+export interface ApplyResumeResult {
+  profile: ProfileSnapshot;
+  added_skills: string[];
+  updated_fields: ProfileField[];
+  skipped_fields: ProfileField[];
+}
+
+export async function fetchResumeParse(): Promise<ResumeParse | null> {
+  try {
+    return await request<ResumeParse>("GET", "/resume/parse");
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export function parseResume(file?: File): Promise<ResumeParse> {
+  const body = new FormData();
+  if (file) body.append("file", file);
+  return request<ResumeParse>("POST", "/resume/parse", body);
+}
+
+export function applyResume(selection: { skills?: string[] | null; fields?: ProfileField[] | null }): Promise<ApplyResumeResult> {
+  return request<ApplyResumeResult>("POST", "/resume/parse/apply", {
+    skills: selection.skills ?? null,
+    fields: selection.fields ?? null,
+  });
+}
+
+// ---- Assessments -------------------------------------------------------------
+
+export interface VerifiedSkill {
+  skill: string;
+  score: number;
+  level: string;
+  verified_at: string;
+  expires_at?: string;
+}
+
+export type AssessmentStatus = "not_started" | "in_progress" | "passed" | "failed" | "cooldown";
+
+export interface AssessmentItem {
+  skill: string;
+  category: string;
+  about: string;
+  questions: number;
+  time_limit_seconds: number;
+  pass_mark: number;
+  status: AssessmentStatus;
+  best_score: number | null;
+  attempts: number;
+  badge: VerifiedSkill | null;
+  retry_at: string | null;
+  attempt_id: string | null;
+  on_profile: boolean;
+}
+
+export interface AssessmentCatalogue {
+  pass_mark: number;
+  questions_per_attempt: number;
+  time_limit_seconds: number;
+  retry_cooldown_hours: number;
+  items: AssessmentItem[];
+}
+
+export interface AssessmentAttempt {
+  id: string;
+  skill: string;
+  status: string;
+  started_at: string;
+  expires_at: string;
+  time_limit_seconds: number;
+  questions: { id: string; prompt: string; code: string; options: string[] }[];
+  answers: Record<string, number>;
+}
+
+export interface AssessmentResult {
+  id: string;
+  skill: string;
+  status: "passed" | "failed" | "expired";
+  score: number;
+  correct: number;
+  total: number;
+  pass_mark: number;
+  passed: boolean;
+  submitted_at: string | null;
+  retry_at: string | null;
+  badge: VerifiedSkill | null;
+  review: {
+    id: string;
+    prompt: string;
+    code: string;
+    options: string[];
+    chosen: number | null;
+    correct_option: number;
+    is_correct: boolean;
+    explanation: string;
+  }[];
+}
+
+export const fetchAssessments = () => request<AssessmentCatalogue>("GET", "/assessments");
+export const startAssessment = (skill: string) => request<AssessmentAttempt>("POST", "/assessments/start", { skill });
+export const submitAssessment = (attemptId: string, answers: Record<string, number>) =>
+  request<AssessmentResult>("POST", `/assessments/attempts/${attemptId}/submit`, { answers });
+export const fetchMyBadges = () => request<{ candidate_id: string; items: VerifiedSkill[] }>("GET", "/assessments/badges/me");
+
+// ---- Offers ----------------------------------------------------------------------
+
+export type OfferStatus = "sent" | "accepted" | "declined" | "withdrawn" | "expired";
+
+export interface Offer {
+  id: string;
+  org_id: string;
+  org_name: string;
+  application_id: string;
+  application_type: "internship" | "job";
+  candidate_id: string;
+  candidate_name: string;
+  candidate_email: string;
+  posting_title: string;
+  role_title: string;
+  compensation: string;
+  start_date: string;
+  expires_at: string;
+  location: string;
+  message: string;
+  terms: string[];
+  status: OfferStatus;
+  response_note: string;
+  created_at: string;
+  responded_at: string | null;
+  accent_color: string;
+  logo_url: string;
+}
+
+export interface OfferDraft {
+  application_id: string;
+  role_title: string;
+  compensation: string;
+  start_date: string;
+  expires_at: string;
+  location: string;
+  message: string;
+  terms: string[];
+}
+
+export const fetchMyOffers = () => request<{ total: number; items: Offer[] }>("GET", "/offers/me");
+export const respondToOffer = (id: string, decision: "accept" | "decline", note = "") =>
+  request<Offer>("POST", `/offers/${id}/respond`, { decision, note });
+export const fetchOrgOffers = () => request<{ total: number; items: Offer[] }>("GET", "/employer/offers");
+export const createOffer = (draft: OfferDraft) => request<Offer>("POST", "/employer/offers", draft);
+export const withdrawOffer = (id: string, note = "") => request<Offer>("POST", `/employer/offers/${id}/withdraw`, { note });
+
+// ---- Scorecards ----------------------------------------------------------------------
+
+export type Recommendation = "strong_yes" | "yes" | "no" | "strong_no";
+
+export interface ScorecardRating {
+  criterion: string;
+  rating: number;
+  note: string;
+}
+
+export interface Scorecard {
+  id: string;
+  application_id: string;
+  reviewer_id: string;
+  reviewer_name: string;
+  stage: string;
+  ratings: ScorecardRating[];
+  overall: number;
+  recommendation: Recommendation;
+  summary: string;
+  created_at: string;
+  updated_at: string;
+  is_mine: boolean;
+}
+
+export interface ScorecardList {
+  application_id: string;
+  template: string[];
+  items: Scorecard[];
+  summary: {
+    count: number;
+    average: number | null;
+    recommendations: Record<Recommendation, number>;
+    criteria: Record<string, number>;
+    verdict: string;
+  };
+}
+
+export const fetchScorecards = (applicationId: string) =>
+  request<ScorecardList>("GET", `/employer/applications/${applicationId}/scorecards`);
+export const saveMyScorecard = (
+  applicationId: string,
+  body: { stage: string; ratings: ScorecardRating[]; recommendation: Recommendation; summary: string }
+) => request<Scorecard>("PUT", `/employer/applications/${applicationId}/scorecards/me`, body);
+export const deleteScorecard = (id: string) => request<void>("DELETE", `/employer/scorecards/${id}`);
+
+// ---- Talent pools ------------------------------------------------------------------------
+
+export interface TalentPool {
+  id: string;
+  name: string;
+  description: string;
+  member_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PoolMember {
+  candidate_id: string;
+  name: string;
+  email: string;
+  course: string;
+  university: string;
+  year: string;
+  skills: string[];
+  verified_skills: VerifiedSkill[];
+  note: string;
+  source: string;
+  added_at: string;
+}
+
+export const fetchPools = () => request<{ total: number; items: TalentPool[] }>("GET", "/employer/talent-pools");
+export const createPool = (name: string, description: string) =>
+  request<TalentPool>("POST", "/employer/talent-pools", { name, description });
+export const updatePool = (id: string, name: string, description: string) =>
+  request<TalentPool>("PATCH", `/employer/talent-pools/${id}`, { name, description });
+export const deletePool = (id: string) => request<void>("DELETE", `/employer/talent-pools/${id}`);
+export const fetchPoolMembers = (id: string) =>
+  request<{ pool: TalentPool; items: PoolMember[] }>("GET", `/employer/talent-pools/${id}/members`);
+export const addPoolMember = (poolId: string, candidateId: string, source: string, note = "") =>
+  request<TalentPool>("POST", `/employer/talent-pools/${poolId}/members`, { candidate_id: candidateId, source, note });
+export const removePoolMember = (poolId: string, candidateId: string) =>
+  request<void>("DELETE", `/employer/talent-pools/${poolId}/members/${candidateId}`);
+export const fetchCandidatePools = (candidateId: string) =>
+  request<{ candidate_id: string; pool_ids: string[] }>("GET", `/employer/candidates/${candidateId}/pools`);
+
+// ---- Referrals ------------------------------------------------------------------------------
+
+export type ReferralStatus = "submitted" | "reviewing" | "interviewing" | "hired" | "declined";
+
+export interface Referral {
+  id: string;
+  referrer_id: string;
+  referrer_name: string;
+  candidate_name: string;
+  candidate_email: string;
+  candidate_id: string | null;
+  candidate_on_platform: boolean;
+  posting_type: string;
+  posting_id: string;
+  posting_title: string;
+  relationship: string;
+  note: string;
+  status: ReferralStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReferralDraft {
+  candidate_name: string;
+  candidate_email: string;
+  posting_type: "internship" | "job" | "";
+  posting_id: string;
+  relationship: string;
+  note: string;
+}
+
+export const fetchReferrals = () =>
+  request<{ total: number; counts: Record<ReferralStatus, number>; items: Referral[] }>("GET", "/employer/referrals");
+export const createReferral = (draft: ReferralDraft) => request<Referral>("POST", "/employer/referrals", draft);
+export const updateReferral = (id: string, status: ReferralStatus) =>
+  request<Referral>("PATCH", `/employer/referrals/${id}`, { status });
+
+// ---- Branding ---------------------------------------------------------------------------------
+
+export interface Branding {
+  org_id: string;
+  org_name: string;
+  sector: string;
+  loc: string;
+  about: string;
+  tagline: string;
+  accent_color: string;
+  logo_url: string;
+  cover_url: string;
+  website: string;
+  headcount: string;
+  founded: string;
+  mission: string;
+  values: string[];
+  perks: string[];
+  social: Record<string, string>;
+  hiring_process: string[];
+  updated_at: string;
+  completeness: number;
+}
+
+export type BrandingDraft = Omit<Branding, "org_id" | "org_name" | "sector" | "loc" | "about" | "updated_at" | "completeness">;
+
+export const fetchMyBranding = () => request<Branding>("GET", "/employer/branding");
+export const saveMyBranding = (draft: BrandingDraft) => request<Branding>("PUT", "/employer/branding", draft);
+export const fetchPublicBranding = (orgId: string) => request<Branding>("GET", `/organizations/${orgId}/branding`);
+
+// ---- Formatting helpers shared by the views ---------------------------------------------------
+
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function daysUntil(iso: string): number {
+  const end = new Date(`${iso}T23:59:59`).getTime();
+  return Math.ceil((end - Date.now()) / 86_400_000);
+}
+
+export const LEVEL_LABEL: Record<number, string> = { 1: "Beginner", 2: "Intermediate", 3: "Advanced" };

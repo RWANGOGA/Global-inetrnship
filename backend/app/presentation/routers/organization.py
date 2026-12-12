@@ -42,6 +42,8 @@ from pydantic import BaseModel
 from typing import Optional
 from app.infrastructure.orm import StudentProfileORM, UserORM
 from app.infrastructure.repositories import SqlAlchemyPlacementRepository
+from app.application.talent_access import verified_skills_for
+from app.application.pipeline import current_stage as pipeline_stage
 
 router = APIRouter(prefix="/organization", tags=["organization"])
 
@@ -820,6 +822,11 @@ def get_applicant_detail(
         job_title=job_title,
         documents=[StudentDocumentRead.model_validate(d, from_attributes=True) for d in documents],
         match_score=match_score,
+        verified_skills=[
+            {"skill": b.skill, "score": b.score, "level": b.level, "verified_at": b.verified_at}
+            for b in verified_skills_for(session, [app.user_id]).get(app.user_id, [])
+        ],
+        stage=pipeline_stage(app),
     )
 
 
@@ -873,7 +880,13 @@ def search_student_profiles(
     query = query.offset(filters.offset).limit(filters.limit)
     
     profiles = query.all()
-    return [StudentProfileRead.model_validate(p, from_attributes=True) for p in profiles]
+    badges = verified_skills_for(session, [p.user_id for p in profiles])
+    results = []
+    for p in profiles:
+        read = StudentProfileRead.model_validate(p, from_attributes=True)
+        read.verified_skills = [b.skill for b in badges.get(p.user_id, [])]
+        results.append(read)
+    return results
 
 
 @router.get("/talent-search/courses", response_model=list[str])

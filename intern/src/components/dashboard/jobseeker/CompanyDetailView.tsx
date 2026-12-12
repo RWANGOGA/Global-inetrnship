@@ -5,6 +5,7 @@ import { useApp } from "../../../context/AppContext";
 import { fetchOrganization, isApiEnabled } from "../../../lib/api";
 import { CompanyProfile, Job } from "../../../types";
 import { Icon, IconName } from "../../icons/Icons";
+import { Branding, fetchPublicBranding } from "../../../lib/talent";
 
 interface CompanyDetailViewProps {
   orgId: string;
@@ -71,6 +72,7 @@ export function CompanyDetailView({ orgId, onClose }: CompanyDetailViewProps) {
   const [jobs, setJobs] = React.useState<Job[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
+  const [brand, setBrand] = React.useState<Branding | null>(null);
 
   React.useEffect(() => {
     loadOrganization();
@@ -82,6 +84,8 @@ export function CompanyDetailView({ orgId, onClose }: CompanyDetailViewProps) {
     try {
       const data = await fetchOrganization(orgId);
       setOrg(data);
+      // Employer brand is optional; a missing or failed fetch keeps the plain page.
+      fetchPublicBranding(orgId).then(setBrand).catch(() => setBrand(null));
       // Also fetch jobs for this organization
       const { fetchOrganizationJobs } = await import("../../../lib/api");
       const jobsData = await fetchOrganizationJobs();
@@ -146,9 +150,38 @@ export function CompanyDetailView({ orgId, onClose }: CompanyDetailViewProps) {
         <InfoRow label="Location" value={org.loc} icon="brief" />
       </div>
 
+      {brand?.accent_color && <div className="brand-strip" style={{ background: brand.accent_color, marginBottom: "18px" }} />}
+      {brand?.tagline && <p style={{ fontSize: "var(--fs-xl)", fontWeight: 600, lineHeight: 1.35, marginBottom: "18px", color: "var(--ink)" }}>{brand.tagline}</p>}
+
       <DetailSection title="About" icon="brief">
-        <p style={{ whiteSpace: "pre-wrap" }}>{org.about || "No description provided."}</p>
+        <p style={{ whiteSpace: "pre-wrap" }}>{brand?.mission || org.about || "No description provided."}</p>
+        {brand && (brand.website || brand.headcount || brand.founded) && (
+          <div className="trow" style={{ marginTop: "12px" }}>
+            {brand.headcount && <span className="tg">{brand.headcount} people</span>}
+            {brand.founded && <span className="tg">Since {brand.founded}</span>}
+            {brand.website && <a className="btn btn-sm" href={brand.website} target="_blank" rel="noopener noreferrer"><Icon name="arrow" size={12} /> Website</a>}
+          </div>
+        )}
       </DetailSection>
+
+      {brand && (brand.values.length > 0 || brand.perks.length > 0) && (
+        <DetailSection title="Culture and perks" icon="user">
+          {brand.values.length > 0 && (
+            <div className="skill-chips" style={{ marginBottom: brand.perks.length ? "12px" : 0 }}>
+              {brand.values.map((v) => <span key={v} className="skill-chip">{v}</span>)}
+            </div>
+          )}
+          {brand.perks.length > 0 && (
+            <ul className="tlist">{brand.perks.map((p) => <li key={p}>{p}</li>)}</ul>
+          )}
+        </DetailSection>
+      )}
+
+      {brand && brand.hiring_process.length > 0 && (
+        <DetailSection title="How they hire" icon="check">
+          <ol className="steps">{brand.hiring_process.map((s) => <li key={s}><span>{s}</span></li>)}</ol>
+        </DetailSection>
+      )}
 
       {jobs.length > 0 && (
         <DetailSection title="Open Opportunities" icon="brief">

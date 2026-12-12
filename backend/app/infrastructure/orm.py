@@ -601,3 +601,174 @@ class ApplicationEventORM(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     actor_id: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[str] = mapped_column(String, default="", index=True)
+
+
+# ---------------------------------------------------------------------------
+# Talent suite: resume parsing, skill assessments, employer hiring tools.
+# All tables are new, so ``create_all`` creates them on an existing database
+# without an ``ensure_schema`` migration.
+# ---------------------------------------------------------------------------
+
+
+class ResumeParseORM(Base):
+    """The latest structured parse of a student's resume (one per student)."""
+
+    __tablename__ = "resume_parses"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    filename: Mapped[str] = mapped_column(String, default="")
+    kind: Mapped[str] = mapped_column(String, default="")  # pdf | docx | txt
+    page_count: Mapped[int] = mapped_column(Integer, default=0)
+    char_count: Mapped[int] = mapped_column(Integer, default=0)
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    parsed_at: Mapped[str] = mapped_column(String, default="")
+    applied_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    applied: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class AssessmentAttemptORM(Base):
+    """One sitting of a skill assessment. Questions are fixed at start."""
+
+    __tablename__ = "assessment_attempts"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    skill: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    question_ids: Mapped[list] = mapped_column(JSON, default=list)
+    # Per-question option order shown to the candidate: {question_id: [option_index, ...]}
+    option_order: Mapped[dict] = mapped_column(JSON, default=dict)
+    answers: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String, default="in_progress")  # in_progress | passed | failed | expired
+    score: Mapped[int] = mapped_column(Integer, default=0)  # percent
+    correct: Mapped[int] = mapped_column(Integer, default=0)
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    started_at: Mapped[str] = mapped_column(String, default="")
+    expires_at: Mapped[str] = mapped_column(String, default="")
+    submitted_at: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class VerifiedSkillORM(Base):
+    """A badge: the candidate passed this skill's assessment."""
+
+    __tablename__ = "verified_skills"
+    __table_args__ = (UniqueConstraint("user_id", "skill", name="uq_verified_skill"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    skill: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    score: Mapped[int] = mapped_column(Integer, default=0)
+    level: Mapped[str] = mapped_column(String, default="")  # Verified | Advanced
+    attempt_id: Mapped[str] = mapped_column(String, default="")
+    verified_at: Mapped[str] = mapped_column(String, default="")
+    expires_at: Mapped[str] = mapped_column(String, default="")
+
+
+class ScorecardORM(Base):
+    """One reviewer's structured evaluation of one application."""
+
+    __tablename__ = "scorecards"
+    __table_args__ = (UniqueConstraint("application_id", "reviewer_id", name="uq_scorecard_reviewer"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    org_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    application_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    application_type: Mapped[str] = mapped_column(String, default="internship")  # internship | job
+    candidate_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    reviewer_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    reviewer_name: Mapped[str] = mapped_column(String, default="")
+    stage: Mapped[str] = mapped_column(String, default="screening")
+    ratings: Mapped[list] = mapped_column(JSON, default=list)  # [{criterion, rating, note}]
+    overall: Mapped[float] = mapped_column(default=0.0)
+    recommendation: Mapped[str] = mapped_column(String, default="")  # strong_yes | yes | no | strong_no
+    summary: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[str] = mapped_column(String, default="")
+    updated_at: Mapped[str] = mapped_column(String, default="")
+
+
+class OfferORM(Base):
+    __tablename__ = "offers"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    org_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    application_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    application_type: Mapped[str] = mapped_column(String, default="internship")
+    candidate_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    role_title: Mapped[str] = mapped_column(String, default="")
+    compensation: Mapped[str] = mapped_column(String, default="")
+    start_date: Mapped[str] = mapped_column(String, default="")
+    expires_at: Mapped[str] = mapped_column(String, default="")
+    location: Mapped[str] = mapped_column(String, default="")
+    message: Mapped[str] = mapped_column(Text, default="")
+    terms: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String, default="sent")  # sent | accepted | declined | withdrawn | expired
+    response_note: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String, default="")
+    created_at: Mapped[str] = mapped_column(String, default="")
+    responded_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    updated_at: Mapped[str] = mapped_column(String, default="")
+
+
+class TalentPoolORM(Base):
+    __tablename__ = "talent_pools"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    org_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String, default="")
+    created_at: Mapped[str] = mapped_column(String, default="")
+    updated_at: Mapped[str] = mapped_column(String, default="")
+
+
+class TalentPoolMemberORM(Base):
+    __tablename__ = "talent_pool_members"
+    __table_args__ = (UniqueConstraint("pool_id", "candidate_id", name="uq_pool_candidate"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    pool_id: Mapped[str] = mapped_column(ForeignKey("talent_pools.id"), index=True, nullable=False)
+    candidate_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    note: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String, default="manual")  # applicant | talent_search | referral | manual
+    added_by: Mapped[str] = mapped_column(String, default="")
+    added_at: Mapped[str] = mapped_column(String, default="")
+
+
+class ReferralORM(Base):
+    __tablename__ = "referrals"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    org_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    referrer_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    referrer_name: Mapped[str] = mapped_column(String, default="")
+    candidate_name: Mapped[str] = mapped_column(String, nullable=False)
+    candidate_email: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    candidate_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    posting_type: Mapped[str] = mapped_column(String, default="")  # internship | job | ""
+    posting_id: Mapped[str] = mapped_column(String, default="")
+    posting_title: Mapped[str] = mapped_column(String, default="")
+    relationship: Mapped[str] = mapped_column(String, default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String, default="submitted")  # submitted | reviewing | interviewing | hired | declined
+    created_at: Mapped[str] = mapped_column(String, default="")
+    updated_at: Mapped[str] = mapped_column(String, default="")
+
+
+class OrgBrandingORM(Base):
+    """Public employer brand shown on company and posting pages."""
+
+    __tablename__ = "org_branding"
+
+    org_id: Mapped[str] = mapped_column(ForeignKey("organisations.id"), primary_key=True)
+    tagline: Mapped[str] = mapped_column(String, default="")
+    accent_color: Mapped[str] = mapped_column(String, default="")
+    logo_url: Mapped[str] = mapped_column(String, default="")
+    cover_url: Mapped[str] = mapped_column(String, default="")
+    website: Mapped[str] = mapped_column(String, default="")
+    headcount: Mapped[str] = mapped_column(String, default="")
+    founded: Mapped[str] = mapped_column(String, default="")
+    mission: Mapped[str] = mapped_column(Text, default="")
+    values: Mapped[list] = mapped_column(JSON, default=list)
+    perks: Mapped[list] = mapped_column(JSON, default=list)
+    social: Mapped[dict] = mapped_column(JSON, default=dict)
+    hiring_process: Mapped[list] = mapped_column(JSON, default=list)
+    updated_at: Mapped[str] = mapped_column(String, default="")

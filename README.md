@@ -79,8 +79,10 @@ intern/
 │   │   │
 │   │   ├── dashboard/         # Role-based dashboards
 │   │   │   ├── DashboardShell.tsx
-│   │   │   ├── student/       # StudentDashboard
-│   │   │   ├── employer/      # EmployerDashboard
+│   │   │   ├── student/       # incl. ResumeImport
+│   │   │   ├── employer/      # incl. ApplicantEvaluation, EmployerOffers,
+│   │   │   │                  #      EmployerTalentPools, EmployerReferrals, EmployerBranding
+│   │   │   ├── common/        # incl. AssessmentsView, OffersView (student + job seeker)
 │   │   │   ├── admin/         # AdminDashboard
 │   │   │   └── jobseeker/     # JobSeekerDashboard
 │   │   │
@@ -95,6 +97,7 @@ intern/
 │   │
 │   ├── lib/
 │   │   ├── api.ts             # Typed browser↔backend boundary (snake_case ↔ camelCase)
+│   │   ├── talent.ts          # Resume parsing, assessments, offers, scorecards, pools, referrals, branding
 │   │   └── skills.ts          # Client-side matching (mirrors backend)
 │   │
 │   ├── types/
@@ -126,17 +129,25 @@ backend/
 │   │       ├── matching.py    # POST /match
 │   │       ├── advisor.py     # Career advisor
 │   │       ├── billing.py     # Subscription, invoices, payments
-│   │       └── webhooks.py    # Payment gateway callbacks
+│   │       ├── webhooks.py    # Payment gateway callbacks
+│   │       ├── resume_parsing.py  # Parse resume, review, apply to profile
+│   │       ├── assessments.py     # Skill assessments + verified badges
+│   │       └── employer_suite.py  # Scorecards, offers, pools, referrals, branding
 │   │
 │   ├── application/
 │   │   ├── services.py        # Use-case services (Billing, Placement, Matching, etc.)
 │   │   ├── auth.py            # Auth use cases
 │   │   ├── advisor.py         # Career advisor prompt composition
+│   │   ├── pipeline.py        # Application stages, transitions, timeline
+│   │   ├── talent_access.py   # Employer → candidate visibility rule
 │   │   └── ports.py           # Repository & external service interfaces
 │   │
 │   ├── domain/
 │   │   ├── entities.py        # Persistence-independent entities
-│   │   └── matching.py        # Pure matching logic (skills, course, CGPA)
+│   │   ├── matching.py        # Pure matching logic + the skill taxonomy
+│   │   ├── resume_text.py     # Dependency-free PDF/DOCX/TXT text extraction
+│   │   ├── resume_parser.py   # Sections, experience, education, skills with evidence
+│   │   └── assessments.py     # Curated question bank, draw, grade
 │   │
 │   ├── infrastructure/
 │   │   ├── orm.py             # SQLAlchemy models
@@ -158,6 +169,368 @@ backend/
 ├── Dockerfile
 ├── docker-compose.yml
 └── requirements.txt
+```
+
+---
+
+## Diagrams
+
+All diagrams are [Mermaid](https://mermaid.js.org/) and render directly on GitHub.
+
+1. [System context](#1-system-context)
+2. [Backend layers](#2-backend-layers)
+3. [Role → dashboard map](#3-role--dashboard-map)
+4. [Talent suite components](#4-talent-suite-components)
+5. [Resume parsing sequence](#5-resume-parsing-sequence)
+6. [Skill assessment attempt states](#6-skill-assessment-attempt-states)
+7. [Application pipeline stages](#7-application-pipeline-stages)
+8. [Offer lifecycle](#8-offer-lifecycle)
+9. [End-to-end hiring flow](#9-end-to-end-hiring-flow)
+10. [Candidate visibility rule](#10-candidate-visibility-rule)
+11. [Data model (ER)](#11-data-model-er)
+
+### 1. System context
+
+```mermaid
+flowchart LR
+    subgraph Users
+        S["Student"]
+        J["Job seeker"]
+        E["Employer"]
+        A["Placement office / Admin"]
+    end
+    subgraph Frontend["Next.js frontend (intern/)"]
+        UI["Public site + role dashboards"]
+        CTX["AppContext<br/>session · routing · state"]
+        LIB["lib/api.ts · lib/talent.ts"]
+    end
+    subgraph Backend["FastAPI (backend/)"]
+        GW["Gateway app<br/>/health · CORS · /api, /api/v1"]
+        SUB["Feature sub-app<br/>routers"]
+    end
+    DB[("PostgreSQL (Neon)<br/>SQLite in tests")]
+    LLM["Groq LLM<br/>advisor, skill intake"]
+    PAY["Payment gateways<br/>Stripe · PayPal · Flutterwave · M-Pesa"]
+    MAIL["Email sender"]
+
+    S & J & E & A --> UI
+    UI --> CTX --> LIB
+    LIB -- "HTTPS + Bearer JWT" --> GW --> SUB
+    SUB --> DB
+    SUB -. optional .-> LLM
+    SUB --> PAY
+    PAY -- webhooks --> SUB
+    SUB --> MAIL
+```
+
+### 2. Backend layers
+
+```mermaid
+flowchart TB
+    P["presentation/<br/>routers · schemas · deps (DI)"]
+    AP["application/<br/>use-case services · pipeline · notifications · talent_access · ports"]
+    D["domain/<br/>entities · matching · resume_text · resume_parser · assessments"]
+    I["infrastructure/<br/>orm · repositories · db · seed · gateways · groq · email"]
+
+    P --> AP --> D
+    AP --> I
+    I -. implements ports .-> AP
+    P -. reads ORM for thin endpoints .-> I
+```
+
+The domain layer is pure Python with no framework imports, which is why resume
+parsing, grading and matching are unit-tested without a database.
+
+### 3. Role → dashboard map
+
+```mermaid
+flowchart LR
+    ST["Student"] --> ST1["Overview · Placements · Applications"]
+    ST --> ST2["Offers · Skills profile · Resume import · Skill assessments"]
+    ST --> ST3["Learning · Documents · Verification · Pack · Billing"]
+    JS["Job seeker"] --> JS1["Overview · Graduate roles · Applications"]
+    JS --> JS2["Offers · Skill assessments"]
+    EM["Employer"] --> EM1["Placements · Jobs · Applicants<br/>(Evaluation & offer tab)"]
+    EM --> EM2["Offers · Talent search · Talent pools · Referrals"]
+    EM --> EM3["Team · Analytics · Profile · Employer brand · Billing"]
+    AD["Admin"] --> AD1["Review queue · Students · Documents · Reports · Analytics"]
+```
+
+### 4. Talent suite components
+
+```mermaid
+flowchart TB
+    subgraph FE["Frontend views"]
+        RI["student/ResumeImport"]
+        AV["common/AssessmentsView"]
+        OV["common/OffersView"]
+        AE["employer/ApplicantEvaluation"]
+        EO["employer/EmployerOffers"]
+        TP["employer/EmployerTalentPools"]
+        RF["employer/EmployerReferrals"]
+        EB["employer/EmployerBranding"]
+    end
+    subgraph RT["Routers"]
+        R1["resume_parsing.py"]
+        R2["assessments.py"]
+        R3["employer_suite.py"]
+    end
+    subgraph DM["Domain"]
+        D1["resume_text<br/>PDF · DOCX · TXT → text"]
+        D2["resume_parser<br/>text → sections, skills, evidence"]
+        D3["assessments<br/>question bank · draw · grade"]
+        D4["matching.SKILLS<br/>single skill taxonomy"]
+    end
+    subgraph APP["Application"]
+        A1["pipeline<br/>stage transitions + timeline"]
+        A2["talent_access<br/>who may see whom"]
+        A3["notifications"]
+    end
+
+    RI --> R1 --> D1 --> D2 --> D4
+    AV --> R2 --> D3 --> D4
+    OV & AE & EO & TP & RF & EB --> R3
+    R3 --> A1 & A2 & A3
+    R2 --> A2
+```
+
+### 5. Resume parsing sequence
+
+```mermaid
+sequenceDiagram
+    actor St as Student
+    participant UI as ResumeImport
+    participant API as /resume/parse
+    participant TX as resume_text
+    participant PR as resume_parser
+    participant DB as Database
+
+    St->>UI: Drop PDF / DOCX / TXT
+    UI->>API: POST multipart file
+    API->>TX: extract_text(bytes)
+    alt scanned, encrypted or .doc
+        TX-->>API: UnsupportedDocument
+        API-->>UI: 422 with how-to-fix message
+    else readable
+        TX-->>API: plain text
+        API->>PR: parse_resume(text, owned skills)
+        PR-->>API: contact, education, experience, skills + evidence, quality
+        API->>DB: save resume of record + resume_parses row
+        API-->>UI: parse + current profile
+    end
+    St->>UI: Review, tick skills and fields
+    UI->>API: POST /resume/parse/apply
+    API->>DB: add skills (source=resume), fill chosen fields
+    API-->>UI: updated profile
+    UI->>UI: applyServerProfile() — context in sync
+```
+
+### 6. Skill assessment attempt states
+
+```mermaid
+stateDiagram-v2
+    [*] --> in_progress: POST /assessments/start<br/>5 questions drawn, options shuffled
+    in_progress --> in_progress: start again = resume same draw
+    in_progress --> passed: submit, score ≥ 70%
+    in_progress --> failed: submit, score < 70%
+    in_progress --> expired: deadline + 30s grace
+    passed --> [*]: VerifiedSkill badge<br/>(Advanced at 100%, valid 2 years)
+    failed --> cooldown: 24h
+    expired --> cooldown: 24h
+    cooldown --> in_progress: retake
+```
+
+### 7. Application pipeline stages
+
+```mermaid
+stateDiagram-v2
+    [*] --> applied
+    applied --> screening
+    applied --> shortlist
+    screening --> shortlist
+    shortlist --> interview
+    shortlist --> offer
+    interview --> offer
+    offer --> hired
+    applied --> rejected
+    screening --> rejected
+    shortlist --> rejected
+    interview --> rejected
+    offer --> rejected
+    applied --> withdrawn
+    screening --> withdrawn
+    shortlist --> withdrawn
+    interview --> withdrawn
+    offer --> withdrawn
+    hired --> [*]
+    rejected --> [*]
+    withdrawn --> [*]
+```
+
+Every move appends an `application_events` row, so each application has a full timeline.
+
+### 8. Offer lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> sent: employer sends<br/>application → offer
+    sent --> accepted: candidate accepts<br/>application → hired
+    sent --> declined: candidate declines<br/>application → withdrawn
+    sent --> withdrawn: employer withdraws
+    sent --> expired: reply-by date passes
+    accepted --> [*]
+    declined --> [*]
+    withdrawn --> [*]
+    expired --> [*]
+```
+
+Only one open (`sent`) offer may exist per application; both parties are notified on every change.
+
+### 9. End-to-end hiring flow
+
+```mermaid
+sequenceDiagram
+    actor C as Candidate
+    actor R as Employer reviewer
+    participant BW as BrighterWorks API
+
+    C->>BW: Import resume → skills profile
+    C->>BW: Pass assessments → verified badges
+    C->>BW: Apply to placement / job
+    R->>BW: Open applicant → Evaluation & offer
+    BW-->>R: Profile, match score, verified badges
+    R->>BW: PUT scorecard (ratings + recommendation)
+    BW-->>R: Team summary & verdict
+    R->>BW: Add to talent pool (optional)
+    R->>BW: POST offer
+    BW-->>C: Notification: offer received
+    C->>BW: Accept or decline
+    BW-->>R: Notification: answer + note
+    BW->>BW: Pipeline → hired / withdrawn, timeline event
+```
+
+### 10. Candidate visibility rule
+
+```mermaid
+flowchart TD
+    Q{"Employer asks for candidate X<br/>(badges, pool, summary)"}
+    Q --> A{"X applied to one of<br/>the org's postings?"}
+    A -- yes --> OK["Visible"]
+    A -- no --> B{"X opted into<br/>talent search?"}
+    B -- yes --> OK
+    B -- no --> C{"X is in one of<br/>the org's pools?"}
+    C -- yes --> OK
+    C -- no --> D{"X was referred<br/>to the org?"}
+    D -- yes --> OK
+    D -- no --> NO["404 Candidate not found"]
+```
+
+Implemented once in `app/application/talent_access.py` and reused by every employer tool.
+
+### 11. Data model (ER)
+
+```mermaid
+erDiagram
+    USERS ||--o| STUDENT_PROFILES : has
+    USERS ||--o| RESUMES : uploads
+    USERS ||--o| RESUME_PARSES : "parsed into"
+    USERS ||--o{ ASSESSMENT_ATTEMPTS : sits
+    USERS ||--o{ VERIFIED_SKILLS : earns
+    ORGANISATIONS ||--o{ PLACEMENTS : posts
+    ORGANISATIONS ||--o{ JOBS : posts
+    ORGANISATIONS ||--o| ORG_BRANDING : "presents as"
+    ORGANISATIONS ||--o{ TALENT_POOLS : keeps
+    ORGANISATIONS ||--o{ REFERRALS : receives
+    ORGANISATIONS ||--o{ OFFERS : sends
+    PLACEMENTS ||--o{ APPLICATIONS : receives
+    JOBS ||--o{ JOB_APPLICATIONS : receives
+    USERS ||--o{ APPLICATIONS : submits
+    USERS ||--o{ JOB_APPLICATIONS : submits
+    APPLICATIONS ||--o{ SCORECARDS : "evaluated by"
+    APPLICATIONS ||--o{ OFFERS : "may get"
+    APPLICATIONS ||--o{ APPLICATION_EVENTS : timeline
+    TALENT_POOLS ||--o{ TALENT_POOL_MEMBERS : contains
+    USERS ||--o{ TALENT_POOL_MEMBERS : "saved as"
+
+    USERS {
+        string id PK
+        string email
+        string role "student|jobseeker|employer|admin"
+        string org_id
+    }
+    STUDENT_PROFILES {
+        string user_id PK
+        string course
+        float cgpa
+        json skills
+        json skills_confidence
+        json skills_source "manual|resume|assessment"
+    }
+    RESUME_PARSES {
+        string user_id PK
+        string kind "pdf|docx|txt"
+        json result
+        string applied_at
+    }
+    ASSESSMENT_ATTEMPTS {
+        string id PK
+        string user_id FK
+        string skill
+        json question_ids
+        json option_order
+        string status
+        int score
+    }
+    VERIFIED_SKILLS {
+        string id PK
+        string user_id FK
+        string skill
+        int score
+        string level "Verified|Advanced"
+        string expires_at
+    }
+    SCORECARDS {
+        string id PK
+        string application_id
+        string reviewer_id
+        json ratings
+        float overall
+        string recommendation
+    }
+    OFFERS {
+        string id PK
+        string application_id
+        string candidate_id
+        string compensation
+        string expires_at
+        string status
+    }
+    TALENT_POOLS {
+        string id PK
+        string org_id FK
+        string name
+    }
+    TALENT_POOL_MEMBERS {
+        string id PK
+        string pool_id FK
+        string candidate_id
+        string source
+    }
+    REFERRALS {
+        string id PK
+        string org_id
+        string candidate_email
+        string candidate_id
+        string status
+    }
+    ORG_BRANDING {
+        string org_id PK
+        string tagline
+        string accent_color
+        json values
+        json perks
+        json hiring_process
+    }
 ```
 
 ---
@@ -301,6 +674,55 @@ backend/
 | POST | `/api/webhooks/bank_transfer` | Bank transfer |
 | POST | `/api/webhooks/crypto` | Crypto payments |
 
+### Talent suite
+
+**Resume parsing** (students) — text is extracted on our server with the
+standard library only (PDF incl. compressed object streams and ToUnicode CMaps,
+DOCX, TXT). Skills resolve to the matcher's taxonomy with evidence and
+confidence; skills outside the taxonomy are listed but never applied. Applying
+only adds, and by default only fills empty profile fields.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/resume/parse` | Parse an uploaded file (multipart `file`) or the resume on file |
+| GET | `/api/resume/parse` | Last persisted parse |
+| POST | `/api/resume/parse/apply` | Apply skills/fields (`null` = recommended defaults) |
+
+**Skill assessments** (students, job seekers) — 12 taxonomy skills, 5 questions
+drawn per attempt, options shuffled server-side, 10-minute limit, 70% to pass,
+24h retake cooldown. A pass creates a verified badge (valid 2 years) shown on
+applicant detail and talent search.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/assessments` | Catalogue with the caller's status per skill |
+| POST | `/api/assessments/start` | Start or resume an attempt (`{skill}`) |
+| POST | `/api/assessments/attempts/{id}/submit` | Grade and return the reviewed result |
+| GET | `/api/assessments/badges/me` | Own badges |
+| GET | `/api/assessments/badges/{candidate_id}` | Badges for a candidate the employer may see |
+
+**Employer suite** — all scoped to the caller's organisation. Employers only see
+candidates who applied, opted into talent search, are in one of their pools, or
+were referred to them (`app/application/talent_access.py`).
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET/PUT | `/api/employer/applications/{id}/scorecards[/me]` | Team scorecards + summary / upsert own |
+| GET/POST | `/api/employer/offers` | List / send an offer (moves the application to Offer) |
+| POST | `/api/employer/offers/{id}/withdraw` | Withdraw an open offer |
+| GET | `/api/offers/me` | Candidate's offers |
+| POST | `/api/offers/{id}/respond` | Accept (→ Hired) or decline (→ Withdrawn) |
+| GET/POST/PATCH/DELETE | `/api/employer/talent-pools[/{id}]` | Manage pools |
+| GET/POST/DELETE | `/api/employer/talent-pools/{id}/members[/{candidate_id}]` | Pool members |
+| GET/POST/PATCH | `/api/employer/referrals[/{id}]` | Referrals and their status |
+| GET/PUT | `/api/employer/branding` | Edit employer brand |
+| GET | `/api/organizations/{org_id}/branding` | Public brand (company page, offers) |
+
+New dashboard views: student **Resume import**, **Skill assessments**, **Offers**;
+job seeker **Skill assessments**, **Offers**; employer **Offers**, **Talent pools**,
+**Referrals**, **Employer brand**, and an **Evaluation & offer** tab on every
+applicant.
+
 ---
 
 ## Deployment
@@ -367,7 +789,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 106 tests passing (unit + integration)
+- **Backend**: 275 tests passing (unit + integration), incl. `test_resume_extraction.py` and `test_talent_suite_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

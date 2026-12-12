@@ -348,7 +348,13 @@ export type DashboardView =
   | "messages"
   | "billing"
   | "notifications"
-  | "saved-searches";
+  | "saved-searches"
+  | "resume"
+  | "assessments"
+  | "offers"
+  | "pools"
+  | "referrals"
+  | "branding";
 
 export interface OrganizationRead {
   id: string;
