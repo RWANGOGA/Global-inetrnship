@@ -743,7 +743,7 @@ def test_unpaid_overage_invoice_blocks_further_applications(client: TestClient, 
     for doc_type in ("transcript", "student_id", "portfolio"):
         client.put(
             f"/documents/{doc_type}",
-            files={"file": (f"{doc_type}.pdf", b"doc content", "application/pdf")},
+            files={"file": (f"{doc_type}.pdf", b"%PDF-1.4 doc content", "application/pdf")},
             headers=headers,
         )
 

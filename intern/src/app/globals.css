@@ -604,7 +604,7 @@ rhythm survives descenders and longer labels. */
 .main{min-width:0;padding:0 0 60px}
 .dash-top{background:var(--white);border-bottom:1px solid var(--rule);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:40}
 .dash-top .left{display:flex;align-items:center;gap:12px;min-width:0}
-.dash-top h1{font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-top h1{font-size:15px;font-weight:800;font-style:italic;color:var(--blue);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dash-top .sep{width:1px;height:18px;background:var(--rule)}
 .dash-top .crumbs{font-size:11px;color:var(--muted);font-family:var(--mono)}
 .dash-actions{display:flex;align-items:center;gap:8px}
@@ -618,7 +618,7 @@ rhythm survives descenders and longer labels. */
 
 .dpane{padding:22px 24px 40px}
 .dpane-h{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:18px;flex-wrap:wrap}
-.dpane-h h2{font-family:var(--serif);font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.dpane-h h2{font-family:var(--serif);font-size:26px;font-weight:800;font-style:italic;letter-spacing:-.02em;line-height:1.1;color:var(--blue)}
 .dpane-h p{font-size:12px;color:var(--muted);margin-top:3px}
 
 /* KPI strip - varied, not cards */
@@ -1557,3 +1557,7 @@ select.input{padding-right:32px}
   .qopt{grid-template-columns:22px 1fr}
   .qopt > :nth-child(3){display:none}
 }
+
+/* Dashboard page titles: brand red, extra bold, emphasised. Shared by panes
+   that render their own heading instead of .dpane-h. */
+.page-title{font-family:var(--serif);font-weight:800;font-style:italic;color:var(--blue);letter-spacing:-.02em;line-height:1.1}

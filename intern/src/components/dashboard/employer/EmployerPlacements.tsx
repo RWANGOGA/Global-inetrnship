@@ -421,7 +421,7 @@ export function EmployerPlacements() {
             <span style={{ marginBottom: "12px", opacity: 0.9, display: "block" }}>
               <Icon name="brief" size={36} />
             </span>
-            <h2 style={{ fontWeight: 800, fontSize: "var(--fs-3xl)", margin: "0 0 8px", letterSpacing: "-0.5px" }}>
+            <h2 className="page-title" style={{ fontWeight: 800, fontSize: "var(--fs-3xl)", margin: "0 0 8px", letterSpacing: "-0.5px" }}>
               Create New Placement
             </h2>
             <p style={{ fontSize: "var(--fs-base)", opacity: 0.85, maxWidth: "500px", margin: "0 auto" }}>

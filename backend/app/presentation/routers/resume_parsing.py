@@ -13,6 +13,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
+from app.core.uploads import safe_filename
 from app.domain.entities import User
 from app.domain.matching import canonical_skill_name
 from app.domain.resume_parser import parse_resume
@@ -105,7 +106,7 @@ async def parse_my_resume(
     _require_student(current_user)
     if file is not None:
         content = await file.read()
-        filename = file.filename or "resume"
+        filename = safe_filename(file.filename, "resume")
         content_type = file.content_type or ""
         if not content:
             raise HTTPException(status_code=400, detail="The file is empty.")

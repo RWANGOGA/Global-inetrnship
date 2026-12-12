@@ -35,6 +35,7 @@ class SqlAlchemyUserRepository(AutocommitMixin, UserRepository):
             org_id=row.org_id or None,
             deleted=bool(row.deleted),
             deleted_at=row.deleted_at or None,
+            is_active=row.is_active is not False,
             personal_email=row.personal_email or None,
             graduated=bool(row.graduated),
             graduated_at=row.graduated_at or None,

@@ -164,8 +164,10 @@ def test_job_application_shortlist_toggle_employer_only(client):
         json={"decision": "approved"},
     )
 
-    # Student applies
+    # Student applies (with the profile the placement's bar requires; an
+    # empty profile no longer passes the eligibility check)
     student = _login(client, STUDENT)
+    client.put("/profile", headers=student, json={"course": "Computer Science", "cgpa": 4.0})
     application = client.post(
         f"/jobs/{created['id']}/apply",
         headers=student,
@@ -234,8 +236,9 @@ def test_internship_application_shortlist_toggle_employer_only(client, session_f
         json={"decision": "approved"},
     )
 
-    # Student applies
+    # Student applies with a profile that meets the placement's bar
     student = _login(client, STUDENT)
+    client.put("/profile", headers=student, json={"course": "Computer Science", "cgpa": 4.0})
     application = client.post(
         "/applications",
         headers=student,

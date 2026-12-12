@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.application.auth import AuthService
 from app.application.chat import ChatService
-from app.core.errors import EmailAlreadyExists, InvalidCredentials
+from app.core.errors import AccountSuspended, EmailAlreadyExists, InvalidCredentials
 from app.core.security import create_access_token
 from app.domain.entities import User
 from app.presentation.deps import get_auth_service, get_chat_service, get_current_user, get_session
@@ -72,6 +72,8 @@ def login(
         user = service.login(email=payload.username, password=payload.password)
     except InvalidCredentials:
         raise HTTPException(status_code=401, detail="Incorrect email or password")
+    except AccountSuspended as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
     return _auth_response(user)
 
 

@@ -12,7 +12,8 @@ from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
-from app.infrastructure.orm import ApplicationEventORM, ApplicationORM, JobApplicationORM
+from app.core.errors import NoSlotsAvailable
+from app.infrastructure.orm import ApplicationEventORM, ApplicationORM, JobApplicationORM, OfferORM, PlacementORM
 
 STAGES: tuple[str, ...] = (
     "applied",
@@ -109,6 +110,9 @@ def apply_transition(
     from_status = getattr(row, "status", "") or ""
     to_status = STAGE_TO_STATUS[to_stage]
 
+    if to_stage == "hired" and application_type == "internship":
+        _ensure_slot_free(session, row)
+
     row.stage = to_stage
     row.status = to_status
     if to_stage == "shortlist":
@@ -130,7 +134,32 @@ def apply_transition(
         created_at=datetime.utcnow().isoformat(),
     )
     session.add(event)
+
+    if to_stage in ("rejected", "withdrawn"):
+        # A closed application cannot keep a live offer: otherwise the
+        # candidate could still "accept" after being rejected.
+        for offer in session.query(OfferORM).filter_by(application_id=row.id, status="sent").all():
+            offer.status = "withdrawn"
+            offer.response_note = offer.response_note or (
+                "Application withdrawn" if to_stage == "withdrawn" else "Application closed by the employer"
+            )
+            offer.updated_at = datetime.utcnow().isoformat()
     return event
+
+
+def _ensure_slot_free(session: Session, row: ApplicationORM) -> None:
+    """Slots are the number of hires; never hire past them."""
+    placement = session.get(PlacementORM, row.placement_id)
+    if placement is None or not placement.slots or placement.slots <= 0:
+        return
+    hired = (
+        session.query(ApplicationORM)
+        .filter(ApplicationORM.placement_id == placement.id, ApplicationORM.id != row.id)
+        .filter((ApplicationORM.stage == "hired") | (ApplicationORM.status == "Accepted"))
+        .count()
+    )
+    if hired >= placement.slots:
+        raise NoSlotsAvailable()
 
 
 def timeline(session: Session, application_id: str) -> list[ApplicationEventORM]:

@@ -33,6 +33,10 @@ class InvalidCredentials(AuthenticationError):
     """Email/password did not match any account."""
 
 
+class AccountSuspended(AuthenticationError):
+    """The account exists but an administrator suspended it (maps to 403)."""
+
+
 class EmailAlreadyExists(DomainError):
     """Registration attempted with an email that is already taken."""
 

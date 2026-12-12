@@ -88,7 +88,7 @@ export function EmployerAnalytics() {
     <div className="employer-analytics">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "16px", marginBottom: "24px" }}>
         <div>
-          <h2 style={{ fontWeight: 800, fontSize: "28px", margin: "0 0 4px", color: "var(--ink)" }}>My Hiring Funnel</h2>
+          <h2 className="page-title" style={{ fontWeight: 800, fontSize: "28px", margin: "0 0 4px" }}>My Hiring Funnel</h2>
           <p style={{ color: "var(--ink-2)", margin: 0 }}>Your organization: {periodStart} to {periodEnd}</p>
         </div>
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>

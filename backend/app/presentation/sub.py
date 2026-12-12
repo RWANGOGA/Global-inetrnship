@@ -89,7 +89,7 @@ def create_sub_app() -> FastAPI:
 
     @sub.exception_handler(NoSlotsAvailable)
     async def _no_slots(_: Request, exc: NoSlotsAvailable) -> JSONResponse:
-        return JSONResponse(status_code=409, content={"detail": str(exc)})
+        return JSONResponse(status_code=409, content={"detail": str(exc) or "All slots for this placement are filled."})
 
     @sub.exception_handler(ApplicationLimitExceeded)
     async def _limit(_: Request, exc: ApplicationLimitExceeded) -> JSONResponse:

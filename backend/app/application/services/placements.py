@@ -258,25 +258,25 @@ class ApplicationService:
                 raise NoSlotsAvailable()
 
         existing = self._apps.find(user_id, placement_id)
-        if existing is not None:
-            if existing.status == "Withdrawn":
-                # A withdrawn application can be replaced: reactivate the row.
-                existing = self._apps.reactivate(user_id, existing.id)
+        if existing is not None and existing.status != "Withdrawn":
             return existing  # idempotent: no duplicate applications
 
-        # Eligibility: course, CGPA (grade rank) and required documents.
+        # Eligibility: course, CGPA (grade rank) and required documents. A
+        # re-application after withdrawing is checked again — the profile or
+        # the placement's bar may have changed since the first attempt.
         self._check_eligibility(user_id, placement)
 
-        # Check student application limit (billing gate)
-        if self._billing:
-            limit_check = self._billing.check_student_application_limit(user_id)
-            if not limit_check["allowed"]:
-                raise ApplicationLimitExceeded(
-                    current=limit_check["current"],
-                    limit=limit_check["limit"],
-                    unpaid_invoice=limit_check.get("unpaid_invoice"),
-                    reason=limit_check["reason"],
-                )
+        if existing is not None:
+            # Reactivate the withdrawn row rather than duplicating it. It still
+            # counts towards the plan limit, so withdraw-and-reapply cannot be
+            # used to apply for free.
+            self._enforce_application_limit(user_id)
+            reactivated = self._apps.reactivate(user_id, existing.id)
+            if self._billing:
+                self._billing.record_student_application(user_id)
+            return reactivated
+
+        self._enforce_application_limit(user_id)
 
         now = date.today().isoformat()
         application = Application(
@@ -320,18 +320,41 @@ class ApplicationService:
 
         return application
 
+    def _enforce_application_limit(self, user_id: str) -> None:
+        """Billing gate: free-tier quota and unpaid overage invoices."""
+        if not self._billing:
+            return
+        limit_check = self._billing.check_student_application_limit(user_id)
+        if not limit_check["allowed"]:
+            raise ApplicationLimitExceeded(
+                current=limit_check["current"],
+                limit=limit_check["limit"],
+                unpaid_invoice=limit_check.get("unpaid_invoice"),
+                reason=limit_check["reason"],
+            )
+
     def _check_eligibility(self, user_id: str, placement: Placement) -> None:
         reasons: list[str] = []
         profile = self._student_profiles.get(user_id) if self._student_profiles else None
         course = profile.course if profile else ""
         cgpa = profile.cgpa if profile else 0.0
 
-        if placement.courses and course and course not in placement.courses:
-            reasons.append(f"course '{course}' not accepted for this placement")
-        if placement.grade and profile and profile.cgpa is not None:
+        # A missing course or CGPA used to skip these checks entirely, so an
+        # empty profile was eligible for everything. Missing now fails, with
+        # a message that says what to fill in.
+        if placement.courses:
+            accepted = {c.strip().lower() for c in placement.courses}
+            if not course.strip():
+                reasons.append("add your course to your profile")
+            elif course.strip().lower() not in accepted:
+                reasons.append(f"course '{course}' not accepted for this placement")
+        if placement.grade:
             threshold = GRADE_RANK.get(placement.grade)
-            if threshold is not None and cgpa < threshold:
-                reasons.append(f"CGPA {cgpa} below required {placement.grade} ({threshold})")
+            if threshold is not None:
+                if not cgpa:
+                    reasons.append("add your CGPA to your profile")
+                elif cgpa < threshold:
+                    reasons.append(f"CGPA {cgpa} below required {placement.grade} ({threshold})")
         if placement.docs and self._student_documents:
             allowed = {
                 t.lower().replace(" ", "_") for t in StudentDocumentService.ALLOWED_TYPES

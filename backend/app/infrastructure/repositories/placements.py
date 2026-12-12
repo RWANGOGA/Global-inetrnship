@@ -417,6 +417,10 @@ class SqlAlchemyApplicationRepository(AutocommitMixin, ApplicationRepository):
         if row is None:
             return None
         row.status = "Submitted"
+        # The pipeline stage must follow, or the board keeps showing
+        # "withdrawn" for a live application.
+        row.stage = "applied"
+        row.shortlisted = False
         row.updated_at = datetime.utcnow().isoformat()
         self._persist()
         return self._to_domain(row)
