@@ -2252,6 +2252,8 @@ export interface ApplicantMatchScore {
 export interface ApplicantDetail {
   application_id: string;
   application_type: "internship" | "job";
+  /** The applicant uploaded a CV file the employer can download. */
+  has_resume?: boolean;
   status: string;
   statement: string;
   cover_letter: string;
@@ -2290,6 +2292,15 @@ export interface ApplicantDetail {
   match_score: ApplicantMatchScore | null;
   verified_skills?: { skill: string; score: number; level: string; verified_at: string }[];
   stage?: string;
+}
+
+export async function downloadApplicantCv(applicationId: string): Promise<{ blob: Blob; filename: string }> {
+  const path = `/organization/applicants/${encodeURIComponent(applicationId)}/cv`;
+  const res = await fetch(`${API_BASE}${path}`, { headers: authHeader() });
+  if (!res.ok) await readError(res, path);
+  const disposition = res.headers.get("content-disposition") || "";
+  const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  return { blob: await res.blob(), filename: match ? decodeURIComponent(match[1]) : "cv.pdf" };
 }
 
 export async function fetchApplicantDetail(

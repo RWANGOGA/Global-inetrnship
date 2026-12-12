@@ -9,7 +9,9 @@ import {
   isApiEnabled,
   JobApplicationInput,
   fetchSavedJobs,
+  fetchMyJobApplications,
   toggleSavedJob,
+  uploadResume,
 } from "../../../lib/api";
 import { Job } from "../../../types";
 import { Icon } from "../../icons/Icons";
@@ -96,7 +98,7 @@ function FileUpload({ label, accept, onChange, maxSizeMB = 5 }: { label: string;
       )}
       {error && <span className="error" style={{ fontSize: "11px", marginTop: "4px", display: "block", color: "var(--red)" }}>{error}</span>}
       <span className="hint" style={{ fontSize: "10.5px", color: "var(--muted)", marginTop: "4px", display: "block" }}>
-        PDF only, max {maxSizeMB}MB
+        PDF or Word, max {maxSizeMB}MB
       </span>
     </div>
   );
@@ -205,16 +207,28 @@ export function JobSeekerRoles() {
     document_ids: [],
   });
   const [cvFile, setCvFile] = React.useState<File | null>(null);
+  // Errors from submitting the form. They used to go into the jobs table's
+  // error state, so a refused application showed nothing in the form.
+  const [applyError, setApplyError] = React.useState("");
+  const [appliedIds, setAppliedIds] = React.useState<Set<string>>(new Set());
+  const formRef = React.useRef<HTMLDivElement>(null);
+  const today = new Date().toISOString().slice(0, 10);
+  const isClosed = (job: Job) => Boolean(job.closesAt) && job.closesAt.slice(0, 10) < today;
 
   React.useEffect(() => {
     if (!isApiEnabled || session?.role !== "jobseeker") {
       setState("ready");
       return;
     }
-    Promise.all([fetchJobs(), fetchSavedJobs()])
-      .then(([items, saved]) => {
+    Promise.all([
+      fetchJobs(),
+      fetchSavedJobs(),
+      fetchMyJobApplications().catch(() => ({ items: [] as { job_id: string; status: string }[] })),
+    ])
+      .then(([items, saved, mine]) => {
         setJobs(items);
         setSavedJobIds(new Set(saved));
+        setAppliedIds(new Set(mine.items.filter((a) => a.status !== "Withdrawn").map((a) => a.job_id)));
         setState("ready");
       })
       .catch((cause) => {
@@ -259,23 +273,34 @@ export function JobSeekerRoles() {
       document_ids: [],
     });
     setCvFile(null);
+    setApplyError("");
+    // The form opens below the list; bring it into view so the click visibly does something.
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }
 
   async function submitApply() {
     if (!applyingTo) return;
+    if (!form.statement.trim()) {
+      setApplyError("Write a short personal statement first.");
+      return;
+    }
     setApplying(true);
+    setApplyError("");
     try {
+      // The chosen CV was never uploaded before (only its file name was sent).
+      if (cvFile) await uploadResume(cvFile);
       const input: JobApplicationInput = {
         ...form,
-        cv_url: form.cv_url,
+        cv_url: "",
         academic_papers: form.academic_papers.filter(Boolean),
-        document_ids: form.document_ids.filter(Boolean),
+        document_ids: [],
       };
       await applyToJob(applyingTo, input);
-      toast("Application submitted successfully!");
+      setAppliedIds((prev) => new Set(prev).add(applyingTo));
+      toast("Application submitted — track it under Applications.");
       setApplyingTo(null);
     } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Unable to submit application");
+      setApplyError(cause instanceof ApiError || cause instanceof Error ? cause.message : "Unable to submit application");
     } finally {
       setApplying(false);
     }
@@ -342,7 +367,11 @@ export function JobSeekerRoles() {
                         />
                       </td>
                       <td className="act" data-label="Actions">
-                        {r.status === "Open" ? (
+                        {appliedIds.has(r.id) ? (
+                          <span className="tg green">Applied</span>
+                        ) : r.status === "Open" && isClosed(r) ? (
+                          <span className="tg">Closed</span>
+                        ) : r.status === "Open" ? (
                           <button
                             type="button"
                             className="btn btn-sm btn-blue"
@@ -365,9 +394,9 @@ export function JobSeekerRoles() {
       </div>
 
       {applyingTo && (
-        <div className="panel" style={{ marginTop: "16px" }}>
+        <div className="panel" style={{ marginTop: "16px", scrollMarginTop: "16px" }} ref={formRef}>
           <div className="ph">
-            <span className="lbl">Application Form</span>
+            <span className="lbl">Apply · {jobs.find((j) => j.id === applyingTo)?.title || "job"} — {jobs.find((j) => j.id === applyingTo)?.orgName || ""}</span>
             <button
               type="button"
               className="btn btn-sm btn-ghost"
@@ -404,8 +433,8 @@ export function JobSeekerRoles() {
             </div>
 
             <FileUpload
-              label="CV / Resume (PDF, max 5MB)"
-              accept=".pdf"
+              label="CV / Resume (PDF or Word, max 5MB) — shared with employers you apply to"
+              accept=".pdf,.doc,.docx"
               onChange={(file) => {
                 setCvFile(file);
                 if (file) {
@@ -466,39 +495,8 @@ export function JobSeekerRoles() {
               <ReferenceFieldset index={2} form={form} handleChange={handleChange} />
             </SectionTitle>
 
-            <SectionTitle title="Additional Documents">
-              <p style={{ fontSize: "11px", color: "var(--muted)", marginBottom: "12px" }}>
-                Upload reference letters, transcripts, certificates, etc. (PDF, max 5MB each)
-              </p>
-              <FileUpload
-                label="Reference Letter 1"
-                accept=".pdf"
-                onChange={(file) => {
-                  if (file) {
-                    setForm((prev) => ({ ...prev, document_ids: [...prev.document_ids, file.name] }));
-                  }
-                }}
-              />
-              <FileUpload
-                label="Reference Letter 2"
-                accept=".pdf"
-                onChange={(file) => {
-                  if (file) {
-                    setForm((prev) => ({ ...prev, document_ids: [...prev.document_ids, file.name] }));
-                  }
-                }}
-              />
-              <FileUpload
-                label="Transcript / Certificate"
-                accept=".pdf"
-                onChange={(file) => {
-                  if (file) {
-                    setForm((prev) => ({ ...prev, document_ids: [...prev.document_ids, file.name] }));
-                  }
-                }}
-              />
-            </SectionTitle>
 
+            {applyError && <div className="tnote err" role="alert">{applyError}</div>}
             <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", borderTop: "1px solid var(--rule)", paddingTop: "16px", marginTop: "8px" }}>
               <button
                 type="button"

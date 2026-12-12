@@ -3,7 +3,7 @@ from datetime import date
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session
 import csv
 from app.core.csv_safe import safe_csv_writer
@@ -857,9 +857,12 @@ def get_applicant_detail(
                 grade_fit=match_result.grade_fit,
             )
     
+    from app.infrastructure.orm import ResumeORM
+    has_resume = session.query(ResumeORM).filter_by(user_id=app.user_id).first() is not None
     return ApplicantDetailRead(
         application_id=app.id,
         application_type=application_type,
+        has_resume=has_resume,
         status=app.status,
         statement=app.statement or "",
         cover_letter=app.cover_letter or "",
@@ -913,6 +916,42 @@ class TalentSearchFilters(BaseModel):
     university: Optional[str] = None
     limit: int = 20
     offset: int = 0
+
+
+@router.get("/applicants/{application_id}/cv")
+def download_applicant_cv(
+    application_id: str,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """The CV an applicant uploaded, for the organisation they applied to only."""
+    org_id = _require_employer(current_user)
+    app = session.query(ApplicationORM).filter_by(id=application_id).first()
+    owner_org = None
+    if app is not None:
+        placement = session.get(PlacementORM, app.placement_id)
+        owner_org = placement.org_id if placement else None
+    else:
+        app = session.query(JobApplicationORM).filter_by(id=application_id).first()
+        if app is not None:
+            job = session.get(JobORM, app.job_id)
+            owner_org = job.org_id if job else None
+    if app is None or owner_org != org_id:
+        raise HTTPException(status_code=404, detail="Application not found")
+    from app.infrastructure.orm import ResumeORM
+    resume = session.query(ResumeORM).filter_by(user_id=app.user_id).first()
+    if resume is None:
+        raise HTTPException(status_code=404, detail="This applicant has not uploaded a CV")
+    from urllib.parse import quote
+    name = (resume.filename or "cv.pdf").replace("\r", "").replace("\n", "")
+    return Response(
+        content=resume.content,
+        media_type=resume.content_type or "application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name, safe='')}",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("/talent-search", response_model=list[StudentProfileRead])
