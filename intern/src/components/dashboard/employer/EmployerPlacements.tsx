@@ -450,7 +450,7 @@ export function EmployerPlacements() {
                 <strong>{remaining === 0 ? "Placement limit reached" : "Approaching placement limit"}</strong>
                 <div style={{ marginTop: "2px", fontSize: "var(--fs-xs)", opacity: 0.9 }}>
 {remaining === 0
-                      ? "Your Free plan allows 3 placements. Upgrade to Pro for unlimited."
+                      ? "Your Free plan allows 3 internships open or in review at a time. Upgrade to Pro for unlimited."
                       : `You have ${remaining} of ${freeAllowance} free placements remaining.`}
                 </div>
               </div>

@@ -17,7 +17,7 @@ export function BillingStatusBanner({
   onUpgrade,
 }: BillingStatusBannerProps) {
   const isPaid = plan !== "Free" && (status === "paid" || status === "active");
-  const needsAction = overdue || status === "open" || status === "past_due";
+  const needsAction = overdue || status === "open" || status === "past_due" || status === "expired";
 
   return (
     <div
@@ -94,9 +94,13 @@ export function BillingStatusBanner({
               ? "Subscription active"
               : status === "open"
                 ? "Invoice awaiting payment"
-                : status === "cancelled"
-                  ? "Subscription cancelled"
-                  : status}
+                : status === "past_due"
+                  ? "Payment due · plan not active yet"
+                  : status === "expired"
+                    ? "Paid period ended · back on Free limits"
+                    : status === "cancelled"
+                      ? "Subscription cancelled"
+                      : status}
           </div>
         </div>
       </div>
@@ -114,7 +118,7 @@ export function BillingStatusBanner({
               minWidth: 0,
             }}
           >
-            Resolve now
+            {status === "expired" ? "Renew" : "Resolve now"}
           </button>
         )}
       </div>

@@ -738,11 +738,14 @@ def get_organization_detail(
     # Subscription info
     from app.infrastructure.orm import SubscriptionORM
     sub = session.query(SubscriptionORM).filter(SubscriptionORM.org_id == org.id).first()
+    from app.infrastructure.repositories.billing import SqlAlchemySubscriptionRepository
+    live_sub = SqlAlchemySubscriptionRepository(session).get(org.id)
     subscription = {
         "plan": sub.plan if sub else "Free",
         "billing": sub.billing if sub else "",
         "seats": sub.seats if sub else 1,
-        "status": sub.status if sub else "active",
+        # An ended paid period shows as expired, not active.
+        "status": live_sub.effective_status if sub else "active",
     }
     
     total_revenue = session.query(func.sum(TransactionORM.amount_cents)).filter(
@@ -965,11 +968,14 @@ def get_user_detail(
     # Subscription info
     from app.infrastructure.orm import SubscriptionORM
     sub = session.query(SubscriptionORM).filter(SubscriptionORM.org_id == user.org_id).first() if user.org_id else None
+    if sub:
+        from app.infrastructure.repositories.billing import SqlAlchemySubscriptionRepository
+        live_sub = SqlAlchemySubscriptionRepository(session).get(user.org_id)
     subscription = {
         "plan": sub.plan if sub else "Free",
         "billing": sub.billing if sub else "",
         "seats": sub.seats if sub else 1,
-        "status": sub.status if sub else "active",
+        "status": live_sub.effective_status if sub else "active",
     } if sub else None
     
     return UserDetailResponse(

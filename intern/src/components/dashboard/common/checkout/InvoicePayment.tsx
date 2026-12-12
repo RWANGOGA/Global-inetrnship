@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from "react";
 import {
   addPaymentMethodApi,
+  fetchBillingSandbox,
   fetchPaymentMethods,
+  startPaymentSession,
   payInvoiceApi,
   payStudentInvoiceApi,
   type InvoiceResponse,
@@ -11,6 +13,7 @@ import {
   type TransactionResponse,
 } from "../../../../lib/api";
 import { PaymentMethodPicker } from "./PaymentMethodPicker";
+import { rememberPendingPayment } from "../../../../lib/pendingPayment";
 import {
   EMPTY_PAYMENT_DETAILS,
   PaymentDetailsFields,
@@ -44,14 +47,28 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
   const [addMethodOpen, setAddMethodOpen] = useState(false);
   const [savingMethod, setSavingMethod] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const sandboxMode = process.env.NODE_ENV !== "production";
+  // The server decides whether payments can settle locally. The build mode
+  // used to decide, so the deployed site could not pay invoices at all.
+  const [sandboxMode, setSandboxMode] = useState(false);
+  const [modeKnown, setModeKnown] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetchBillingSandbox()
+      .then((v) => live && setSandboxMode(v))
+      .catch(() => live && setSandboxMode(false))
+      .finally(() => live && setModeKnown(true));
+    return () => { live = false; };
+  }, []);
   const detailsProblem =
     audience === "student" && sandboxMode
       ? validatePaymentDetails(paymentDetails, studentGateway)
       : null;
 
   useEffect(() => {
-    if (audience !== "employer") return;
+    if (audience !== "employer" || !modeKnown || !sandboxMode) {
+      if (modeKnown) setLoading(false);
+      return;
+    }
     let active = true;
     fetchPaymentMethods()
       .then((savedMethods) => {
@@ -69,7 +86,7 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
     return () => {
       active = false;
     };
-  }, [audience]);
+  }, [audience, modeKnown, sandboxMode]);
 
   const addSandboxMethod = async () => {
     setSavingMethod(true);
@@ -86,9 +103,27 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
     }
   };
 
+  const payOnProviderPage = async () => {
+    setPaying(true);
+    setError(null);
+    try {
+      const session = await startPaymentSession(invoice.id, true);
+      if (!session.hosted_url) throw new Error("The payment page could not be opened. Try again shortly.");
+      rememberPendingPayment(invoice.id, audience);
+      window.location.assign(session.hosted_url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The payment page could not be opened.");
+      setPaying(false);
+    }
+  };
+
   const submitPayment = async () => {
     if (!authorized) {
       setError("Confirm the amount before continuing.");
+      return;
+    }
+    if (!sandboxMode) {
+      await payOnProviderPage();
       return;
     }
     if (audience === "employer" && !selectedMethod) {
@@ -152,7 +187,14 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
             <strong>{formatAmount(invoice.amount_cents, invoice.currency)}</strong>
           </div>
 
-          {audience === "employer" && (
+          {!sandboxMode && modeKnown && (
+            <div className="tnote">
+              You&apos;ll pay on Flutterwave&apos;s secure page (card or mobile money). The invoice is marked paid
+              as soon as Flutterwave confirms — you&apos;ll come straight back here.
+            </div>
+          )}
+
+          {audience === "employer" && sandboxMode && (
             <>
               {loading ? <p>Loading saved payment methods…</p> : (
                 <PaymentMethodPicker
@@ -179,7 +221,7 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
             </>
           )}
 
-          {audience === "student" && (
+          {audience === "student" && sandboxMode && (
             <div style={{ display: "grid", gap: 10 }}>
               <fieldset style={{ display: "grid", gap: 8, margin: 0, padding: 0, border: 0 }}>
                 <legend style={{ marginBottom: 8, fontSize: 12, fontWeight: 700, color: "var(--ink)" }}>
@@ -270,9 +312,13 @@ export function InvoicePayment({ invoice, audience, onClose, onPaid }: InvoicePa
             type="button"
             className="btn btn-blue btn-block"
             onClick={submitPayment}
-            disabled={!authorized || paying || loading || !sandboxMode || (audience === "employer" && !selectedMethod) || (audience === "student" && Boolean(detailsProblem))}
+            disabled={!modeKnown || !authorized || paying || loading || (sandboxMode && audience === "employer" && !selectedMethod) || (sandboxMode && audience === "student" && Boolean(detailsProblem))}
           >
-            {paying ? "Processing…" : `Pay ${formatAmount(invoice.amount_cents, invoice.currency)}`}
+            {paying
+              ? (sandboxMode ? "Processing…" : "Opening secure payment…")
+              : sandboxMode
+                ? `Pay ${formatAmount(invoice.amount_cents, invoice.currency)}`
+                : `Continue to secure payment · ${formatAmount(invoice.amount_cents, invoice.currency)}`}
           </button>
         </div>
       </section>

@@ -209,7 +209,7 @@ export interface Subscription {
   payment_gateway: "stripe" | "paypal" | "flutterwave" | "mpesa" | "bank_transfer" | "crypto" | "";
   seats: number;
   since: string; // ISO date the paid plan started, "" for free
-  status: "active" | "trialing" | "past_due" | "cancelled" | "";
+  status: "active" | "trialing" | "past_due" | "cancelled" | "expired" | "";
   current_period_start: string | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;

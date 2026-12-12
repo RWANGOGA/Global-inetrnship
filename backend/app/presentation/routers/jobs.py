@@ -111,6 +111,23 @@ def apply_to_job(
     if existing:
         raise HTTPException(status_code=409, detail="Already applied to this job")
 
+    # Students have one monthly application allowance. Job applications used
+    # to skip it entirely, so the Free limit and overage billing only applied
+    # to internships.
+    billing = None
+    if current_user.role == "student":
+        from app.core.errors import ApplicationLimitExceeded
+        from app.presentation.deps import get_billing_service
+        billing = get_billing_service(session)
+        limit_check = billing.check_student_application_limit(current_user.id)
+        if not limit_check["allowed"]:
+            raise ApplicationLimitExceeded(
+                current=limit_check["current"],
+                limit=limit_check["limit"],
+                unpaid_invoice=limit_check.get("unpaid_invoice"),
+                reason=limit_check["reason"],
+            )
+
     # Create application with all rich data
     now = datetime.utcnow().isoformat()
     application = repo.add(
@@ -142,13 +159,12 @@ def apply_to_job(
             )
         )
     )
-    # Keep the posting's applicant counter in step (it stayed at 0 before).
+    # Keep the posting's applicant counter in step (it was incremented twice).
     job.applicants = (job.applicants or 0) + 1
     session.commit()
-
-    # Increment applicant count
-    job.applicants = (job.applicants or 0) + 1
-    session.commit()
+    if billing is not None:
+        billing.record_student_application(current_user.id)
+        session.commit()
 
     try:
         notifications = NotificationService(session)
@@ -157,7 +173,7 @@ def apply_to_job(
             kind="application",
             title=f"Application sent: {job.title}",
             body="Your application is in. We will tell you when the employer moves it forward.",
-            link="/#dashboard-jobseeker-apps",
+            link="/#dashboard-student-apps" if current_user.role == "student" else "/#dashboard-jobseeker-apps",
             dedupe_key=f"job-applied:{application.id}",
         )
         employers = session.query(UserORM).filter_by(org_id=job.org_id, role="employer").all()

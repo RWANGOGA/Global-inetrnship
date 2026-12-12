@@ -2,12 +2,16 @@
 from datetime import datetime, timedelta
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Query
+from uuid import uuid4
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Query
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
 
 from app.application.services import BillingService
-from app.core.config import get_settings
+from app.core.config import billing_sandbox_enabled, get_settings
 from app.domain.entities import User, Invoice, Transaction, Subscription, StudentUsage
+from app.infrastructure.db import get_session
 from app.presentation.deps import get_billing_service, get_current_user
 from app.presentation.schemas import SubscriptionRead
 
@@ -226,6 +230,40 @@ class EmployerCheckoutSessionRequest(BaseModel):
     payment_gateway: Literal["stripe", "flutterwave"] = "flutterwave"
 
 
+class VoidRequest(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+def require_billing_manager(user: User, session: Session) -> str:
+    """Only an organisation's owner or admins may spend its money.
+
+    Any employer account linked to the organisation could subscribe, cancel,
+    resume, pay and change payment methods — including recruiters and plain
+    members added through the Team page.
+    """
+    if user.role != "employer" or not user.org_id:
+        raise HTTPException(status_code=403, detail="Only employers can manage billing")
+    from app.infrastructure.orm import OrganizationMemberORM
+    from app.presentation.routers.organization import _ensure_owner_membership
+
+    _ensure_owner_membership(session, user, user.org_id)
+    member = session.query(OrganizationMemberORM).filter_by(org_id=user.org_id, user_id=user.id).first()
+    if member is None or member.role not in ("owner", "admin") or member.status != "active":
+        raise HTTPException(
+            status_code=403,
+            detail="Only your organisation's owner or admins can manage billing. Ask them to make this change.",
+        )
+    return user.org_id
+
+
+def can_manage_billing(user: User, session: Session) -> bool:
+    try:
+        require_billing_manager(user, session)
+        return True
+    except HTTPException:
+        return False
+
+
 # ---- Real-world hosted checkout ----
 
 @router.post("/payments/initialize", response_model=PaymentSessionResponse)
@@ -233,6 +271,7 @@ def initialize_payment(
     payload: PaymentSessionRequest,
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> PaymentSessionResponse:
     """Create a hosted payment link for an invoice the caller owns.
 
@@ -246,6 +285,7 @@ def initialize_payment(
     if current_user.role == "student" and invoice.user_id == current_user.id:
         email = current_user.email
     elif current_user.role == "employer" and invoice.org_id == current_user.org_id:
+        require_billing_manager(current_user, session)
         email = current_user.email
     else:
         raise HTTPException(status_code=404, detail="Invoice not found")
@@ -322,10 +362,10 @@ def employer_subscription_session(
     payload: EmployerCheckoutSessionRequest,
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ):
     """Create a hosted subscription checkout (the paid plan activates on webhook)."""
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can subscribe")
+    require_billing_manager(current_user, session)
     try:
         result = service.create_employer_subscription_session(
             org_id=current_user.org_id,
@@ -351,10 +391,10 @@ def create_subscription(
     payload: SubscriptionCreate,
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> SubscriptionRead:
     """Create or upgrade a subscription for the current user's organisation."""
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can manage subscriptions")
+    require_billing_manager(current_user, session)
     if payload.plan != "Free" and not _sandbox_billing_enabled():
         raise HTTPException(status_code=503, detail="A live payment-provider integration is not configured")
     if payload.plan != "Free" and not payload.terms_accepted:
@@ -397,10 +437,10 @@ def update_subscription(
     payload: SubscriptionUpdate,
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> SubscriptionRead:
     """Upgrade/downgrade subscription."""
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can manage subscriptions")
+    require_billing_manager(current_user, session)
     
     if not payload.plan and not payload.billing_cycle:
         raise HTTPException(status_code=422, detail="Provide at least one of plan or billing_cycle")
@@ -425,10 +465,10 @@ def update_subscription(
 def cancel_subscription(
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> SubscriptionRead:
     """Cancel subscription at period end."""
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can manage subscriptions")
+    require_billing_manager(current_user, session)
     
     subscription = service.cancel_subscription(current_user.org_id)
     return _to_subscription_read(subscription)
@@ -438,12 +478,15 @@ def cancel_subscription(
 def resume_subscription(
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> SubscriptionRead:
     """Resume a cancelled subscription."""
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can manage subscriptions")
+    require_billing_manager(current_user, session)
     
-    subscription = service.resume_subscription(current_user.org_id)
+    try:
+        subscription = service.resume_subscription(current_user.org_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return _to_subscription_read(subscription)
 
 
@@ -484,10 +527,10 @@ def pay_invoice(
     payload: PaymentRequest,
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> TransactionResponse:
     """Pay an open invoice."""
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can pay invoices")
+    require_billing_manager(current_user, session)
     if not _sandbox_billing_enabled():
         raise HTTPException(status_code=503, detail="A live payment-provider integration is not configured")
     if not payload.terms_accepted:
@@ -525,6 +568,7 @@ def list_transactions(
 def get_usage(
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ):
     """Get current period usage for the organisation."""
     if current_user.role != "employer" or not current_user.org_id:
@@ -532,11 +576,17 @@ def get_usage(
     
     # Return subscription info with placement counts
     subscription = service.get_subscription(current_user.org_id)
-    placement_usage = service.check_placement_limit(current_user.org_id)
+    placement_usage = service.check_placement_limit(current_user.org_id, subscription=subscription)
+    job_usage = service.check_job_limit(current_user.org_id, subscription=subscription)
     return {
         "plan": subscription.plan,
         "billing_cycle": subscription.billing,
-        "status": subscription.status,
+        "status": subscription.effective_status,
+        "is_premium": subscription.is_premium,
+        "can_manage": can_manage_billing(current_user, session),
+        "current_jobs": job_usage["current"],
+        "job_limit": job_usage["limit"],
+        "remaining_jobs": None if job_usage["limit"] == -1 else max(0, job_usage["limit"] - job_usage["current"]),
         "current_period_start": subscription.current_period_start or None,
         "current_period_end": subscription.current_period_end or None,
         "seats": subscription.seats,
@@ -596,13 +646,13 @@ def checkout(
     payload: CheckoutRequest,
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> CheckoutResponse:
     """Create a subscription, issue and pay its invoice in one atomic checkout.
 
     ``idempotency_key`` prevents a double click from charging twice.
     """
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can check out")
+    require_billing_manager(current_user, session)
     if payload.plan != "Free" and not _sandbox_billing_enabled():
         raise HTTPException(status_code=503, detail="A live payment-provider integration is not configured")
     if payload.plan != "Free" and not payload.terms_accepted:
@@ -639,11 +689,11 @@ def add_payment_method(
     payload: PaymentMethodRequest,
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> PaymentMethodResponse:
     """Save a payment method for the organisation."""
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can manage payment methods")
-    if get_settings().environment.lower() not in ("development", "test"):
+    require_billing_manager(current_user, session)
+    if not billing_sandbox_enabled():
         raise HTTPException(
             status_code=503,
             detail="Payment methods require a configured payment-provider integration",
@@ -663,10 +713,10 @@ def delete_payment_method(
     payment_method_id: str,
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ):
     """Remove a saved payment method."""
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can manage payment methods")
+    require_billing_manager(current_user, session)
     ok = service.delete_payment_method(current_user.org_id, payment_method_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Payment method not found")
@@ -678,10 +728,10 @@ def set_default_payment_method(
     payment_method_id: str,
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ):
     """Mark a payment method as the organisation's default."""
-    if current_user.role != "employer" or not current_user.org_id:
-        raise HTTPException(status_code=403, detail="Only employers can manage payment methods")
+    require_billing_manager(current_user, session)
     ok = service.set_default_payment_method(current_user.org_id, payment_method_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Payment method not found")
@@ -711,10 +761,7 @@ def get_student_usage(
             break
 
     settings = get_settings()
-    checkout_enabled = (
-        settings.environment.lower() in ("development", "test")
-        or settings.is_flutterwave_configured
-    )
+    checkout_enabled = billing_sandbox_enabled(settings) or settings.is_flutterwave_configured
     return StudentUsageResponse(
         id=usage.id,
         user_id=usage.user_id,
@@ -746,7 +793,7 @@ def checkout_student_plan(
     """Purchase the monthly Student Plus plan (sandbox/dev only)."""
     if current_user.role != "student":
         raise HTTPException(status_code=403, detail="Only students can purchase Student Plus")
-    if get_settings().environment.lower() not in ("development", "test"):
+    if not billing_sandbox_enabled():
         raise HTTPException(
             status_code=409,
             detail="Use hosted checkout for live payments",
@@ -834,17 +881,21 @@ def pay_student_invoice(
     """Pay a student's open invoice (sandbox/dev shortcut)."""
     if current_user.role != "student":
         raise HTTPException(status_code=403, detail="Only students can pay their invoices")
-    settings = get_settings()
-    if settings.environment.lower() not in ("development", "test") and not settings.is_flutterwave_configured:
+    # This path settles locally against the simulated gateways. It used to be
+    # open in production whenever Flutterwave was configured, and choosing
+    # "stripe" (the always-succeeding simulator) paid any invoice — including
+    # a Student Plus invoice — for free. Live payments go through
+    # /billing/payments/initialize and settle only on the signed webhook.
+    if not billing_sandbox_enabled():
         raise HTTPException(
-            status_code=503,
-            detail="Student payments require a configured payment-provider integration",
+            status_code=409,
+            detail="Use secure checkout to pay this invoice",
         )
     if not payload.terms_accepted:
         raise HTTPException(status_code=422, detail="Payment authorization is required")
 
     invoice = service.get_invoice(invoice_id)
-    if not invoice or (invoice.user_id != current_user.id and invoice.org_id != current_user.id):
+    if not invoice or invoice.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Invoice not found")
 
     if invoice.status != "open":
@@ -980,15 +1031,56 @@ def get_payer_profile_admin(
 @router.post("/admin/invoices/{invoice_id}/void")
 def void_invoice_admin(
     invoice_id: str,
+    payload: VoidRequest = Body(default_factory=VoidRequest),
     service: BillingService = Depends(get_billing_service),
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ):
-    """Void an invoice (admin only)."""
+    """Void an open invoice (admin only). Logged, and the payer is told."""
     if current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Admin access required")
-    
-    invoice = service.void_invoice(invoice_id)
-    return {"message": "Invoice voided", "invoice_id": invoice.id}
+    reason = payload.reason.strip()
+    if not reason:
+        raise HTTPException(status_code=422, detail="Give a reason for voiding this invoice")
+    try:
+        invoice = service.void_invoice(invoice_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Invoice not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    from app.infrastructure.orm import AdminActionLogORM, UserORM
+    target = None
+    if invoice.user_id:
+        target = session.get(UserORM, invoice.user_id)
+    elif invoice.org_id:
+        target = session.query(UserORM).filter_by(org_id=invoice.org_id, role="employer").first()
+    session.add(AdminActionLogORM(
+        id=f"log_{uuid4().hex}",
+        admin_id=current_user.id,
+        admin_email=current_user.email,
+        target_user_id=target.id if target else None,
+        target_user_email=target.email if target else None,
+        action="invoice_voided",
+        reason=reason,
+        details=f"{invoice.invoice_number} · {invoice.amount_cents / 100:.2f} {invoice.currency}",
+        created_at=datetime.utcnow().replace(microsecond=0).isoformat(),
+    ))
+    session.commit()
+    if target is not None:
+        try:
+            from app.application.notifications import NotificationService
+            NotificationService(session).notify(
+                user_id=target.id,
+                kind="billing",
+                title="Invoice cancelled",
+                body=f"Invoice {invoice.invoice_number} was cancelled by the placement office: {reason}",
+                link="/#dashboard-" + ("student" if invoice.user_id else "employer") + "-billing",
+                dedupe_key=f"invoice-void:{invoice.id}",
+            )
+        except Exception:
+            session.rollback()
+    return {"message": "Invoice voided", "invoice_id": invoice.id, "status": invoice.status}
 
 
 # ---- Helper ----
@@ -1007,7 +1099,7 @@ def _to_subscription_read(sub: Subscription) -> SubscriptionRead:
         since=since_str,
         org_id=sub.org_id if hasattr(sub, 'org_id') else "",
         is_premium=sub.is_premium,
-        status=sub.status,
+        status=sub.effective_status,
         billing_cycle=sub.billing,
         current_period_start=sub.current_period_start,
         current_period_end=sub.current_period_end,
@@ -1017,4 +1109,4 @@ def _to_subscription_read(sub: Subscription) -> SubscriptionRead:
 
 
 def _sandbox_billing_enabled() -> bool:
-    return get_settings().environment.lower() in ("development", "test")
+    return billing_sandbox_enabled()

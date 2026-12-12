@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import { useApp } from "../../../context/AppContext";
 import { Icon } from "../../icons/Icons";
 import { InvoicePayment } from "../common/checkout/InvoicePayment";
@@ -19,12 +19,14 @@ import {
   fetchStudentInvoices,
   fetchPaymentStatus,
   fetchStudentUsage,
+  fetchBillingSandbox,
   resumeStudentSubscription,
   startPaymentSession,
   startStudentPlusSession,
   type StudentInvoiceResponse,
   type StudentUsageDto,
 } from "../../../lib/api";
+import { rememberPendingPayment, usePendingPaymentWatcher } from "../../../lib/pendingPayment";
 
 // Only used when the API is switched off; the live values come from
 // GET /billing/student/usage so the tier can change without a front-end deploy.
@@ -79,6 +81,22 @@ export function StudentBilling() {
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [planBusy, setPlanBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [serverSandbox, setServerSandbox] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!isApiEnabled) return;
+    fetchBillingSandbox().then(setServerSandbox).catch(() => setServerSandbox(false));
+  }, [isApiEnabled]);
+
+  // Back from Flutterwave: ask the server whether the payment landed.
+  const onPaymentResult = useCallback((outcome: "paid" | "pending" | "failed") => {
+    if (outcome === "paid") toast("Payment received — thank you.");
+    else if (outcome === "pending") toast("Payment is still being confirmed by Flutterwave. This page updates once it lands.");
+    else toast("That invoice was cancelled, so the payment was not applied. Contact the placement office for a refund.");
+    void loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  usePendingPaymentWatcher("student", isApiEnabled, onPaymentResult);
 
   useEffect(() => {
     if (!isApiEnabled) {
@@ -158,6 +176,7 @@ export function StudentBilling() {
           payment_gateway: paymentGateway,
         });
         if (result.session?.hosted_url) {
+          rememberPendingPayment(result.invoice.id, "student");
           window.location.href = result.session.hosted_url;
           return;
         }
@@ -260,7 +279,8 @@ export function StudentBilling() {
   // Live deployments collect card and mobile-money details on the provider's
   // hosted page. Development uses the in-app sandbox form, which validates the
   // instrument locally so the flow can be exercised end to end.
-  const hostedCheckout = process.env.NODE_ENV === "production";
+  // The server says whether payments settle locally; the build mode used to.
+  const hostedCheckout = serverSandbox === null ? process.env.NODE_ENV === "production" : !serverSandbox;
   const paymentProblem = hostedCheckout
     ? null
     : validatePaymentDetails(paymentDetails, paymentGateway);
@@ -570,8 +590,8 @@ export function StudentBilling() {
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontWeight: 500, fontSize: "12px" }}>{formatDate(inv.created_at)}</td>
                       <td style={{ padding: "10px 12px", color: "var(--ink-2)", fontWeight: 500, fontSize: "12px" }}>{formatDate(inv.due_date)}</td>
                       <td style={{ padding: "10px 12px", fontWeight: 700, color: "var(--ink)", fontSize: "12px" }}>{formatCents(inv.amount_cents)}</td>
-                      <td style={{ padding: "10px 12px" }}><span className={`tg ${inv.status === "paid" ? "green" : inv.status === "open" ? "blue" : "red"}`} style={{ fontWeight: 700, fontSize: "10px" }}>{inv.status}</span></td>
-                      <td style={{ padding: "10px 12px" }}>{inv.status === "open" ? (<button className="btn btn-sm btn-blue" onClick={() => handlePayInvoice(inv)} style={{ padding: "5px 12px", fontWeight: 700, fontSize: "11.5px" }}>Pay now</button>) : (<span className="lbl blue" style={{ fontSize: "10px", fontWeight: 700 }}>Paid</span>)}</td>
+                      <td style={{ padding: "10px 12px" }}><span className={`tg ${inv.status === "paid" ? "green" : inv.status === "open" ? "gold" : ""}`} style={{ fontWeight: 700, fontSize: "10px" }}>{inv.status === "void" ? "cancelled" : inv.status === "open" ? "unpaid" : inv.status}</span></td>
+                      <td style={{ padding: "10px 12px" }}>{inv.status === "open" ? (<button className="btn btn-sm btn-blue" onClick={() => handlePayInvoice(inv)} style={{ padding: "5px 12px", fontWeight: 700, fontSize: "11.5px" }}>Pay now</button>) : (<span className="lbl" style={{ fontSize: "10px", fontWeight: 700 }}>{inv.status === "paid" ? "Paid" : inv.status === "void" ? "Cancelled" : inv.status}</span>)}</td>
                     </tr>
                   ))}
                 </tbody>
