@@ -232,6 +232,17 @@ interface AppContextType {
   toggleSkill: (name: string) => void;
   setSkills: (skills: string[]) => void;
   setSkillConfidence: (name: string, level: number) => void;
+  // Replace the student record with a profile the server just saved (resume
+  // import), so the autosave effect does not write stale values back.
+  applyServerProfile: (profile: {
+    course: string;
+    year: string;
+    cgpa: number;
+    university: string;
+    skills: string[];
+    skills_confidence?: Record<string, number>;
+    skills_source?: Record<string, string>;
+  }) => void;
 
   go: (route: string) => void;
   enterPortal: (portal: Portal) => void;
@@ -1935,6 +1946,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const applyServerProfile = useCallback<AppContextType["applyServerProfile"]>((profile) => {
+    setStudent((prev) => ({
+      ...prev,
+      course: profile.course,
+      year: profile.year,
+      cgpa: profile.cgpa,
+      uni: profile.university,
+      skills: profile.skills,
+      skillsConfidence: profile.skills_confidence || {},
+      skillsSource: profile.skills_source || {},
+    }));
+  }, []);
+
   const addSkill = useCallback((name: string, source = "manual") => {
     setStudent((prev) =>
       prev.skills.includes(name)
@@ -2274,6 +2298,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         removeSkill,
         toggleSkill,
         setSkills,
+        applyServerProfile,
         setSkillConfidence,
 
         go,

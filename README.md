@@ -301,6 +301,55 @@ backend/
 | POST | `/api/webhooks/bank_transfer` | Bank transfer |
 | POST | `/api/webhooks/crypto` | Crypto payments |
 
+### Talent suite
+
+**Resume parsing** (students) — text is extracted on our server with the
+standard library only (PDF incl. compressed object streams and ToUnicode CMaps,
+DOCX, TXT). Skills resolve to the matcher's taxonomy with evidence and
+confidence; skills outside the taxonomy are listed but never applied. Applying
+only adds, and by default only fills empty profile fields.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/resume/parse` | Parse an uploaded file (multipart `file`) or the resume on file |
+| GET | `/api/resume/parse` | Last persisted parse |
+| POST | `/api/resume/parse/apply` | Apply skills/fields (`null` = recommended defaults) |
+
+**Skill assessments** (students, job seekers) — 12 taxonomy skills, 5 questions
+drawn per attempt, options shuffled server-side, 10-minute limit, 70% to pass,
+24h retake cooldown. A pass creates a verified badge (valid 2 years) shown on
+applicant detail and talent search.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/assessments` | Catalogue with the caller's status per skill |
+| POST | `/api/assessments/start` | Start or resume an attempt (`{skill}`) |
+| POST | `/api/assessments/attempts/{id}/submit` | Grade and return the reviewed result |
+| GET | `/api/assessments/badges/me` | Own badges |
+| GET | `/api/assessments/badges/{candidate_id}` | Badges for a candidate the employer may see |
+
+**Employer suite** — all scoped to the caller's organisation. Employers only see
+candidates who applied, opted into talent search, are in one of their pools, or
+were referred to them (`app/application/talent_access.py`).
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET/PUT | `/api/employer/applications/{id}/scorecards[/me]` | Team scorecards + summary / upsert own |
+| GET/POST | `/api/employer/offers` | List / send an offer (moves the application to Offer) |
+| POST | `/api/employer/offers/{id}/withdraw` | Withdraw an open offer |
+| GET | `/api/offers/me` | Candidate's offers |
+| POST | `/api/offers/{id}/respond` | Accept (→ Hired) or decline (→ Withdrawn) |
+| GET/POST/PATCH/DELETE | `/api/employer/talent-pools[/{id}]` | Manage pools |
+| GET/POST/DELETE | `/api/employer/talent-pools/{id}/members[/{candidate_id}]` | Pool members |
+| GET/POST/PATCH | `/api/employer/referrals[/{id}]` | Referrals and their status |
+| GET/PUT | `/api/employer/branding` | Edit employer brand |
+| GET | `/api/organizations/{org_id}/branding` | Public brand (company page, offers) |
+
+New dashboard views: student **Resume import**, **Skill assessments**, **Offers**;
+job seeker **Skill assessments**, **Offers**; employer **Offers**, **Talent pools**,
+**Referrals**, **Employer brand**, and an **Evaluation & offer** tab on every
+applicant.
+
 ---
 
 ## Deployment
