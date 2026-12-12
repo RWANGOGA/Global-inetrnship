@@ -554,3 +554,83 @@ export function submitTestimonialText(text: string) {
   body.append("testimonial_text", text);
   return request<OwnDocument>("PUT", "/documents/testimonial", body);
 }
+
+// ---- Document review queue (admin) -----------------------------------------
+// Automatic checks are advice for the placement office: they read the file,
+// compare it with the owner's profile and flag anything suspicious. The admin
+// always makes the final decision.
+
+export type DocRecommendation = "likely_valid" | "needs_review" | "likely_invalid";
+export type CheckStatus = "pass" | "warn" | "fail" | "info";
+
+export interface DocQueueItem {
+  id: string;
+  user_id: string;
+  owner_name: string;
+  owner_email: string;
+  owner_role: string;
+  university: string;
+  document_type: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  status: "pending" | "verified" | "rejected" | string;
+  rejection_reason: string;
+  uploaded_at: string;
+  is_public: boolean;
+  recommendation: DocRecommendation | null;
+  score: number | null;
+  summary: string;
+  issues: string[];
+}
+
+export interface DocQueue {
+  items: DocQueueItem[];
+  status_counts: Record<"pending" | "verified" | "rejected", number>;
+  recommendation_counts: Record<DocRecommendation, number>;
+  unchecked: number;
+}
+
+export interface DocCheck {
+  key: string;
+  label: string;
+  status: CheckStatus;
+  detail: string;
+  critical: boolean;
+  source: string;
+}
+
+export interface DocReport {
+  document_id: string;
+  recommendation: DocRecommendation;
+  score: number;
+  summary: string;
+  checks: DocCheck[];
+  extracted: {
+    identifiers?: Record<string, string[]>;
+    dates?: Record<string, string>;
+    metadata?: Record<string, string | number | boolean>;
+    text_excerpt?: string;
+    cgpa_in_document?: number;
+    [key: string]: unknown;
+  };
+  providers: string[];
+  run_at: string;
+  expected: { name: string; email: string; university: string; course: string; cgpa: number | null };
+}
+
+export function fetchDocumentQueue(filters: { status?: string; recommendation?: string; q?: string }) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => v && params.set(k, v));
+  return request<DocQueue>("GET", `/admin/documents/queue?${params.toString()}`);
+}
+export const fetchDocumentReport = (id: string) => request<DocReport>("GET", `/admin/documents/${encodeURIComponent(id)}/report`);
+export const rerunDocumentReport = (id: string) => request<DocReport>("POST", `/admin/documents/${encodeURIComponent(id)}/report`);
+export const checkPendingDocuments = (limit = 200) =>
+  request<{ checked: number; remaining: number }>("POST", "/admin/documents/check-pending", { limit });
+export const bulkDocumentDecision = (document_ids: string[], decision: "verified" | "rejected", reason = "") =>
+  request<{ updated: string[]; skipped: { id: string; reason: string }[] }>("POST", "/admin/documents/bulk-decision", {
+    document_ids,
+    decision,
+    reason,
+  });

@@ -456,6 +456,19 @@ def verify_document(
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
+    # Record the decision so it appears in the admin action log and the
+    # system activity feed (it was not logged before).
+    try:
+        from app.presentation.routers.admin_documents import log_document_decision
+        from app.infrastructure.orm import StudentDocumentORM as _Doc
+
+        row = session.get(_Doc, document_id)
+        if row is not None:
+            log_document_decision(session, current_user, row, decision, payload.rejection_reason.strip())
+            session.commit()
+    except Exception:
+        session.rollback()
+
     try:
         label = "verified" if decision == "verified" else "needs attention"
         NotificationService(session).notify(

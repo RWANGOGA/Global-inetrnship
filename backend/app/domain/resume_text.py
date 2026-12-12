@@ -444,6 +444,24 @@ def _read_value(body: bytes, pos: int) -> bytes:
                     return body[pos:i + 1]
             i += 1
         return body[pos:]
+    if ch == b"<":  # hex string
+        end = body.find(b">", pos)
+        return body[pos:end + 1] if end != -1 else body[pos:]
+    if ch == b"(":  # literal string with balanced parentheses and escapes
+        depth, i = 0, pos
+        while i < n:
+            c = body[i:i + 1]
+            if c == b"\\":
+                i += 2
+                continue
+            if c == b"(":
+                depth += 1
+            elif c == b")":
+                depth -= 1
+                if depth == 0:
+                    return body[pos:i + 1]
+            i += 1
+        return body[pos:]
     ref = re.match(rb"\d+\s+\d+\s+R", body[pos:])
     if ref:
         return ref.group(0)
@@ -802,3 +820,80 @@ def _extract_pdf(content: bytes) -> ExtractedText:
         page_count=len(pages),
         warnings=pdf.warnings,
     )
+
+
+# ---------------------------------------------------------------------------
+# PDF metadata (used by document verification)
+# ---------------------------------------------------------------------------
+
+_INFO_KEYS = (b"Producer", b"Creator", b"CreationDate", b"ModDate", b"Title", b"Author")
+_XMP_KEYS = {
+    "Producer": rb"<pdf:Producer>(.*?)</pdf:Producer>",
+    "Creator": rb"<xmp:CreatorTool>(.*?)</xmp:CreatorTool>",
+    "CreationDate": rb"<xmp:CreateDate>(.*?)</xmp:CreateDate>",
+    "ModDate": rb"<xmp:ModifyDate>(.*?)</xmp:ModifyDate>",
+}
+
+
+def _pdf_string(raw: bytes) -> str:
+    raw = raw.strip()
+    if raw.startswith(b"(") and raw.endswith(b")"):
+        value = next((v for k, v in _lex(raw) if k == "str"), b"")
+    elif raw.startswith(b"<") and raw.endswith(b">"):
+        hexdata = re.sub(rb"[^0-9A-Fa-f]", b"", raw[1:-1])
+        value = bytes.fromhex((hexdata + b"0" * (len(hexdata) % 2)).decode()) if hexdata else b""
+    else:
+        return ""
+    if value.startswith(b"\xfe\xff"):
+        return value[2:].decode("utf-16-be", errors="replace").strip()
+    return value.decode("cp1252", errors="replace").strip()
+
+
+def pdf_date(value: str) -> str:
+    """``D:20240115093000+03'00'`` or XMP ``2024-01-15T09:30:00`` → ``2024-01-15T09:30:00``."""
+    m = re.search(r"(\d{4})-?(\d{2})-?(\d{2})(?:T?(\d{2}):?(\d{2}):?(\d{2})?)?", value or "")
+    if not m:
+        return ""
+    y, mo, d, h, mi, s = m.groups()
+    if h:
+        return f"{y}-{mo}-{d}T{h}:{mi}:{s or '00'}"
+    return f"{y}-{mo}-{d}"
+
+
+def pdf_info(content: bytes) -> dict:
+    """Document information for a PDF: producer/creator tools, dates,
+    page count, revision count and encryption — the signals a reviewer uses
+    to spot a file that was edited after it was issued."""
+    info: dict = {"encrypted": bool(re.search(rb"/Encrypt\s+\d+\s+\d+\s+R", content)),
+                  "revisions": max(1, len(re.findall(rb"%%EOF", content)))}
+    try:
+        pdf = _Pdf(content)
+    except Exception:  # pragma: no cover - malformed files
+        return info
+    info["pages"] = len(pdf.pages())
+    bodies = [o.body for o in pdf.objects.values()]
+    for key in _INFO_KEYS:
+        for body in bodies:
+            idx = _find_key(body, b"/" + key)
+            if idx == -1:
+                continue
+            raw = _read_value(body, idx + len(key) + 1)
+            if raw.strip().endswith(b"R"):
+                raw = pdf.resolve(raw)
+            text = _pdf_string(raw)
+            if text:
+                info[key.decode()] = text
+                break
+    # XMP metadata stream (newer tools write only this).
+    for num, obj in pdf.objects.items():
+        if obj.stream is None or not re.search(rb"/Type\s*/Metadata", obj.body):
+            continue
+        xmp = pdf.decoded(num) or obj.stream
+        for key, pattern in _XMP_KEYS.items():
+            m = re.search(pattern, xmp, re.S)
+            if m and key not in info:
+                info[key] = m.group(1).decode("utf-8", errors="replace").strip()
+    for key in ("CreationDate", "ModDate"):
+        if key in info:
+            info[key] = pdf_date(info[key]) or info[key]
+    return info
