@@ -479,100 +479,102 @@ export function EmployerTalentSearch() {
         }
         .header-content {
           display: flex;
-          alignItems: center;
-          justifyContent: space-between;
-          flexWrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
           gap: 16px;
         }
         .page-title {
-          fontWeight: 800;
-          fontSize: 32px;
-          marginBottom: 6px;
+          font-weight: 800;
+          font-size: var(--fs-3xl);
+          margin-bottom: 6px;
           color: var(--ink);
-          letterSpacing: -0.5px;
-          lineHeight: 1.15;
+          letter-spacing: -0.5px;
+          line-height: 1.15;
         }
         .page-subtitle {
           color: var(--ink-2);
-          fontSize: 15px;
-          fontWeight: 500;
+          font-size: var(--fs-base);
+          font-weight: 500;
           margin: 0;
         }
         .search-layout {
           display: grid;
           gap: 24px;
-          gridTemplateColumns: 1fr;
+          grid-template-columns: 1fr;
         }
         @media (min-width: 1024px) {
           .search-layout {
-            gridTemplateColumns: 380px 1fr;
-            alignItems: start;
+            grid-template-columns: 380px 1fr;
+            align-items: start;
           }
         }
         .section-card {
           background: var(--white);
           border: 1px solid var(--rule);
-          borderRadius: var(--r-xl);
+          border-radius: var(--r-xl);
           padding: 28px;
-          boxShadow: 0 1px 3px var(--shadow-1), 0 0 0 1px var(--rule-2);
+          box-shadow: 0 1px 3px var(--shadow-1), 0 0 0 1px var(--rule-2);
         }
         .section-header {
           display: flex;
-          alignItems: flex-start;
-          justifyContent: space-between;
-          flexWrap: wrap;
+          align-items: flex-start;
+          justify-content: space-between;
+          flex-wrap: wrap;
           gap: 16px;
-          marginBottom: 24px;
-          paddingBottom: 18px;
-          borderBottom: 1px solid var(--rule);
+          margin-bottom: 24px;
+          padding-bottom: 18px;
+          border-bottom: 1px solid var(--rule);
         }
         .section-title-group {
           display: flex;
-          alignItems: flex-start;
+          align-items: flex-start;
           gap: 12px;
         }
         .section-icon {
           color: var(--blue);
-          flexShrink: 0;
-          marginTop: 2px;
+          flex-shrink: 0;
+          margin-top: 2px;
         }
         .section-title {
-          fontWeight: 700;
-          fontSize: 17px;
+          font-weight: 700;
+          font-size: var(--fs-lg);
           margin: 0 0 4px;
           color: var(--ink);
-          letterSpacing: -0.01em;
+          letter-spacing: -0.01em;
         }
         .section-description {
-          fontSize: 13px;
+          font-size: var(--fs-base);
           color: var(--muted);
           margin: 0;
-          fontWeight: 400;
+          font-weight: 400;
         }
         .section-action {
-          flexShrink: 0;
+          flex-shrink: 0;
         }
         .section-content {
-          minWidth: 0;
+          min-width: 0;
         }
         .field {
-          minWidth: 0;
+          min-width: 0;
         }
         .lbl {
           display: block;
-          fontWeight: 600;
-          fontSize: 12.5px;
-          marginBottom: 6px;
-          color: var(--ink-2);
-          letterSpacing: 0.01em;
+          font-family: var(--mono);
+          font-weight: 500;
+          font-size: 9.5px;
+          letter-spacing: .16em;
+          text-transform: uppercase;
+          margin-bottom: 6px;
+          color: var(--muted);
         }
         .field-input {
           border: 1px solid var(--rule-2);
-          borderRadius: var(--r-md);
+          border-radius: var(--r-md);
           background: var(--white);
           height: 48px;
           padding: 0 16px;
-          fontSize: 14px;
+          font-size: var(--fs-md);
           outline: 0;
           width: 100%;
           transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
@@ -586,28 +588,28 @@ export function EmployerTalentSearch() {
           color: var(--muted);
         }
         .hint {
-          fontSize: 11px;
+          font-size: var(--fs-xs);
           color: var(--muted);
-          marginTop: 6px;
+          margin-top: 6px;
           display: block;
         }
         .skill-chips {
           display: flex;
-          flexWrap: wrap;
+          flex-wrap: wrap;
           gap: 8px;
-          marginBottom: 12px;
-          minHeight: 36px;
+          margin-bottom: 12px;
+          min-height: 36px;
         }
         .skill-chip {
           display: inline-flex;
-          alignItems: center;
+          align-items: center;
           gap: 6px;
           padding: 6px 12px;
           background: var(--blue-tint);
           color: var(--blue);
-          borderRadius: var(--r-pill);
-          fontSize: 12.5px;
-          fontWeight: 500;
+          border-radius: var(--r-pill);
+          font-size: 12.5px;
+          font-weight: 500;
         }
         .chip-remove {
           background: none;
@@ -616,11 +618,11 @@ export function EmployerTalentSearch() {
           padding: 0;
           display: flex;
           color: var(--blue);
-          borderRadius: 50%;
+          border-radius: 50%;
           width: 20px;
           height: 20px;
-          alignItems: center;
-          justifyContent: center;
+          align-items: center;
+          justify-content: center;
           transition: background-color 0.15s;
         }
         .chip-remove:hover {
@@ -638,80 +640,60 @@ export function EmployerTalentSearch() {
           gap: 16px;
         }
         .filter-actions {
-          marginTop: 8px;
+          margin-top: 8px;
         }
-        .btn {
-          display: inline-flex;
-          alignItems: center;
-          justifyContent: center;
-          gap: 8px;
-          padding: 0 20px;
-          borderRadius: var(--r-md);
-          fontSize: 13.5px;
-          fontWeight: 600;
-          border: 1px solid transparent;
-          cursor: pointer;
-          transition: all 0.15s ease;
-        }
-        .btn-sm { height: 44px; padding: 0 18px; font-size: 13px; }
-        .btn-lg { height: 52px; padding: 0 24px; font-size: 14.5px; width: 100%; }
-        .btn-blue { background: var(--blue); color: white; border-color: var(--blue); }
-        .btn-blue:hover:not(:disabled) { background: var(--blue-2); }
-        .btn-blue:disabled { opacity: 0.6; cursor: not-allowed; }
-        .btn-ghost { background: transparent; color: var(--ink); border-color: var(--rule); }
-        .btn-ghost:hover:not(:disabled) { background: var(--paper-2); }
-        .btn-ghost:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-lg { width: 100%; }
         .btn-spinner { animation: spin 0.8s linear infinite; }
         
         /* Results */
         .results-grid {
           display: grid;
           gap: 16px;
-          gridTemplateColumns: repeat(auto-fill, minmax(340px, 1fr));
+          grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
         }
         .student-card {
           background: var(--white);
           border: 1px solid var(--rule);
-          borderRadius: var(--r-xl);
+          border-radius: var(--r-xl);
           padding: 24px;
           transition: box-shadow 0.15s ease, border-color 0.15s ease;
         }
         .student-card:hover {
-          boxShadow: 0 4px 12px var(--shadow-2);
-          borderColor: var(--blue);
+          box-shadow: 0 4px 12px var(--shadow-2);
+          border-color: var(--blue);
         }
         .card-header {
           display: flex;
-          alignItems: flex-start;
-          justifyContent: space-between;
-          marginBottom: 16px;
+          align-items: flex-start;
+          justify-content: space-between;
+          margin-bottom: 16px;
         }
         .student-identity {
           display: flex;
-          alignItems: center;
+          align-items: center;
           gap: 12px;
         }
         .student-avatar {
           width: 44px;
           height: 44px;
-          borderRadius: var(--r-lg);
+          border-radius: var(--r-lg);
           background: var(--blue-tint);
           color: var(--blue);
           display: flex;
-          alignItems: center;
-          justifyContent: center;
+          align-items: center;
+          justify-content: center;
         }
         .student-name {
-          fontWeight: 700;
-          fontSize: 15px;
+          font-weight: 700;
+          font-size: var(--fs-base);
           color: var(--ink);
-          marginBottom: 4px;
+          margin-bottom: 4px;
         }
         .student-meta {
           display: flex;
-          alignItems: center;
+          align-items: center;
           gap: 6px;
-          fontSize: 12.5px;
+          font-size: 12.5px;
           color: var(--muted);
         }
         .meta-divider {
@@ -719,12 +701,12 @@ export function EmployerTalentSearch() {
         }
         .status-badge {
           display: inline-flex;
-          alignItems: center;
+          align-items: center;
           gap: 5px;
           padding: 5px 11px;
-          borderRadius: var(--r-pill);
-          fontSize: 11px;
-          fontWeight: 600;
+          border-radius: var(--r-pill);
+          font-size: var(--fs-xs);
+          font-weight: 600;
         }
         .status-badge.available {
           background: var(--green-tint);
@@ -733,52 +715,52 @@ export function EmployerTalentSearch() {
         .card-stats {
           display: flex;
           gap: 12px;
-          marginBottom: 16px;
+          margin-bottom: 16px;
         }
         .stat-badge {
           flex: 1;
           padding: 12px 16px;
           background: var(--paper-2);
           border: 1px solid;
-          borderRadius: var(--r-md);
-          textAlign: center;
+          border-radius: var(--r-md);
+          text-align: center;
         }
         .stat-value {
-          fontWeight: 700;
-          fontSize: 18px;
-          lineHeight: 1.2;
+          font-weight: 700;
+          font-size: 18px;
+          line-height: 1.2;
         }
         .stat-label {
-          fontSize: 11px;
+          font-size: var(--fs-xs);
           color: var(--muted);
-          fontWeight: 500;
-          textTransform: uppercase;
-          letterSpacing: 0.05em;
-          marginTop: 2px;
+          font-weight: 500;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          margin-top: 2px;
         }
         .skills-section {
-          marginBottom: 20px;
+          margin-bottom: 20px;
         }
         .skills-label {
-          fontSize: 11.5px;
-          fontWeight: 600;
+          font-size: var(--fs-2xs);
+          font-weight: 600;
           color: var(--muted);
-          textTransform: uppercase;
-          letterSpacing: 0.05em;
-          marginBottom: 10px;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          margin-bottom: 10px;
         }
         .skills-list {
           display: flex;
-          flexWrap: wrap;
+          flex-wrap: wrap;
           gap: 8px;
         }
         .skill-pill {
           display: inline-flex;
-          alignItems: center;
+          align-items: center;
           gap: 5px;
           padding: 6px 11px;
-          borderRadius: var(--r-pill);
-          fontSize: 12px;
+          border-radius: var(--r-pill);
+          font-size: var(--fs-sm);
           border: 1px solid var(--rule-2);
         }
         .skill-pill.verified {
@@ -794,39 +776,39 @@ export function EmployerTalentSearch() {
         .card-actions {
           display: flex;
           gap: 10px;
-          borderTop: 1px solid var(--rule);
-          paddingTop: 16px;
+          border-top: 1px solid var(--rule);
+          padding-top: 16px;
         }
         .card-actions .btn {
           flex: 1;
         }
         .empty-state {
-          textAlign: center;
+          text-align: center;
           padding: 60px 40px;
           color: var(--muted);
         }
         .empty-icon {
           opacity: 0.25;
-          marginBottom: 20px;
+          margin-bottom: 20px;
         }
         .empty-title {
-          fontWeight: 700;
-          fontSize: 18px;
-          marginBottom: 8px;
+          font-weight: 700;
+          font-size: var(--fs-lg);
+          margin-bottom: 8px;
           color: var(--ink);
         }
         .empty-description {
-          fontSize: 14.5px;
-          lineHeight: 1.6;
-          maxWidth: 320px;
+          font-size: var(--fs-base);
+          line-height: 1.6;
+          max-width: 320px;
           margin: 0 auto;
         }
         
         @media (max-width: 768px) {
-          .page-title { fontSize: 26px; }
-          .results-grid { gridTemplateColumns: 1fr; }
-          .filter-group { gridTemplateColumns: 1fr; }
-          .card-stats { flexDirection: column; }
+          .page-title { font-size: 26px; }
+          .results-grid { grid-template-columns: 1fr; }
+          .filter-group { grid-template-columns: 1fr; }
+          .card-stats { flex-direction: column; }
         }
       `}</style>
     </>

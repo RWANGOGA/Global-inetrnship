@@ -467,22 +467,22 @@ export function EmployerProfile() {
         }
         .section-icon {
           color: var(--blue);
-          marginRight: 6px;
+          margin-right: 6px;
           display: inline-flex;
-          alignItems: center;
+          align-items: center;
         }
         .form-alert {
           display: flex;
-          alignItems: flex-start;
+          align-items: flex-start;
           gap: 10px;
           padding: 12px 16px;
-          borderRadius: var(--r-sm);
-          fontSize: 12.5px;
-          fontWeight: 700;
-          fontFamily: var(--mono);
-          letterSpacing: 0.06em;
-          textTransform: uppercase;
-          marginBottom: 14px;
+          border-radius: var(--r-sm);
+          font-size: 12.5px;
+          font-weight: 700;
+          font-family: var(--mono);
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          margin-bottom: 14px;
         }
         .form-alert.error {
           background: var(--red-tint);
@@ -495,8 +495,8 @@ export function EmployerProfile() {
           color: var(--green);
         }
         .alert-icon {
-          flexShrink: 0;
-          marginTop: 1px;
+          flex-shrink: 0;
+          margin-top: 1px;
         }
         .btn-spinner {
           animation: spin 0.8s linear infinite;

@@ -80,12 +80,12 @@ function FieldGroup({ children, columns = 2 }: { children: React.ReactNode; colu
 function Field({ label, required, children, error, hint, fullWidth }: { label: string; required?: boolean; children: React.ReactNode; error?: string; hint?: string; fullWidth?: boolean }) {
   return (
     <div className="field" style={fullWidth ? { gridColumn: "1 / -1" } : {}}>
-      <label className="lbl" style={{ fontWeight: 600, fontSize: "12px", marginBottom: "6px", display: "block" }}>
+      <label className="lbl" style={{ marginBottom: "6px", display: "block" }}>
         {label} {required && <span style={{ color: "var(--red)" }}>*</span>}
       </label>
       {children}
-      {error && <span className="error" style={{ fontSize: "11px", marginTop: "4px", display: "block", color: "var(--red)" }}>{error}</span>}
-      {hint && <span className="hint" style={{ fontSize: "10.5px", color: "var(--muted)", marginTop: "4px", display: "block" }}>{hint}</span>}
+      {error && <span className="error" style={{ fontSize: "var(--fs-xs)", marginTop: "4px", display: "block", color: "var(--red)" }}>{error}</span>}
+      {hint && <span className="hint" style={{ fontSize: "var(--fs-xs)", color: "var(--muted)", marginTop: "4px", display: "block" }}>{hint}</span>}
     </div>
   );
 }
@@ -100,7 +100,7 @@ function Input({ className = "field-input", style, ...props }: React.InputHTMLAt
         background: "var(--white)",
         height: "44px",
         padding: "0 14px",
-        fontSize: "13.5px",
+        fontSize: "var(--fs-md)",
         outline: 0,
         width: "100%",
         transition: "border-color 0.15s, box-shadow 0.15s",
@@ -123,7 +123,7 @@ function Select({ className = "field-input", style, ...props }: React.SelectHTML
         background: "var(--white)",
         height: "44px",
         padding: "0 14px",
-        fontSize: "13.5px",
+        fontSize: "var(--fs-md)",
         outline: 0,
         width: "100%",
         transition: "border-color 0.15s, box-shadow 0.15s",
@@ -151,7 +151,7 @@ function Textarea({ className = "field-input", style, ...props }: React.Textarea
         background: "var(--white)",
         minHeight: "96px",
         padding: "12px 14px",
-        fontSize: "13.5px",
+        fontSize: "var(--fs-md)",
         outline: 0,
         width: "100%",
         resize: "vertical",
@@ -182,8 +182,8 @@ function Checkbox({ label, checked, onChange, description }: { label: string; ch
         }}
       />
       <div>
-        <span style={{ fontWeight: 500, fontSize: "13.5px", color: "var(--ink)" }}>{label}</span>
-        {description && <span style={{ fontSize: "12px", color: "var(--muted)", marginTop: "2px", display: "block" }}>{description}</span>}
+        <span style={{ fontWeight: 500, fontSize: "var(--fs-md)", color: "var(--ink)" }}>{label}</span>
+        {description && <span style={{ fontSize: "var(--fs-xs)", color: "var(--muted)", marginTop: "2px", display: "block" }}>{description}</span>}
       </div>
     </label>
   );
@@ -194,7 +194,7 @@ function SectionCard({ title, children, icon }: { title: string; children: React
     <div style={{ background: "var(--white)", border: "1px solid var(--rule)", borderRadius: "var(--r-lg)", padding: "24px", boxShadow: "0 1px 3px var(--shadow-1)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "20px", paddingBottom: "16px", borderBottom: "1px solid var(--rule)" }}>
         {icon && <span style={{ color: "var(--blue)" }}><Icon name={icon} size={20} /></span>}
-        <h3 style={{ fontWeight: 700, fontSize: "16px", margin: 0, color: "var(--ink)" }}>{title}</h3>
+        <h3 style={{ fontWeight: 700, fontSize: "var(--fs-lg)", margin: 0, color: "var(--ink)" }}>{title}</h3>
       </div>
       <div style={{ display: "grid", gap: "16px" }}>{children}</div>
     </div>
@@ -205,7 +205,7 @@ function FormError({ message }: { message: string }) {
   return (
     <div style={{ background: "var(--red-tint)", border: "1px solid var(--red)", borderRadius: "var(--r-md)", padding: "14px 16px", color: "var(--red)", display: "flex", alignItems: "flex-start", gap: "10px" }}>
       <span style={{ marginTop: "2px", flexShrink: 0 }}><Icon name="bell" size={16} /></span>
-      <span style={{ fontSize: "13.5px", fontWeight: 500 }}>{message}</span>
+      <span style={{ fontSize: "var(--fs-md)", fontWeight: 500 }}>{message}</span>
     </div>
   );
 }
@@ -421,10 +421,10 @@ export function EmployerPlacements() {
             <span style={{ marginBottom: "12px", opacity: 0.9, display: "block" }}>
               <Icon name="brief" size={36} />
             </span>
-            <h2 style={{ fontWeight: 800, fontSize: "28px", margin: "0 0 8px", letterSpacing: "-0.5px" }}>
+            <h2 style={{ fontWeight: 800, fontSize: "var(--fs-3xl)", margin: "0 0 8px", letterSpacing: "-0.5px" }}>
               Create New Placement
             </h2>
-            <p style={{ fontSize: "15px", opacity: 0.85, maxWidth: "500px", margin: "0 auto" }}>
+            <p style={{ fontSize: "var(--fs-base)", opacity: 0.85, maxWidth: "500px", margin: "0 auto" }}>
               Fill in the details below. Your placement will be reviewed by our team before going live.
             </p>
           </div>
@@ -439,7 +439,7 @@ export function EmployerPlacements() {
                 background: remaining === 0 ? "var(--red-tint)" : "var(--amber-tint)",
                 border: `1px solid ${remaining === 0 ? "var(--red)" : "var(--amber)"}`,
                 color: remaining === 0 ? "var(--red)" : "var(--amber)",
-                fontSize: "13px",
+                fontSize: "var(--fs-base)",
                 display: "flex",
                 alignItems: "center",
                 gap: "10px",
@@ -448,7 +448,7 @@ export function EmployerPlacements() {
               <Icon name={remaining === 0 ? "alert-triangle" : "alert-triangle"} size={16} />
               <div>
                 <strong>{remaining === 0 ? "Placement limit reached" : "Approaching placement limit"}</strong>
-                <div style={{ marginTop: "2px", fontSize: "12px", opacity: 0.9 }}>
+                <div style={{ marginTop: "2px", fontSize: "var(--fs-xs)", opacity: 0.9 }}>
 {remaining === 0
                       ? "Your Free plan allows 3 placements. Upgrade to Pro for unlimited."
                       : `You have ${remaining} of ${freeAllowance} free placements remaining.`}
@@ -743,14 +743,14 @@ export function EmployerPlacements() {
           <table className="dtable cards" style={{ width: "100%" }}>
             <thead style={{ background: "var(--paper-2)" }}>
               <tr>
-                <th style={{ padding: "16px 20px", fontWeight: 600, fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--muted)" }}>Placement</th>
-                <th style={{ padding: "16px 20px", fontWeight: 600, fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--muted)" }}>Status</th>
-                <th className="hide-xs" style={{ padding: "16px 20px", fontWeight: 600, fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--muted)" }}>Type</th>
-                <th className="hide-xs" style={{ padding: "16px 20px", fontWeight: 600, fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--muted)" }}>Courses</th>
-                <th style={{ padding: "16px 20px", fontWeight: 600, fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--muted)" }}>Grade</th>
-                <th style={{ padding: "16px 20px", fontWeight: 600, fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--muted)" }}>Applicants</th>
-                <th style={{ padding: "16px 20px", fontWeight: 600, fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--muted)" }}>Closes</th>
-                <th style={{ padding: "16px 20px", fontWeight: 600, fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--muted)" }}></th>
+                <th style={{ padding: "16px 20px", fontWeight: 500, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)" }}>Placement</th>
+                <th style={{ padding: "16px 20px", fontWeight: 500, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)" }}>Status</th>
+                <th className="hide-xs" style={{ padding: "16px 20px", fontWeight: 500, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)" }}>Type</th>
+                <th className="hide-xs" style={{ padding: "16px 20px", fontWeight: 500, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)" }}>Courses</th>
+                <th style={{ padding: "16px 20px", fontWeight: 500, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)" }}>Grade</th>
+                <th style={{ padding: "16px 20px", fontWeight: 500, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)" }}>Applicants</th>
+                <th style={{ padding: "16px 20px", fontWeight: 500, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)" }}>Closes</th>
+                <th style={{ padding: "16px 20px", fontWeight: 500, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)" }}></th>
               </tr>
             </thead>
             <tbody>
@@ -780,14 +780,14 @@ export function EmployerPlacements() {
                         <Icon name="brief" size={64} />
                       </div>
                       <div>
-                        <h3 style={{ fontWeight: 700, fontSize: "20px", marginBottom: "8px", color: "var(--ink)" }}>No placements yet</h3>
-                        <p style={{ fontSize: "15px" }}>Create your first placement to start attracting candidates.</p>
+                        <h3 style={{ fontWeight: 700, fontSize: "var(--fs-xl)", marginBottom: "8px", color: "var(--ink)" }}>No placements yet</h3>
+                        <p style={{ fontSize: "var(--fs-base)" }}>Create your first placement to start attracting candidates.</p>
                       </div>
                       <button
                         type="button"
                         className="btn btn-blue"
                         onClick={() => setShowForm(true)}
-                        style={{ height: "48px", padding: "0 28px", fontSize: "14px" }}
+                        style={{ height: "44px", padding: "0 24px", fontSize: "var(--fs-md)" }}
                       >
                         <span style={{ marginRight: "10px" }}><Icon name="plus" size={16} /></span> Create your first placement
                       </button>
@@ -797,10 +797,10 @@ export function EmployerPlacements() {
               ) : employerPlacements.map((p) => (
                 <tr key={p.id} style={{ borderTop: "1px solid var(--rule)", transition: "background 0.15s" }}>
                   <td data-label="Placement" style={{ padding: "18px 20px" }}>
-                    <div className="who" style={{ fontWeight: 700, fontSize: "15px", color: "var(--ink)" }}>
+                    <div className="who" style={{ fontWeight: 700, fontSize: "var(--fs-base)", color: "var(--ink)" }}>
                       {p.title}
                     </div>
-                    <div style={{ fontSize: "13px", color: "var(--muted)", marginTop: "4px" }}>
+                    <div style={{ fontSize: "var(--fs-xs)", color: "var(--muted)", marginTop: "4px" }}>
                       {p.slots} slots · {typeLabel(p.opportunityType)}
                     </div>
                   </td>
@@ -810,20 +810,20 @@ export function EmployerPlacements() {
                   <td className="hide-xs" data-label="Type" style={{ padding: "18px 20px" }}>
                     <TypeBadge type={p.opportunityType} />
                   </td>
-                  <td className="hide-xs" data-label="Courses" style={{ padding: "18px 20px", fontSize: "13px", color: "var(--ink-2)" }}>
+                  <td className="hide-xs" data-label="Courses" style={{ padding: "18px 20px", fontSize: "var(--fs-base)", color: "var(--ink-2)" }}>
                     {p.courses.join(", ")}
                   </td>
-                  <td data-label="Grade" style={{ padding: "18px 20px", fontWeight: 600, fontSize: "14px", color: "var(--ink)" }}>
+                  <td data-label="Grade" style={{ padding: "18px 20px", fontWeight: 600, fontSize: "var(--fs-base)", color: "var(--ink)" }}>
                     {p.grade}
                   </td>
-                  <td data-label="Applicants" style={{ padding: "18px 20px", fontWeight: 600, fontSize: "14px", color: "var(--blue)" }}>
+                  <td data-label="Applicants" style={{ padding: "18px 20px", fontWeight: 600, fontSize: "var(--fs-base)", color: "var(--blue)" }}>
                     {p.applicants}
                   </td>
-                  <td data-label="Closes" style={{ padding: "18px 20px", fontSize: "13px", color: "var(--ink-2)" }}>
+                  <td data-label="Closes" style={{ padding: "18px 20px", fontSize: "var(--fs-base)", color: "var(--ink-2)" }}>
                     {p.closesAt || p.deadline}
                   </td>
                   <td data-label="Starts" style={{ padding: "18px 20px" }}>
-                    {p.startsAt && <span style={{ fontSize: "12px", color: "var(--muted)", background: "var(--paper-2)", padding: "4px 10px", borderRadius: "var(--r-pill)" }}>Starts {p.startsAt}</span>}
+                    {p.startsAt && <span style={{ fontSize: "var(--fs-xs)", color: "var(--muted)", background: "var(--paper-2)", padding: "4px 10px", borderRadius: "var(--r-pill)" }}>Starts {p.startsAt}</span>}
                   </td>
                 </tr>
               ))}
@@ -852,9 +852,12 @@ export function EmployerPlacements() {
         }
         .lbl {
           display: block;
-          font-size: 12px;
-          font-weight: 600;
-          color: var(--ink-2);
+          font-family: var(--mono);
+          font-size: 9.5px;
+          font-weight: 500;
+          letter-spacing: .16em;
+          text-transform: uppercase;
+          color: var(--muted);
           margin-bottom: 6px;
         }
         .field-input {
@@ -863,7 +866,7 @@ export function EmployerPlacements() {
           background: var(--white);
           height: 44px;
           padding: 0 14px;
-          font-size: 13.5px;
+          font-size: var(--fs-md);
           outline: 0;
           width: 100%;
           transition: border-color 0.15s, box-shadow 0.15s;
@@ -883,10 +886,11 @@ export function EmployerPlacements() {
         }
         .dtable th {
           text-align: left;
-          font-weight: 600;
-          font-size: 12px;
+          font-family: var(--mono);
+          font-weight: 500;
+          font-size: 8.5px;
           text-transform: uppercase;
-          letter-spacing: 0.5px;
+          letter-spacing: .15em;
           color: var(--muted);
         }
         .dtable td {
@@ -900,13 +904,13 @@ export function EmployerPlacements() {
           font-weight: 700;
         }
         .who span {
-          font-size: 13px;
+          font-size: var(--fs-xs);
           color: var(--muted);
           margin-top: 4px;
         }
         .num {
           font-weight: 600;
-          font-size: 14px;
+          font-size: var(--fs-xs);
         }
         .act {
           white-space: nowrap;
@@ -915,7 +919,10 @@ export function EmployerPlacements() {
           display: inline-block;
           padding: 4px 10px;
           border-radius: var(--r-pill);
-          font-size: 11px;
+          font-family: var(--mono);
+          font-size: 9px;
+          letter-spacing: .1em;
+          text-transform: uppercase;
           font-weight: 600;
         }
         .tg.blue { background: var(--blue-tint); color: var(--blue); }
@@ -936,7 +943,7 @@ export function EmployerPlacements() {
           cursor: pointer;
           transition: all 0.15s;
         }
-        .btn-sm { height: 40px; padding: 0 14px; font-size: 12.5px; }
+        .btn-sm { height: 36px; padding: 0 14px; font-size: var(--fs-sm); }
         .btn-blue { background: var(--blue); color: white; border-color: var(--blue); }
         .btn-blue:hover { background: var(--blue-2); }
         .btn-blue:disabled { opacity: 0.6; cursor: not-allowed; }

@@ -33,10 +33,10 @@ function ApplicationDetail({ application, timeline }: { application: Application
   const org = placement ? getOrg(placement.orgId) : undefined;
 
   return (
-    <div style={{ display: "grid", gap: "20px" }}>
+    <div style={{ display: "grid", gap: "20px", fontSize: "var(--fs-base)", color: "var(--ink-2)" }}>
       <div className="dpane-h">
         <div>
-          <h3 style={{ fontSize: "18px", fontWeight: 700 }}>{placement?.title || "Internship Application"}</h3>
+          <h3 style={{ fontSize: "var(--fs-lg)", fontWeight: 700 }}>{placement?.title || "Internship Application"}</h3>
           <p style={{ color: "var(--ink-2)", marginTop: "4px" }}>
             {org?.name || "Organisation"} · Applied {application.created_at.split("T")[0]}
           </p>
@@ -91,7 +91,7 @@ function ApplicationDetail({ application, timeline }: { application: Application
             <h4 className="lbl" style={{ marginBottom: "8px" }}>Academic Papers</h4>
             <ul style={{ display: "grid", gap: "6px" }}>
               {application.academic_papers.map((paper, i) => (
-                <li key={i} style={{ fontSize: "12px" }}>
+                <li key={i} style={{ fontSize: "var(--fs-base)" }}>
                   <a href={paper} target="_blank" rel="noopener" style={{ color: "var(--blue)", textDecoration: "underline" }}>
                     {paper}
                   </a>
@@ -107,8 +107,8 @@ function ApplicationDetail({ application, timeline }: { application: Application
             <div style={{ display: "grid", gap: "16px" }}>
               {application.reference_1_name && (
                 <fieldset style={{ border: "1px solid var(--rule)", borderRadius: "var(--r-md)", padding: "12px" }}>
-                  <legend style={{ fontWeight: 600, fontSize: "11px", padding: "0 8px" }}>Reference 1</legend>
-                  <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+                  <legend style={{ fontWeight: 600, fontSize: "var(--fs-xs)", padding: "0 8px" }}>Reference 1</legend>
+                  <div style={{ display: "grid", gap: "4px", fontSize: "var(--fs-sm)" }}>
                     <div><strong>Name:</strong> {application.reference_1_name}</div>
                     <div><strong>Email:</strong> {application.reference_1_email}</div>
                     <div><strong>Phone:</strong> {application.reference_1_phone}</div>
@@ -118,8 +118,8 @@ function ApplicationDetail({ application, timeline }: { application: Application
               )}
               {application.reference_2_name && (
                 <fieldset style={{ border: "1px solid var(--rule)", borderRadius: "var(--r-md)", padding: "12px" }}>
-                  <legend style={{ fontWeight: 600, fontSize: "11px", padding: "0 8px" }}>Reference 2</legend>
-                  <div style={{ display: "grid", gap: "4px", fontSize: "12px" }}>
+                  <legend style={{ fontWeight: 600, fontSize: "var(--fs-xs)", padding: "0 8px" }}>Reference 2</legend>
+                  <div style={{ display: "grid", gap: "4px", fontSize: "var(--fs-sm)" }}>
                     <div><strong>Name:</strong> {application.reference_2_name}</div>
                     <div><strong>Email:</strong> {application.reference_2_email}</div>
                     <div><strong>Phone:</strong> {application.reference_2_phone}</div>
@@ -146,7 +146,7 @@ function ApplicationDetail({ application, timeline }: { application: Application
             <h4 className="lbl" style={{ marginBottom: "8px" }}>Progress</h4>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
               {(timeline.allowed_transitions || []).length === 0 ? (
-                <span style={{ fontSize: "12px", color: "var(--muted)" }}>No further actions available.</span>
+                <span style={{ fontSize: "var(--fs-sm)", color: "var(--muted)" }}>No further actions available.</span>
               ) : (
                 timeline.allowed_transitions.map((s) => (
                   <span key={s} className="tg">{s.replace("_", " ")}</span>
@@ -156,10 +156,10 @@ function ApplicationDetail({ application, timeline }: { application: Application
             {timeline.events && timeline.events.length > 0 && (
               <div style={{ display: "grid", gap: "8px", marginTop: "8px" }}>
                 {timeline.events.slice(-6).reverse().map((ev) => (
-                  <div key={ev.id} style={{ fontSize: "12px", color: "var(--ink-2)", borderLeft: "2px solid var(--rule)", paddingLeft: "10px" }}>
+                  <div key={ev.id} style={{ fontSize: "var(--fs-base)", color: "var(--ink-2)", borderLeft: "2px solid var(--rule)", paddingLeft: "10px" }}>
                     <div style={{ fontWeight: 600 }}>{(ev.to_stage || ev.to_status || "").replace("_", " ")}</div>
                     {ev.note && <div style={{ color: "var(--muted)" }}>{ev.note}</div>}
-                    <div style={{ color: "var(--muted)", fontSize: "11px" }}>{ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}</div>
+                    <div style={{ color: "var(--muted)", fontSize: "var(--fs-xs)" }}>{ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}</div>
                   </div>
                 ))}
               </div>
@@ -211,7 +211,7 @@ export function StudentApplications() {
               <span style={{ opacity: 0.3, marginBottom: "12px", display: "block" }}>
                 <Icon name="file-text" size={48} />
               </span>
-              <p>You have not submitted an internship application yet.</p>
+              <p style={{ fontSize: "var(--fs-base)" }}>You have not submitted an internship application yet.</p>
             </div>
           )}
           {applications.map((application) => {
@@ -240,7 +240,7 @@ export function StudentApplications() {
                   </span>
                 </button>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", borderTop: "1px solid var(--rule)", background: "var(--paper-2)" }}>
-                  <span style={{ fontSize: "12px", color: "var(--muted)" }}>
+                  <span style={{ fontSize: "var(--fs-xs)", color: "var(--muted)" }}>
                     {application.updated_at && application.updated_at !== application.created_at
                       ? `Updated: ${application.updated_at.split("T")[0]}`
                       : ""}

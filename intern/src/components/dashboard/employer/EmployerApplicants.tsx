@@ -744,47 +744,47 @@ function KanbanBoard() {
         }
         .header-content {
           display: flex;
-          alignItems: center;
-          justifyContent: space-between;
-          flexWrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
           gap: 16px;
-          marginBottom: 16px;
+          margin-bottom: 16px;
         }
         .page-title {
-          fontWeight: 800;
-          fontSize: 32px;
-          marginBottom: 4px;
+          font-weight: 800;
+          font-size: var(--fs-3xl);
+          margin-bottom: 4px;
           color: var(--ink);
-          letterSpacing: -0.5px;
-          lineHeight: 1.15;
+          letter-spacing: -0.5px;
+          line-height: 1.15;
         }
         .page-subtitle {
           color: var(--ink-2);
-          fontSize: 15px;
-          fontWeight: 500;
+          font-size: var(--fs-base);
+          font-weight: 500;
           margin: 0;
         }
         .header-actions {
           display: flex;
           gap: 10px;
-          flexWrap: wrap;
+          flex-wrap: wrap;
         }
         .tab-bar {
           display: flex;
           gap: 4px;
           background: var(--paper-2);
-          borderRadius: var(--r-lg);
+          border-radius: var(--r-lg);
           padding: 4px;
           border: 1px solid var(--rule);
         }
         .tab-btn {
           display: inline-flex;
-          alignItems: center;
+          align-items: center;
           gap: 8px;
           padding: 10px 18px;
-          borderRadius: var(--r-md);
-          fontSize: 13px;
-          fontWeight: 600;
+          border-radius: var(--r-md);
+          font-size: 13px;
+          font-weight: 600;
           color: var(--ink-2);
           background: transparent;
           border: none;
@@ -799,42 +799,42 @@ function KanbanBoard() {
         .tab-btn.active {
           color: var(--blue);
           background: var(--white);
-          boxShadow: 0 1px 3px var(--shadow-1);
+          box-shadow: 0 1px 3px var(--shadow-1);
         }
         .tab-badge {
           background: var(--blue);
           color: white;
-          fontSize: 10px;
-          fontWeight: 700;
+          font-size: 10px;
+          font-weight: 700;
           padding: 2px 7px;
-          borderRadius: var(--r-pill);
-          marginLeft: 4px;
+          border-radius: var(--r-pill);
+          margin-left: 4px;
         }
         .selection-panel {
-          marginBottom: 20px;
+          margin-bottom: 20px;
         }
         .selection-label {
           display: block;
-          fontSize: 12.5px;
-          fontWeight: 600;
+          font-size: 12.5px;
+          font-weight: 600;
           color: var(--ink-2);
-          marginBottom: 8px;
+          margin-bottom: 8px;
         }
         .select-field {
           border: 1px solid var(--rule-2);
-          borderRadius: var(--r-md);
+          border-radius: var(--r-md);
           background: var(--white);
           height: 48px;
           padding: 0 16px;
-          paddingRight: 44px;
-          fontSize: 14px;
+          padding-right: 44px;
+          font-size: 14px;
           outline: 0;
-          maxWidth: 480px;
+          max-width: 480px;
           width: 100%;
           appearance: none;
-          backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='1.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\")";
-          backgroundRepeat: no-repeat;
-          backgroundPosition: right 14px center;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='1.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+          background-repeat: no-repeat;
+          background-position: right 14px center;
           transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
         .select-field:focus {
@@ -844,36 +844,36 @@ function KanbanBoard() {
         .data-panel {
           background: var(--white);
           border: 1px solid var(--rule);
-          borderRadius: var(--r-xl);
-          boxShadow: 0 1px 3px var(--shadow-1), 0 0 0 1px var(--rule-2);
+          border-radius: var(--r-xl);
+          box-shadow: 0 1px 3px var(--shadow-1), 0 0 0 1px var(--rule-2);
           overflow: hidden;
         }
         .table-container {
-          overflowX: auto;
+          overflow-x: auto;
         }
         .data-table {
           width: 100%;
-          borderCollapse: collapse;
-          fontSize: 13.5px;
+          border-collapse: collapse;
+          font-size: 13.5px;
         }
         .data-table th {
-          textAlign: left;
+          text-align: left;
           padding: 14px 18px;
-          fontWeight: 600;
-          fontSize: 11.5px;
-          textTransform: uppercase;
-          letterSpacing: 0.05em;
+          font-weight: 600;
+          font-size: 11.5px;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
           color: var(--muted);
           background: var(--paper-2);
-          borderBottom: 1px solid var(--rule);
+          border-bottom: 1px solid var(--rule);
         }
         .data-table td {
           padding: 16px 18px;
-          borderBottom: 1px solid var(--rule-2);
-          verticalAlign: middle;
+          border-bottom: 1px solid var(--rule-2);
+          vertical-align: middle;
         }
         .data-table tr:last-child td {
-          borderBottom: none;
+          border-bottom: none;
         }
         .data-table tbody tr {
           transition: background-color 0.1s;
@@ -882,107 +882,107 @@ function KanbanBoard() {
           background: var(--paper-2);
         }
         .candidate-cell {
-          minWidth: 220px;
+          min-width: 220px;
         }
         .candidate-info {
           display: flex;
-          alignItems: center;
+          align-items: center;
           gap: 12px;
         }
         .candidate-avatar {
           width: 36px;
           height: 36px;
-          borderRadius: var(--r-lg);
+          border-radius: var(--r-lg);
           background: var(--blue-tint);
           color: var(--blue);
           display: flex;
-          alignItems: center;
-          justifyContent: center;
+          align-items: center;
+          justify-content: center;
         }
         .candidate-name {
-          fontWeight: 600;
-          fontSize: 14px;
+          font-weight: 600;
+          font-size: 14px;
           color: var(--ink);
         }
         .candidate-date {
-          fontSize: 12px;
+          font-size: 12px;
           color: var(--muted);
         }
         .candidate-meta {
           display: flex;
-          alignItems: center;
+          align-items: center;
           gap: 8px;
-          marginTop: 4px;
+          margin-top: 4px;
         }
         .actions-cell {
-          whiteSpace: nowrap;
+          white-space: nowrap;
         }
         .action-group {
           display: flex;
           gap: 8px;
-          flexWrap: wrap;
+          flex-wrap: wrap;
         }
         .shortlisted-card {
           background: var(--white);
           border: 1px solid var(--rule);
-          borderRadius: var(--r-xl);
+          border-radius: var(--r-xl);
           padding: 20px;
           transition: box-shadow 0.15s ease, border-color 0.15s ease;
         }
         .shortlisted-card:hover {
-          boxShadow: 0 4px 12px var(--shadow-2);
-          borderColor: var(--blue);
+          box-shadow: 0 4px 12px var(--shadow-2);
+          border-color: var(--blue);
         }
         .card-main {
           display: flex;
-          alignItems: center;
-          justifyContent: space-between;
-          marginBottom: 16px;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 16px;
         }
         .candidate-info {
           display: flex;
-          alignItems: center;
+          align-items: center;
           gap: 12px;
         }
         .candidate-avatar {
           width: 40px;
           height: 40px;
-          borderRadius: var(--r-lg);
+          border-radius: var(--r-lg);
           background: var(--blue-tint);
           color: var(--blue);
           display: flex;
-          alignItems: center;
-          justifyContent: center;
+          align-items: center;
+          justify-content: center;
         }
         .candidate-name {
-          fontWeight: 600;
-          fontSize: 14.5px;
+          font-weight: 600;
+          font-size: var(--fs-base);
           color: var(--ink);
         }
         .candidate-meta {
           display: flex;
-          alignItems: center;
+          align-items: center;
           gap: 10px;
-          marginTop: 4px;
-          fontSize: 12.5px;
+          margin-top: 4px;
+          font-size: 12.5px;
           color: var(--muted);
         }
         .candidate-status {
-          flexShrink: 0;
+          flex-shrink: 0;
         }
         .card-actions {
           display: flex;
           gap: 8px;
-          borderTop: 1px solid var(--rule);
-          paddingTop: 16px;
-          justifyContent: flex-end;
+          border-top: 1px solid var(--rule);
+          padding-top: 16px;
+          justify-content: flex-end;
         }
         .card-actions .btn {
-          flexShrink: 0;
+          flex-shrink: 0;
         }
         .remove-btn {
           color: var(--red);
-          borderColor: var(--red);
+          border-color: var(--red);
         }
         .remove-btn:hover {
           background: var(--red-tint);
@@ -990,51 +990,14 @@ function KanbanBoard() {
         .shortlisted-grid {
           display: grid;
           gap: 16px;
-          gridTemplateColumns: repeat(auto-fill, minmax(380px, 1fr));
+          grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
         }
-        .btn {
-          display: inline-flex;
-          alignItems: center;
-          justifyContent: center;
-          gap: 8px;
-          padding: 0 16px;
-          borderRadius: var(--r-md);
-          fontSize: 13px;
-          fontWeight: 600;
-          border: 1px solid transparent;
-          cursor: pointer;
-          transition: all 0.15s ease;
-        }
-        .btn-sm { height: 40px; padding: 0 14px; font-size: 12.5px; }
-        .btn-blue { background: var(--blue); color: white; border-color: var(--blue); }
-        .btn-blue:hover:not(:disabled) { background: var(--blue-2); }
-        .btn-blue:disabled { opacity: 0.6; cursor: not-allowed; }
         .btn-blue.shortlisted { background: var(--blue); color: white; }
-        .btn-red { background: var(--red); color: white; border-color: var(--red); }
-        .btn-red:hover:not(:disabled) { background: var(--red-2); }
-        .btn-red:disabled { opacity: 0.6; cursor: not-allowed; }
-        .btn-ghost { background: transparent; color: var(--ink); border-color: var(--rule); }
-        .btn-ghost:hover:not(:disabled) { background: var(--paper-2); }
-        .btn-ghost:disabled { opacity: 0.6; cursor: not-allowed; }
-        .tg {
-          display: inline-flex;
-          alignItems: center;
-          gap: 5px;
-          padding: 4px 10px;
-          borderRadius: var(--r-pill);
-          fontSize: 11px;
-          fontWeight: 600;
-        }
-        .tg.blue { background: var(--blue-tint); color: var(--blue); }
-        .tg.gold { background: var(--gold-tint); color: var(--gold); }
-        .tg.green { background: var(--green-tint); color: var(--green); }
-        .tg.red { background: var(--red-tint); color: var(--red); }
-        .tg.dark { background: var(--ink-1); color: var(--ink); }
         
         @media (max-width: 768px) {
-          .page-title { fontSize: 26px; }
-          .tab-btn { padding: 10px 12px; fontSize: 12px; }
-          .shortlisted-grid { gridTemplateColumns: 1fr; }
+          .page-title { font-size: 26px; }
+          .tab-btn { padding: 10px 12px; font-size: 12px; }
+          .shortlisted-grid { grid-template-columns: 1fr; }
         }
       `}</style>
       {selectedApplicantId && (

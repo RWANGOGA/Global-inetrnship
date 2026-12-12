@@ -123,7 +123,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
           <Icon name="alert-triangle" size={48} />
         </div>
         <h3 style={{ fontWeight: 700, fontSize: "18px", marginBottom: "8px", color: "var(--ink)" }}>Unable to load</h3>
-        <p style={{ fontSize: "14px", maxWidth: "320px", margin: "0 auto 20px" }}>{error || "Applicant not found"}</p>
+        <p style={{ fontSize: "var(--fs-base)", color: "var(--muted)", maxWidth: "320px", margin: "0 auto 20px" }}>{error || "Applicant not found"}</p>
         <button type="button" className="btn btn-blue" onClick={onClose}><Icon name="x" size={14} /> Close</button>
       </div>
     );
@@ -149,7 +149,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
               </h2>
               <StatusBadge status={d.status} />
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", color: "var(--ink-2)", fontSize: "14px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", color: "var(--ink-2)", fontSize: "var(--fs-md)" }}>
               <span>{d.student_email}</span>
               <span>·</span>
               <span>{d.student_course}</span>
@@ -276,7 +276,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
               <SectionHeader title="Pipeline" icon="check" subtitle="Move this application forward" />
               {timeline ? (
                 <div style={{ display: "grid", gap: "12px" }}>
-                  <div style={{ fontSize: "13px", color: "var(--ink-2)" }}>
+                  <div style={{ fontSize: "var(--fs-base)", color: "var(--ink-2)" }}>
                     Current stage: <b>{(timeline.stage || d.status || "").replace(/_/g, " ")}</b>
                   </div>
                   {(timeline.allowed_transitions || []).length > 0 && (
@@ -308,16 +308,16 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                   {timeline.events && timeline.events.length > 0 && (
                     <div style={{ marginTop: "8px", display: "grid", gap: "8px" }}>
                       {timeline.events.slice(-5).reverse().map((ev) => (
-                        <div key={ev.id} style={{ fontSize: "12px", borderLeft: "2px solid var(--rule)", paddingLeft: "10px", color: "var(--ink-2)" }}>
+                        <div key={ev.id} style={{ fontSize: "var(--fs-base)", borderLeft: "2px solid var(--rule)", paddingLeft: "10px", color: "var(--ink-2)" }}>
                           <div style={{ fontWeight: 600 }}>{(ev.to_stage || ev.to_status || "").replace(/_/g, " ")}</div>
-                          <div style={{ color: "var(--muted)", fontSize: "11px" }}>{ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}</div>
+                          <div style={{ color: "var(--muted)", fontSize: "var(--fs-xs)" }}>{ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}</div>
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
               ) : (
-                <div style={{ fontSize: "13px", color: "var(--muted)" }}>Timeline not available.</div>
+                <div style={{ fontSize: "var(--fs-base)", color: "var(--muted)" }}>Timeline not available.</div>
               )}
             </div>
           </div>
@@ -331,18 +331,18 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                 <div style={{ opacity: 0.25, marginBottom: "16px" }}>
                   <Icon name="doc" size={48} />
                 </div>
-                <h3 style={{ fontWeight: 700, fontSize: "18px", marginBottom: "8px", color: "var(--ink)" }}>No documents uploaded</h3>
-                <p style={{ fontSize: "14px", maxWidth: "320px", margin: "0 auto" }}>This candidate has not uploaded any documents yet.</p>
+                <h3 style={{ fontWeight: 700, fontSize: "var(--fs-lg)", marginBottom: "6px", color: "var(--ink)" }}>No documents uploaded</h3>
+                <p style={{ fontSize: "var(--fs-base)", color: "var(--muted)", maxWidth: "320px", margin: "0 auto" }}>This candidate has not uploaded any documents yet.</p>
               </div>
             ) : (
               <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13.5px" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--fs-base)" }}>
                   <thead>
                     <tr style={{ background: "var(--paper-2)", borderBottom: "1px solid var(--rule)" }}>
-                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Type</th>
-                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Filename</th>
-                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Status</th>
-                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "11.5px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Uploaded</th>
+                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Type</th>
+                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Filename</th>
+                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Status</th>
+                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Uploaded</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -364,9 +364,9 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
               <div style={{ display: "grid", gap: "24px" }}>
                 {/* Match Score Header */}
                 <div style={{ background: "var(--blue-tint)", borderRadius: "var(--r-xl)", padding: "28px", textAlign: "center" }}>
-                  <div className="lbl" style={{ color: "var(--blue)", fontSize: "13px", marginBottom: "8px" }}>Overall Match Score</div>
+                  <div className="lbl" style={{ color: "var(--blue)", marginBottom: "8px" }}>Overall Match Score</div>
                   <div style={{ fontWeight: 800, fontSize: "56px", color: "var(--blue)", lineHeight: 1 }}>{d.match_score.score}%</div>
-                  <div style={{ marginTop: "12px", color: "var(--ink-2)", fontSize: "14px" }}>
+                  <div style={{ marginTop: "12px", color: "var(--ink-2)", fontSize: "var(--fs-base)" }}>
                     {d.match_score.matched_skills.length} of {d.match_score.matched_skills.length + d.match_score.missing_skills.length} required skills matched
                   </div>
                   <div style={{ display: "flex", justifyContent: "center", gap: "24px", marginTop: "20px", flexWrap: "wrap" }}>
@@ -374,7 +374,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                       <span style={{ color: d.match_score.course_fit ? "var(--green)" : "var(--red)" }}>
                         <Icon name={d.match_score.course_fit ? "check" : "x"} size={14} />
                       </span>
-                      <span style={{ fontWeight: 600, fontSize: "13px" }}>Course Fit: {d.match_score.course_fit ? "Yes" : "No"}</span>
+                      <span style={{ fontWeight: 600, fontSize: "var(--fs-sm)" }}>Course Fit: {d.match_score.course_fit ? "Yes" : "No"}</span>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px 16px", background: "var(--white)", borderRadius: "var(--r-md)" }}>
                       <span style={{ color: d.match_score.grade_fit ? "var(--green)" : "var(--red)" }}>
@@ -417,7 +417,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
               <div style={{ textAlign: "center", padding: "60px 40px", color: "var(--muted)" }}>
                 <div style={{ opacity: 0.25, marginBottom: "16px" }}><Icon name="alert-triangle" size={48} /></div>
                 <h3 style={{ fontWeight: 700, fontSize: "18px", marginBottom: "8px", color: "var(--ink)" }}>No match score available</h3>
-                <p style={{ fontSize: "14px", maxWidth: "320px", margin: "0 auto" }}>
+                <p style={{ fontSize: "var(--fs-base)", color: "var(--muted)", maxWidth: "320px", margin: "0 auto" }}>
                   Match scoring is only available for internship applications with defined skill requirements.
                 </p>
               </div>
@@ -462,47 +462,21 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
       </div>
 
       <style jsx>{`
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-        .applicant-detail-modal {
-          animation: fadeIn 0.2s ease;
-        }
         @keyframes fadeIn {
           from { opacity: 0; transform: translateY(10px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        .tab-btn {
-          display: inline-flex;
-          alignItems: center;
-          gap: 8px;
-          padding: 10px 18px;
-          borderRadius: var(--r-md);
-          fontSize: 13px;
-          fontWeight: 600;
-          color: var(--ink-2);
-          background: transparent;
-          border: none;
-          cursor: pointer;
-          transition: all 0.15s ease;
-        }
-        .tab-btn:hover {
-          color: var(--ink);
-          background: var(--white);
-        }
-        .tab-btn.active {
-          color: var(--blue);
-          background: var(--white);
-          boxShadow: 0 1px 3px var(--shadow-1);
+        .applicant-detail-modal {
+          animation: fadeIn 0.2s ease;
         }
         .skill-pill {
           display: inline-flex;
-          alignItems: center;
+          align-items: center;
           gap: 5px;
-          padding: 6px 11px;
-          borderRadius: var(--r-pill);
-          fontSize: 12px;
-          fontWeight: 500;
+          padding: 4px 10px;
+          border-radius: var(--r-pill);
+          font-size: var(--fs-sm);
+          font-weight: 500;
           border: 1px solid var(--rule-2);
         }
         .skill-pill.verified {
@@ -514,15 +488,6 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
           background: var(--red-tint);
           border-color: transparent;
           color: var(--red);
-        }
-        .lbl {
-          display: block;
-          fontSize: 11.5px;
-          fontWeight: 600;
-          color: var(--muted);
-          textTransform: uppercase;
-          letterSpacing: 0.05em;
-          marginBottom: 4px;
         }
       `}</style>
       {interviewOpen && (
@@ -540,7 +505,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
           onClick={() => setInterviewOpen(false)}
         >
           <div
-            style={{ background: "var(--white)", borderRadius: "var(--r-xl)", padding: "24px", width: "100%", maxWidth: "480px", boxShadow: "var(--shadow-lg)" }}
+            style={{ background: "var(--white)", borderRadius: "var(--r-xl)", padding: "24px", width: "100%", maxWidth: "480px", boxShadow: "var(--shadow)" }}
             onClick={(e) => e.stopPropagation()}
           >
             <h3 style={{ margin: "0 0 16px", fontSize: "18px", fontWeight: 700 }}>Schedule interview</h3>

@@ -56,11 +56,11 @@ export function NotificationsView() {
   }
 
   return (
-    <section className="card">
-      <div className="card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+    <>
+      <div className="dpane-h">
         <div>
-          <div className="card-title">Notifications</div>
-          <div className="card-subtitle">{unread} unread</div>
+          <h2>Notifications</h2>
+          <p>Application updates, interviews and document decisions in one place.</p>
         </div>
         {unread > 0 && (
           <button className="btn btn-sm btn-ghost" onClick={handleMarkAllRead}>
@@ -68,37 +68,67 @@ export function NotificationsView() {
           </button>
         )}
       </div>
-      {loading ? (
-        <div className="pd" style={{ padding: 16 }}>Loading…</div>
-      ) : error ? (
-        <div className="pd" style={{ padding: 16, color: "var(--ink-3)" }}>{error}</div>
-      ) : items.length === 0 ? (
-        <div className="empty" style={{ padding: 16 }}>
-          <div className="empty-title">No notifications yet</div>
-          <div className="empty-text">Updates about applications, interviews, and documents will appear here.</div>
+      <div className="panel">
+        <div className="ph">
+          <span className="lbl">Inbox</span>
+          <span className="lbl">{unread} unread</span>
         </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          {items.map((n) => (
-            <div
-              key={n.id}
-              onClick={() => handleMarkRead(n)}
-              style={{
-                padding: "12px 16px",
-                borderTop: "1px solid var(--border)",
-                background: n.read_at ? "transparent" : "rgba(59,130,246,0.06)",
-                cursor: n.read_at ? "default" : "pointer",
-              }}
-            >
-              <div style={{ fontWeight: 600, fontSize: 14 }}>{n.title}</div>
-              {n.body && <div style={{ fontSize: 13, color: "var(--ink-2)", marginTop: 4 }}>{n.body}</div>}
-              <div style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 6 }}>
-                {n.kind} · {n.created_at ? new Date(n.created_at).toLocaleString() : ""}
-              </div>
+        {loading ? (
+          <div className="pb" style={{ color: "var(--muted)", fontSize: "var(--fs-sm)" }}>Loading…</div>
+        ) : error ? (
+          <div className="pb" style={{ color: "var(--red)", fontSize: "var(--fs-sm)" }}>{error}</div>
+        ) : items.length === 0 ? (
+          <div className="pb" style={{ textAlign: "center", padding: "38px 20px" }}>
+            <div style={{ fontSize: "var(--fs-lg)", fontWeight: 600 }}>No notifications yet</div>
+            <div style={{ marginTop: 4, fontSize: "var(--fs-sm)", color: "var(--muted)" }}>
+              Updates about applications, interviews, and documents will appear here.
             </div>
-          ))}
-        </div>
-      )}
-    </section>
+          </div>
+        ) : (
+          <div>
+            {items.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => handleMarkRead(n)}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  textAlign: "left",
+                  padding: "11px 14px",
+                  border: 0,
+                  borderTop: "1px solid var(--rule)",
+                  background: n.read_at ? "transparent" : "var(--blue-tint)",
+                  cursor: n.read_at ? "default" : "pointer",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                  <span style={{ fontSize: "var(--fs-base)", fontWeight: 600, color: "var(--ink)" }}>
+                    {n.title}
+                  </span>
+                  {!n.read_at && (
+                    <span
+                      aria-label="Unread"
+                      style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--blue)", flex: "0 0 auto" }}
+                    />
+                  )}
+                </div>
+                {n.body && (
+                  <div style={{ marginTop: 3, fontSize: "var(--fs-sm)", color: "var(--ink-2)", lineHeight: 1.55 }}>
+                    {n.body}
+                  </div>
+                )}
+                <div
+                  className="lbl"
+                  style={{ marginTop: 5, color: "var(--faint)", letterSpacing: ".12em" }}
+                >
+                  {n.kind} · {n.created_at ? new Date(n.created_at).toLocaleString() : ""}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
   );
 }

@@ -37,6 +37,19 @@
   --ease:cubic-bezier(.2,.6,.2,1);
   --shadow:0 10px 26px -16px rgba(24,24,27,.18); /* soft hover lift; flat cards at rest */
 
+  /* Type scale — dashboard and app surfaces share these steps so a list row,
+     a panel label, or a modal title is the same size on every screen. */
+  --fs-2xs:9px;     /* mono micro-labels, counters */
+  --fs-xs:10.5px;   /* metadata, timestamps */
+  --fs-sm:11.5px;   /* secondary copy, buttons */
+  --fs-base:12.5px; /* body copy, table cells, list titles */
+  --fs-md:13.5px;   /* emphasised body, control labels */
+  --fs-lg:15px;     /* panel titles, empty-state headings */
+  --fs-xl:18px;     /* detail headings */
+  --fs-2xl:22px;    /* modal titles */
+  --fs-3xl:26px;    /* pane titles */
+  --fs-kpi:34px;    /* KPI figures */
+
   /* BM geometry: 12px controls, 24px cards, 10px badges, pill chips */
   --r-xs:10px;
   --r-ck:4px; /* checkboxes only — a 16px box cannot carry a 12px radius */
@@ -621,7 +634,7 @@ rhythm survives descenders and longer labels. */
 .dsplit{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:start}
 .panel{background:var(--white);border:1px solid var(--rule);border-radius:var(--r-md);overflow:hidden}
 .panel .ph{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-bottom:1px solid var(--rule)}
-.panel .pb{padding:14px}
+.panel .pb{padding:14px;font-size:var(--fs-base);line-height:1.6}
 
 /* data table */
 .dtable th{font-family:var(--mono);font-size:8.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 12px;border-bottom:1px solid var(--rule);font-weight:500}
@@ -687,6 +700,15 @@ rhythm survives descenders and longer labels. */
 .field input,.field select,.field textarea{border:1px solid var(--rule-2);border-radius:var(--r-sm);background:var(--white);height:40px;padding:0 12px;font-size:13px;outline:0;width:100%}
 .field textarea{height:84px;padding:10px 12px;resize:vertical}
 .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue)}
+/* Standalone form control used by the newer dashboard panes; same geometry
+   as a .field input so search bars and inline filters match the rest. */
+.input{
+  height:40px;padding:0 12px;border:1px solid var(--rule-2);border-radius:var(--r-sm);
+  background:var(--white);color:var(--ink);font-family:inherit;
+  font-size:var(--fs-base);outline:0;min-width:0;
+}
+.input:focus{border-color:var(--blue)}
+select.input{padding-right:32px}
 .checks{display:flex;gap:6px;flex-wrap:wrap}
 .checks label{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--rule-2);border-radius:var(--r-pill);font-size:11px;background:var(--white);cursor:pointer}
 .checks input{accent-color:var(--blue)}

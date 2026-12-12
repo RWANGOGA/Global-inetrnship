@@ -179,9 +179,9 @@ export function EmployerAnalytics() {
         }
         .input-field {
           padding: 10px 12px;
-          borderRadius: var(--r-md);
+          border-radius: var(--r-md);
           border: 1px solid var(--rule);
-          fontSize: 13px;
+          font-size: 13px;
           background: var(--white);
           color: var(--ink);
         }
@@ -189,8 +189,8 @@ export function EmployerAnalytics() {
           width: 40px;
           height: 40px;
           border: 3px solid var(--rule-2);
-          borderTopColor: var(--blue);
-          borderRadius: 50%;
+          border-top-color: var(--blue);
+          border-radius: 50%;
           animation: spin 1s linear infinite;
         }
         @keyframes spin {
