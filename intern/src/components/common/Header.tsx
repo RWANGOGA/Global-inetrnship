@@ -70,12 +70,21 @@ const PLAIN = [
   { label: "Contact", route: "contact" },
 ];
 
+function navKey(route: string): string {
+  if (PLAIN.some((item) => item.route === route)) return route;
+  if (["internships", "placements", "placement"].includes(route)) return "internships";
+  if (route === "jobs") return "jobs";
+  if (["employers", "universities"].includes(route)) return "organisations";
+  return "";
+}
+
 const entryHref = (entry: Entry) =>
   "role" in entry ? "#signin" : `#${entry.route}`;
 
 export function Header() {
   const { go, openMenu, route, isMenuOpen, session, role, openDashboardFor, portal } =
     useApp();
+  const activeKey = navKey(route);
 
   /*
     The panel used to open on :hover alone, so its links were unreachable by
@@ -157,14 +166,14 @@ export function Header() {
             </span>
           </a>
 
+          {/* Exactly one highlighted item. Groups used to light up whenever
+              the remembered portal matched or any of their links did, so
+              About showed Internships, Jobs and About all active. */}
           <nav aria-label="Primary">
             <ul className="nav">
               {GROUPS.map((group) => {
                 const isOpen = openKey === group.key;
-                const active =
-                (group.key === "internships" && portal === "internships") ||
-                (group.key === "jobs" && portal === "jobs") ||
-                group.entries.some((entry) => "route" in entry && entry.route === route);
+                const active = activeKey === group.key;
                 return (
                   <li key={group.key}>
                     <button

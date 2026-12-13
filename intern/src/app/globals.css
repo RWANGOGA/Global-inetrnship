@@ -1641,3 +1641,18 @@ select.input{padding-right:32px}
   .dv-report{overflow:visible}
   .dv-facts{grid-template-columns:1fr}
 }
+
+/* Assistant launcher: a labelled pill on wide screens, a small round button
+   on phones so it never sits over forms. */
+.assistant-fab{position:fixed;right:20px;bottom:20px;z-index:900;display:flex;align-items:center;gap:8px;height:48px;padding:0 18px 0 15px;border:0;border-radius:999px;background:var(--blue);color:var(--white);font:600 13px/1 var(--sans);box-shadow:0 8px 24px rgba(196,30,58,.28);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.assistant-fab:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(196,30,58,.34)}
+.assistant-fab:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@media (max-width:620px){
+  .assistant-fab{right:14px;bottom:14px;width:44px;height:44px;padding:0;justify-content:center}
+  .assistant-fab-label{display:none}
+}
+
+/* Home: short fact list in the students section */
+.home-facts{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
+.home-facts li{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink-2)}
+.home-facts li svg{flex:none;color:var(--green)}

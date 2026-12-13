@@ -123,7 +123,7 @@ export function Footer() {
 
         <div className="fbase">
           <span>
-            © {year} BrighterWorks. Kampala · Nairobi · Berlin.
+            © {year} BrighterWorks. Kampala, Uganda.
           </span>
           <span className="fnote">
             Requirements and eligibility are set by each university.

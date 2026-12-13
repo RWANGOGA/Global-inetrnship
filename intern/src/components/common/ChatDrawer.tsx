@@ -5,7 +5,7 @@ import { useApp } from "../../context/AppContext";
 import { Icon, IconName } from "../icons/Icons";
 import { voiceService } from "../../lib/voice";
 
-const INTRO_MESSAGE = `Hi! I'm Brightworks Virtual Assistant — your career coach for BrighterWorks. I know your profile, all placements, and can help with eligibility, applications, skill gaps, deadlines, and more. What can I help you with today?`;
+const INTRO_MESSAGE = `Hi! I'm BrighterWorks Virtual Assistant — your career coach for BrighterWorks. I know your profile, all placements, and can help with eligibility, applications, skill gaps, deadlines, and more. What can I help you with today?`;
 
 function renderMarkdown(text: string): string {
   return text

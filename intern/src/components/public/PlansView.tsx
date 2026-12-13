@@ -6,9 +6,27 @@ import { PLANS } from "../../data";
 import { Icon } from "../icons/Icons";
 
 export function PlansView() {
-  const { planSeg, setPlanSeg, planAction, go } = useApp();
+  const { planSeg, setPlanSeg, go, session } = useApp();
+  // Organisation plans are bought from the employer Billing page, which runs
+  // the real checkout (card or mobile money) and owner/admin checks.
+  const orgAction = (tier: string) => {
+    if (tier === "Enterprise") return go("contact");
+    if (session?.role === "employer") {
+      window.location.hash = "#dashboard-employer-billing";
+    } else {
+      go("signin");
+    }
+  };
+  // Candidate plans are bought from the candidate's own billing page.
+  const candidateAction = () => {
+    if (session && ["student", "jobseeker", "alumni"].includes(session.role)) {
+      window.location.hash = `#dashboard-${session.role === "student" ? "student" : "jobseeker"}-billing`;
+    } else {
+      go("signin");
+    }
+  };
   const segs = Object.keys(PLANS);
-  const data = PLANS[planSeg] || PLANS.companies;
+  const data = PLANS[planSeg] || PLANS.candidates;
 
   return (
     <>
@@ -33,7 +51,7 @@ export function PlansView() {
             Paid where it costs us.
           </h1>
           <p>
-            Students never pay. Companies, agencies, universities and publishers pay for the parts that consume staff time — verification, review, search and reporting.
+            Browsing is free for everyone. Candidates apply free up to a monthly allowance; organisations post free up to a limit and pay only for unlimited hiring.
           </p>
         </div>
       </div>
@@ -85,7 +103,7 @@ export function PlansView() {
                 <button
                   type="button"
                   className={`btn btn-block ${t.kind === "dark" ? "btn-green" : ""}`}
-                  onClick={() => planAction(t.name)}
+                  onClick={() => (planSeg === "candidates" ? candidateAction() : orgAction(t.name))}
                 >
                   {t.cta}
                 </button>
@@ -124,24 +142,24 @@ export function PlansView() {
 
         <div className="offers">
           <div className="offer">
+            <span className="big">30</span>
+            <b>Free applications a month</b>
+            <p>
+              For students and job seekers, internships and jobs together. Browsing and eligibility checks are always free.
+            </p>
+          </div>
+          <div className="offer">
+            <span className="big">3 + 3</span>
+            <b>Free postings at a time</b>
+            <p>
+              Any organisation can keep three internships and three jobs open or in review without paying.
+            </p>
+          </div>
+          <div className="offer">
             <span className="big">$0</span>
-            <b>Students never pay</b>
+            <b>Staff are never charged</b>
             <p>
-              Browsing, applications, the pack, documents and the tracker are free forever. No card, no trial clock.
-            </p>
-          </div>
-          <div className="offer">
-            <span className="big">3</span>
-            <b>First three placements free</b>
-            <p>
-              Companies and agencies can publish three placements and review every applicant before an invoice exists.
-            </p>
-          </div>
-          <div className="offer">
-            <span className="big">1 term</span>
-            <b>Public universities start free</b>
-            <p>
-              A full campus plan for one term — all faculties, unlimited students, no card.
+              Employees see their organisation&apos;s plan but never pay. Only owners and admins manage billing.
             </p>
           </div>
         </div>

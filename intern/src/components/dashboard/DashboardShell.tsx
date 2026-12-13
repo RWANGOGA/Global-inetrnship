@@ -80,6 +80,12 @@ export function DashboardShell() {
     toast,
   } = useApp();
 
+  // Tab title follows the dashboard page, e.g. "Billing · Dashboard — BrighterWorks".
+  useEffect(() => {
+    const label = String(dash || "overview").replace(/-/g, " ");
+    document.title = `${label.charAt(0).toUpperCase()}${label.slice(1)} · Dashboard — BrighterWorks`;
+  }, [dash]);
+
   const meta = ROLE_META[role] || ROLE_META.student;
   const navItems = NAV[role] || NAV.student;
 

@@ -34,12 +34,17 @@ export type IconName =
   | "alert-triangle"
   | "inbox"
   | "user-check"
-  | "shield-check";
+  | "shield-check"
+  | "chat";
 
 export function SvgDefs() {
   return (
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
       <defs>
+        <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M4 5h16v11H9l-5 4z" strokeLinejoin="round" />
+          <path d="M8 9.5h8M8 12.5h5" strokeLinecap="round" />
+        </symbol>
         <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4">
           <path d="M6 3h8l4 4v14H6z" />
           <path d="M14 3v4h4" />
