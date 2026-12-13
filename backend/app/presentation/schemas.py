@@ -185,6 +185,7 @@ class CatalogMetaRead(BaseModel):
     org_types: list[str]
     locations: list[str]
     grade_rules: dict[str, float]
+    document_types: list[str] = []
     required_skills: dict[str, list[str]]
     skills: list[SkillRead]
 
@@ -337,6 +338,8 @@ class ApplicationRead(BaseModel):
     document_ids: list = []
     # Shortlist flag
     shortlisted: bool = False
+    # Set when the requirements changed and the applicant no longer meets them
+    requirements_flag: str = ""
 
 
 class PlacementApplicantsRead(BaseModel):
@@ -589,6 +592,7 @@ class ApplicantDetailRead(BaseModel):
     # Application info
     application_id: str
     application_type: str  # "internship" | "job"
+    requirements_flag: str = ""  # why the applicant no longer meets changed requirements
     has_resume: bool = False  # a CV file the employer can download
     status: str
     statement: str

@@ -225,6 +225,11 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
       <div style={{ background: "var(--white)", border: "1px solid var(--rule)", borderRadius: "var(--r-xl)", padding: "28px" }}>
         {activeTab === "overview" && (
           <div style={{ display: "grid", gap: "24px" }}>
+            {d.requirements_flag ? (
+              <div className="tnote warn" role="status">
+                <b>Requirements changed after this person applied.</b> They no longer meet: {d.requirements_flag}. The application is still open — you decide.
+              </div>
+            ) : null}
             {/* Opportunity Info */}
             <div style={{ background: "var(--paper-2)", borderRadius: "var(--r-lg)", padding: "20px" }}>
               <SectionHeader title="Applied Opportunity" icon="brief" subtitle={`${(oppType || "opportunity").charAt(0).toUpperCase() + (oppType || "opportunity").slice(1)} • ${oppTitle}`} />

@@ -160,6 +160,7 @@ class Application:
     reference_2_relationship: str = ""
     document_ids: list = field(default_factory=list)
     shortlisted: bool = False
+    requirements_flag: str = ""
 
 
 @dataclass(frozen=True)

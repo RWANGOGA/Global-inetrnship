@@ -11,6 +11,12 @@ from uuid import uuid4
 
 from app.application.event_bus import EventBus, default_event_bus
 from app.domain.commands import PlacementUpdate
+from app.domain.requirements import (
+    DOCUMENT_TYPES,
+    course_matches,
+    grade_threshold,
+    required_doc_keys,
+)
 from app.domain.events import (
     ApplicationSubmitted,
     InvoicePaid,
@@ -106,6 +112,7 @@ class PlacementService:
             "org_types": org_types,
             "locations": locations,
             "grade_rules": dict(GRADE_RANK),
+            "document_types": list(DOCUMENT_TYPES.values()),
             "required_skills": dict(REQUIRED_SKILLS),
             "skills": [
                 {"name": s.name, "category": s.category, "keywords": list(s.keywords)}
@@ -333,6 +340,14 @@ class ApplicationService:
                 reason=limit_check["reason"],
             )
 
+    def eligibility_problems(self, user_id: str, placement: Placement) -> str:
+        """Why this student no longer meets the placement's bar ('' if they do)."""
+        try:
+            self._check_eligibility(user_id, placement)
+        except NotEligible as exc:
+            return exc.reasons
+        return ""
+
     def _check_eligibility(self, user_id: str, placement: Placement) -> None:
         reasons: list[str] = []
         profile = self._student_profiles.get(user_id) if self._student_profiles else None
@@ -343,27 +358,28 @@ class ApplicationService:
         # empty profile was eligible for everything. Missing now fails, with
         # a message that says what to fill in.
         if placement.courses:
-            accepted = {c.strip().lower() for c in placement.courses}
             if not course.strip():
                 reasons.append("add your course to your profile")
-            elif course.strip().lower() not in accepted:
+            elif not course_matches(course, placement.courses):
                 reasons.append(f"course '{course}' not accepted for this placement")
-        if placement.grade:
-            threshold = GRADE_RANK.get(placement.grade)
-            if threshold is not None:
-                if not cgpa:
-                    reasons.append("add your CGPA to your profile")
-                elif cgpa < threshold:
-                    reasons.append(f"CGPA {cgpa} below required {placement.grade} ({threshold})")
-        if placement.docs and self._student_documents:
-            allowed = {
-                t.lower().replace(" ", "_") for t in StudentDocumentService.ALLOWED_TYPES
+        threshold = grade_threshold(placement.grade)
+        if threshold:
+            if not cgpa:
+                reasons.append("add your CGPA to your profile")
+            elif cgpa < threshold:
+                reasons.append(f"CGPA {cgpa} below required {placement.grade} ({threshold})")
+        required = required_doc_keys(placement.docs, placement.testimonial)
+        if required and self._student_documents:
+            # A rejected document does not count; pending and verified do.
+            uploaded = {
+                d.document_type
+                for d in self._student_documents.list_for_user(user_id)
+                if (d.status or "pending") != "rejected"
             }
-            required = {d.lower().replace(" ", "_") for d in placement.docs} & allowed
-            uploaded = {d.document_type for d in self._student_documents.list_for_user(user_id)}
             missing = required - uploaded
             if missing:
-                reasons.append(f"missing required documents: {', '.join(sorted(missing))}")
+                labels = ", ".join(sorted(DOCUMENT_TYPES[k] for k in missing))
+                reasons.append(f"missing required documents: {labels}")
         if reasons:
             raise NotEligible(placement.id, "; ".join(reasons))
 
@@ -465,6 +481,8 @@ class StudentDocumentService:
         "recommendation",
         "portfolio",
         "testimonial",
+        "cv",
+        "writing_sample",
     }
 
     def __init__(self, repo: StudentDocumentRepository) -> None:

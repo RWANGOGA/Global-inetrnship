@@ -21,6 +21,7 @@ from app.infrastructure.orm import (  # noqa: F401 (register tables)
     StudentDocumentORM,
     UserORM,
 )
+from app.infrastructure.requirements_cleanup import normalize_placement_requirements
 from app.infrastructure.seed import seed_if_empty
 from app.presentation.sub import create_sub_app
 
@@ -31,6 +32,8 @@ def _init_db() -> None:
     if get_settings().seed_demo_data:
         with SessionLocal() as session:
             seed_if_empty(session)
+    with SessionLocal() as session:
+        normalize_placement_requirements(session)
 
 
 @asynccontextmanager

@@ -174,6 +174,8 @@ def ensure_schema() -> None:
                 statements.append(
                     f"ALTER TABLE {table} ADD COLUMN stage VARCHAR DEFAULT 'applied'"
                 )
+            if table == "applications" and "requirements_flag" not in columns:
+                statements.append("ALTER TABLE applications ADD COLUMN requirements_flag TEXT DEFAULT ''")
     if "interviews" in inspector.get_table_names():
         interview_columns = {c["name"] for c in inspector.get_columns("interviews")}
         if "application_id" not in interview_columns:

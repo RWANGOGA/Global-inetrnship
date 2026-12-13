@@ -101,7 +101,7 @@ def test_role_change_and_restore_validation(client, session):
 
 def test_empty_profile_is_not_eligible(client):
     student = _login(client, STUDENT)
-    for doc in ("transcript", "student_id", "portfolio"):
+    for doc in ("transcript", "student_id", "portfolio", "testimonial"):
         client.put(f"/documents/{doc}", files={"file": (f"{doc}.pdf", PDF, "application/pdf")}, headers=student)
     r = client.post("/applications", json={"placement_id": "p1"}, headers=student)
     assert r.status_code == 403
@@ -111,7 +111,7 @@ def test_empty_profile_is_not_eligible(client):
 def test_reapply_after_withdraw_resets_stage_and_rechecks_eligibility(client, session):
     student = _login(client, STUDENT)
     client.put("/profile", json={"course": "Design", "cgpa": 3.5}, headers=student)
-    for doc in ("transcript", "student_id", "portfolio"):
+    for doc in ("transcript", "student_id", "portfolio", "testimonial"):
         client.put(f"/documents/{doc}", files={"file": (f"{doc}.pdf", PDF, "application/pdf")}, headers=student)
     created = client.post("/applications", json={"placement_id": "p1"}, headers=student)
     assert created.status_code == 201, created.text

@@ -161,6 +161,9 @@ class ApplicationORM(Base):
     # rejected, withdrawn). ``status`` stays the human-readable label so older
     # clients and reports keep working; stage is the machine state.
     stage: Mapped[str] = mapped_column(String, default="applied", index=True)
+    # Why the applicant no longer meets the placement's bar after the
+    # requirements changed ('' when they do). Shown to the employer.
+    requirements_flag: Mapped[str] = mapped_column(Text, default="")
 
 
 class JobApplicationORM(Base):
