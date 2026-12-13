@@ -617,6 +617,11 @@ erDiagram
 | POST | `/api/auth/register` | Create account |
 | POST | `/api/auth/login` | Login (uses `username` field) |
 | GET | `/api/auth/me` | Current user |
+| POST | `/api/auth/change-password` | Change own password (signs out other devices) |
+| POST | `/api/auth/forgot-password` | Email a reset link (tells the user to contact the office while email is off) |
+| GET | `/api/auth/reset-password/{token}` | Check a reset link |
+| POST | `/api/auth/reset-password` | Set a new password with a one-time link |
+| POST | `/api/admin/users/{id}/reset-link` | Admin: create a one-time reset link for a user |
 
 ### Public Internships
 | Method | Endpoint | Description |
@@ -879,6 +884,23 @@ Settings: `ACCESS_TOKEN_TTL_MINUTES` (480), `REMEMBER_TOKEN_TTL_MINUTES` (10080)
 
 ---
 
+## Account security
+
+| Behaviour | How |
+|---|---|
+| Sign-in lockout | 5 wrong passwords for one email within 15 minutes locks that email for 15 minutes, doubling on each repeat (max 2 hours). Unknown emails are limited the same way, so the message never reveals whether an account exists |
+| Per-address limit | 30 failed sign-ins from one IP in 15 minutes blocks that IP for the same period (`429` with `Retry-After`) |
+| Change password | Dashboard sidebar → **Change password**. Needs the current password; the browser stays signed in, every other device is signed out |
+| Password rules | At least 8 characters, not only numbers, not a common password, not containing the email name |
+| Forgotten password (no email service) | "Forgot password?" on the sign-in page tells the person to contact the placement office. The admin opens the user → **Password reset link**, and sends the link by WhatsApp, SMS or in person |
+| Reset links | One use, 24 hours, only the SHA-256 hash is stored; a new link cancels older ones; using it lifts any lockout and signs out every device. Not available for admin accounts. Each link is written to the action log |
+| Email later | When `SMTP_*` settings are filled in, "Forgot password?" emails the link automatically instead |
+| Closed listings | Internships and jobs past their closing date disappear from public and student lists (no closing date = always open) |
+
+Every pull request to `main`/`develop` runs the backend tests and the frontend type-check and build (`.github/workflows/ci.yml`). To block merging on failure, turn on branch protection for `main` and require the **CI** checks.
+
+---
+
 ## Deployment
 
 ### Backend (Render/Railway/Fly.io)
@@ -945,7 +967,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 336 tests passing (unit + integration), incl. `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 344 tests passing (unit + integration), incl. `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

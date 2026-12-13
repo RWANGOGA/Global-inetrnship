@@ -35,12 +35,17 @@ export type IconName =
   | "inbox"
   | "user-check"
   | "shield-check"
-  | "chat";
+  | "chat"
+  | "lock";
 
 export function SvgDefs() {
   return (
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
       <defs>
+        <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <rect x="5" y="10.5" width="14" height="10" rx="2" />
+          <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" strokeLinecap="round" />
+        </symbol>
         <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
           <path d="M4 5h16v11H9l-5 4z" strokeLinejoin="round" />
           <path d="M8 9.5h8M8 12.5h5" strokeLinecap="round" />

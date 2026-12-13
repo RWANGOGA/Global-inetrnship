@@ -57,6 +57,7 @@ import { EmployeeTestimonial } from "./employee/EmployeeTestimonial";
 import { EmployeeOverview } from "./employee/EmployeeOverview";
 import { EmployeeBilling } from "./employee/EmployeeBilling";
 import { AdminPartners } from "./admin/AdminPartners";
+import { ChangePasswordForm } from "../account/ChangePasswordForm";
 import { AdminActivity } from "./admin/AdminActivity";
 
 import { JobSeekerOverview } from "./jobseeker/JobSeekerOverview";
@@ -390,6 +391,27 @@ export function DashboardShell() {
           }}
         >
           <Icon name="shield-check" size={13} /> Sign out on all devices
+        </a>
+        <a
+          className="slink"
+          href="#change-password"
+          onClick={(e) => {
+            e.preventDefault();
+            closeSide();
+            openModal(
+              "Change password",
+              <ChangePasswordForm
+                email={session?.email || ""}
+                onDone={(message) => {
+                  closeModal();
+                  toast(message);
+                }}
+              />,
+              null
+            );
+          }}
+        >
+          <Icon name="lock" size={13} /> Change password
         </a>
       </div>
     </>

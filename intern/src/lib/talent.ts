@@ -662,3 +662,27 @@ export const updatePartner = (id: string, input: PartnerInput) =>
   request<Partner>("PATCH", `/admin/partners/${encodeURIComponent(id)}`, input);
 export const reorderPartners = (ids: string[]) => request<Partner[]>("POST", "/admin/partners/reorder", { ids });
 export const removePartner = (id: string) => request<void>("DELETE", `/admin/partners/${encodeURIComponent(id)}`);
+
+// ---- Account security --------------------------------------------------------
+
+export const forgotPassword = (email: string) =>
+  request<{ email_enabled: boolean; message: string }>("POST", "/auth/forgot-password", { email });
+export const checkResetLink = (token: string) =>
+  request<{ email: string; expires_at: number }>("GET", `/auth/reset-password/${encodeURIComponent(token)}`);
+export const resetPassword = (token: string, new_password: string) =>
+  request<void>("POST", "/auth/reset-password", { token, new_password });
+export const createResetLink = (userId: string) =>
+  request<{ link: string; expires_in_hours: number; email: string; name: string }>(
+    "POST",
+    `/admin/users/${encodeURIComponent(userId)}/reset-link`
+  );
+
+/** Same rules as the server, for instant feedback while typing. */
+export function passwordProblem(password: string, email = ""): string | null {
+  if (password.length < 8) return "Use at least 8 characters.";
+  if (password.length > 128) return "Use at most 128 characters.";
+  if (/^\d+$/.test(password)) return "Don't use only numbers.";
+  const local = email.split("@")[0]?.toLowerCase() || "";
+  if (local.length >= 4 && password.toLowerCase().includes(local)) return "Don't include your email name in the password.";
+  return null;
+}

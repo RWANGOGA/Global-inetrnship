@@ -2495,3 +2495,43 @@ def get_admin_hiring_funnel_analytics(
         conversion_by_org_type=conversion_by(org_type_for),
         conversion_by_opportunity_type=conversion_by(opportunity_type_for),
     )
+
+
+@router.post("/users/{user_id}/reset-link")
+def create_password_reset_link(
+    user_id: str,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """One-time password reset link for a user who forgot their password.
+
+    Works without email: the office sends the link by WhatsApp or SMS. It is
+    valid for 24 hours, works once, replaces any earlier link, and also lifts
+    a sign-in lockout.
+    """
+    _require_admin(current_user)
+    from app.application import account_security as sec
+    from app.core.config import get_settings
+    from app.infrastructure.orm import UserORM
+
+    target = session.get(UserORM, user_id)
+    if target is None or target.deleted:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target.role == "admin":
+        raise HTTPException(status_code=403, detail="Administrators change their own password from their account")
+    secret = sec.create_reset(session, target.id, current_user.id)
+    sec.clear_account_lock(session, target.email)
+    session.add(AdminActionLogORM(
+        id=f"log_{uuid4().hex}",
+        admin_id=current_user.id,
+        admin_email=current_user.email,
+        target_user_id=target.id,
+        target_user_email=target.email,
+        action="password_reset_link",
+        reason="Password reset link created",
+        details="valid 24 hours, single use",
+        created_at=datetime.utcnow().replace(microsecond=0).isoformat(),
+    ))
+    session.commit()
+    base = get_settings().frontend_base_url.rstrip("/")
+    return {"link": f"{base}/#reset-{secret}", "expires_in_hours": 24, "email": target.email, "name": target.name}
