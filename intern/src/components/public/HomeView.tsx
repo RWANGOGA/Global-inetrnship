@@ -8,6 +8,7 @@ import { TestimonialCarousel } from "./TestimonialCarousel";
 import { fetchCatalog, isApiEnabled, fetchPublicTestimonials, fetchHomeStats } from "../../lib/api";
 import type { Catalog, HomeStatsDto, TestimonialDto } from "../../lib/api";
 import type { Placement } from "../../types";
+import { fetchPublicPartners, type Partner } from "../../lib/talent";
 
 function getOrganizationCount(stats: HomeStatsDto | null, type: string): number | null {
   if (!stats) return null;
@@ -26,6 +27,7 @@ export function HomeView() {
   const {
     placements,
     getOrg,
+    route,
     go,
     setType,
     openPlacement,
@@ -39,6 +41,25 @@ export function HomeView() {
   const [testimonials, setTestimonials] = useState<TestimonialDto[]>([]);
   const [testimonialsLoading, setTestimonialsLoading] = useState(true);
   const [stats, setStats] = useState<HomeStatsDto | null>(null);
+  const [partners, setPartners] = useState<Partner[]>(
+    isApiEnabled ? [] : [{ id: "mak", name: "Makerere University", kind: "university", sort_order: 0, is_active: true }]
+  );
+
+  useEffect(() => {
+    if (!isApiEnabled) return;
+    let active = true;
+    fetchPublicPartners()
+      .then((rows) => {
+        // Universities first, then organisations, each in the admin's order.
+        if (active) setPartners([...rows].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "university" ? -1 : 1)));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+    // Re-read whenever Home is shown: the public site stays mounted behind the
+    // dashboard, so partners an admin just added would otherwise not appear.
+  }, [route]);
 
   const handleHeroSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -219,14 +240,20 @@ export function HomeView() {
         </div>
 
         <div className="wrap">
-          <div className="trust">
-            <span>Makerere University</span>
-            <span>University of Nairobi</span>
-            <span>Kyambogo</span>
-            <span>Addis Ababa University</span>
-            <span>Ashesi</span>
-            <span>University of Dar es Salaam</span>
-          </div>
+          {/* Partners come from the admin dashboard (Partners page): adding or
+              removing one never needs a code change. */}
+          {partners.length > 0 && (
+            <div className="trust" aria-label="Partners">
+              <span className="trust-h">Partners —</span>
+              {partners.map((p) =>
+                p.website ? (
+                  <a key={p.id} href={p.website} target="_blank" rel="noopener noreferrer">{p.name}</a>
+                ) : (
+                  <span key={p.id}>{p.name}</span>
+                )
+              )}
+            </div>
+          )}
           <div className="freebar">
             <div>
               <b>Free to browse and apply</b>

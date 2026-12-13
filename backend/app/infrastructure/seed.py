@@ -72,11 +72,25 @@ DEMO_USERS: list[dict] = [
 ]
 
 
+def seed_partners_if_empty(session: Session) -> None:
+    """The one default partner. After this, partners are managed by admins."""
+    from app.infrastructure.orm import PartnerORM
+
+    if session.query(PartnerORM).count() == 0:
+        session.add(PartnerORM(
+            id="partner-makerere", name="Makerere University", kind="university",
+            website="https://www.mak.ac.ug", sort_order=0, is_active=True,
+            created_at=date.today().isoformat(),
+        ))
+        session.commit()
+
+
 def seed_if_empty(session: Session) -> None:
     # Seeded catalogue rows get a real publish date so period filters and
     # analytics include them. Legacy rows created before this column existed
     # stay empty and are handled as live catalogue entries.
     seed_published_at = (date.today() - timedelta(days=45)).isoformat()
+    seed_partners_if_empty(session)
     if session.query(OrganisationORM).count() == 0:
         session.add_all([OrganisationORM(**org) for org in ORGS])
         session.add_all(

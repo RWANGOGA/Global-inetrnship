@@ -326,8 +326,10 @@ nav[aria-label="Primary"]{display:flex}
 .hp-foot{margin-top:18px;display:flex;justify-content:space-between;align-items:center}
 
 /* ---------------- trust strip ---------------- */
-.trust{display:flex;align-items:center;gap:34px;padding:16px 0;flex-wrap:wrap;justify-content:space-between}
-.trust span{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#A1A1AA}
+.trust{display:flex;align-items:center;gap:34px;padding:16px 0;flex-wrap:wrap;justify-content:flex-start}
+.trust span,.trust a{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#A1A1AA;text-decoration:none}
+.trust a:hover{color:var(--on-dark)}
+.trust .trust-h{color:var(--on-dark-muted);opacity:.7}
 
 /* ---------------- sections ---------------- */
 .sec{padding:66px 0}

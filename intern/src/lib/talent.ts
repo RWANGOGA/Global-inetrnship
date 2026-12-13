@@ -634,3 +634,31 @@ export const bulkDocumentDecision = (document_ids: string[], decision: "verified
     decision,
     reason,
   });
+
+// ---- Partners (public strip + admin management) ---------------------------
+
+export interface Partner {
+  id: string;
+  name: string;
+  kind: "university" | "organization";
+  website?: string | null;
+  logo_url?: string | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export type PartnerInput = {
+  name?: string;
+  kind?: Partner["kind"];
+  website?: string | null;
+  logo_url?: string | null;
+  is_active?: boolean;
+};
+
+export const fetchPublicPartners = () => request<Partner[]>("GET", "/partners");
+export const fetchAdminPartners = () => request<Partner[]>("GET", "/admin/partners");
+export const createPartner = (input: PartnerInput) => request<Partner>("POST", "/admin/partners", input);
+export const updatePartner = (id: string, input: PartnerInput) =>
+  request<Partner>("PATCH", `/admin/partners/${encodeURIComponent(id)}`, input);
+export const reorderPartners = (ids: string[]) => request<Partner[]>("POST", "/admin/partners/reorder", { ids });
+export const removePartner = (id: string) => request<void>("DELETE", `/admin/partners/${encodeURIComponent(id)}`);

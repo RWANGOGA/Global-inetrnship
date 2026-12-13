@@ -56,6 +56,7 @@ import { EmployerBilling } from "./employer/EmployerBilling";
 import { EmployeeTestimonial } from "./employee/EmployeeTestimonial";
 import { EmployeeOverview } from "./employee/EmployeeOverview";
 import { EmployeeBilling } from "./employee/EmployeeBilling";
+import { AdminPartners } from "./admin/AdminPartners";
 import { AdminActivity } from "./admin/AdminActivity";
 
 import { JobSeekerOverview } from "./jobseeker/JobSeekerOverview";
@@ -198,6 +199,8 @@ export function DashboardShell() {
           return <AdminReports />;
         case "analytics":
           return <AdminAnalytics />;
+        case "partners":
+          return <AdminPartners />;
         case "activity":
           return <AdminActivity />;
         case "billing":

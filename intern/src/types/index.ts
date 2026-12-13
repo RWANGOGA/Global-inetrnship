@@ -355,7 +355,8 @@ export type DashboardView =
   | "pools"
   | "referrals"
   | "branding"
-  | "activity";
+  | "activity"
+  | "partners";
 
 export interface OrganizationRead {
   id: string;
