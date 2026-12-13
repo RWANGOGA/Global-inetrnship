@@ -57,6 +57,10 @@ import {
   fetchGateways,
   MatchResponse,
   fetchMe,
+  isRememberedSession,
+  logoutApi,
+  onTokenChange,
+  refreshSession,
   fetchSaved,
   isApiEnabled,
   loginApi,
@@ -253,7 +257,7 @@ interface AppContextType {
   enterPortal: (portal: Portal) => void;
   openPlacement: (id: string) => void;
   setType: (t: string) => void;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
   signUp: (
     email: string,
     name: string,
@@ -267,7 +271,7 @@ interface AppContextType {
       orgAbout: string;
     }
   ) => Promise<void>;
-  signOut: () => void;
+  signOut: (options?: { everywhere?: boolean; reason?: string }) => void;
   openDashboardFor: (r: UserRole) => void;
   dashGo: (view: DashboardView) => void;
 
@@ -834,9 +838,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // let the account's own role drive which dashboard opens. Throws on failure
   // so the sign-in screen can surface the backend's error message.
   const signIn = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string, remember = false) => {
       if (!isApiEnabled) throw new Error("Sign-in needs the backend API.");
-      const user = await loginApi(email, password);
+      const user = await loginApi(email, password, remember);
       const r = mapApiRole(user.role);
       setSession(user);
       setRole(r);
@@ -871,12 +875,113 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [openDashboardFor]
   );
 
-  const signOut = useCallback(() => {
-    setToken(null);
-    setSession(null);
-    setSaved([]);
-    go("home");
-  }, [go]);
+  // Signing out revokes the token on the server (a copied token stops
+  // working) and signs out every open tab of this browser.
+  const signOut = useCallback(
+    (options?: { everywhere?: boolean; reason?: string }) => {
+      void logoutApi(Boolean(options?.everywhere));
+      setSession(null);
+      setSaved([]);
+      go("home");
+      if (options?.reason) toast(options.reason);
+    },
+    [go, toast]
+  );
+
+  // Another tab signed out, or handed this tab its session.
+  useEffect(() => {
+    if (!isApiEnabled) return;
+    return onTokenChange((token) => {
+      if (!token) {
+        setSession(null);
+        setSaved([]);
+        go("home");
+      } else if (!session) {
+        fetchMe().then((user) => {
+          if (user) {
+            setSession(user);
+            setRole(mapApiRole(user.role));
+          }
+        });
+      }
+    });
+  }, [isApiEnabled, session, go]);
+
+  // Inactivity sign-out and token renewal.
+  //  * Normal sessions sign out after 30 minutes without activity in any tab
+  //    (a warning appears one minute before).
+  //  * Active sessions renew their token every 20 minutes, so work is never
+  //    cut off, while an unattended or stolen token still runs out.
+  useEffect(() => {
+    if (!isApiEnabled || !session || typeof window === "undefined") return;
+    const IDLE_MS = 30 * 60 * 1000;
+    const WARN_MS = 60 * 1000;
+    const RENEW_MS = 20 * 60 * 1000;
+    const KEY = "bw:lastActivity";
+    const now = () => Date.now();
+    const readLast = () => {
+      try {
+        return Number(window.localStorage.getItem(KEY)) || now();
+      } catch {
+        return now();
+      }
+    };
+    let lastWrite = 0;
+    const touch = () => {
+      const t = now();
+      if (t - lastWrite < 10000) return; // throttle
+      lastWrite = t;
+      try {
+        window.localStorage.setItem(KEY, String(t));
+      } catch {
+        /* ignore */
+      }
+    };
+    lastWrite = 0;
+    touch();
+    let renewedAt = now();
+    let warned = false;
+    const events = ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "visibilitychange"];
+    events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
+
+    const timer = window.setInterval(() => {
+      const idle = now() - readLast();
+      const remembered = isRememberedSession();
+      if (!remembered && idle >= IDLE_MS) {
+        window.clearInterval(timer);
+        closeModal();
+        signOut({ reason: "You were signed out after 30 minutes of inactivity." });
+        return;
+      }
+      if (!remembered && idle >= IDLE_MS - WARN_MS && !warned) {
+        warned = true;
+        openModal(
+          "Still there?",
+          <p style={{ fontSize: "13px", color: "var(--ink-2)" }}>
+            For your security you&apos;ll be signed out in about a minute because there has been no activity.
+          </p>,
+          "Stay signed in",
+          () => {
+            lastWrite = 0;
+            touch();
+            warned = false;
+            closeModal();
+          }
+        );
+      }
+      if (idle < IDLE_MS - WARN_MS) warned = false;
+      if (now() - renewedAt >= RENEW_MS && idle < RENEW_MS) {
+        renewedAt = now();
+        void refreshSession();
+      }
+    }, 15000);
+
+    return () => {
+      window.clearInterval(timer);
+      events.forEach((e) => window.removeEventListener(e, touch));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isApiEnabled, session?.id]);
 
   const dashGo = useCallback(
     (view: DashboardView) => {

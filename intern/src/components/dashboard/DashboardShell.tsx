@@ -75,6 +75,8 @@ export function DashboardShell() {
     go,
     session,
     signOut,
+    openModal,
+    closeModal,
     isSideDrawerOpen,
     openSide,
     closeSide,
@@ -365,6 +367,29 @@ export function DashboardShell() {
           }}
         >
           <Icon name="user" size={13} /> Sign out
+        </a>
+        <a
+          className="slink"
+          href="#signin"
+          title="Ends your session on every phone, computer and browser"
+          onClick={(e) => {
+            e.preventDefault();
+            closeSide();
+            openModal(
+              "Sign out on all devices?",
+              <p style={{ fontSize: "13px", color: "var(--ink-2)" }}>
+                Every session of this account ends — on this browser and on any phone or computer where you
+                are still signed in. Use this if you signed in on a shared computer or think someone else has access.
+              </p>,
+              "Sign out everywhere",
+              () => {
+                closeModal();
+                signOut({ everywhere: true, reason: "Signed out on all devices." });
+              }
+            );
+          }}
+        >
+          <Icon name="shield-check" size={13} /> Sign out on all devices
         </a>
       </div>
     </>

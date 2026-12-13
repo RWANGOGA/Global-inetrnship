@@ -28,7 +28,12 @@ class Settings(BaseSettings):
     # Auth. The signing secret comes from the environment only; tokens are short
     # lived. In production a real secret is required (guarded at startup).
     secret_key: str = ""
-    access_token_ttl_minutes: int = 7 * 24 * 60  # one week
+    # A normal sign-in lasts 8 hours and is renewed while the person is active
+    # (the browser forgets it when the tab closes). "Keep me signed in"
+    # lasts 7 days; admin sessions never exceed 12 hours.
+    access_token_ttl_minutes: int = 8 * 60
+    remember_token_ttl_minutes: int = 7 * 24 * 60
+    admin_max_ttl_minutes: int = 12 * 60
     # CORS origins (comma-separated). Default to localhost for dev.
     cors_origins: str = "http://localhost:3000,http://localhost:8000,http://127.0.0.1:3000,http://127.0.0.1:8000,https://rwangoga.github.io"
 

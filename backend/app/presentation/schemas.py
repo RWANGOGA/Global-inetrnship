@@ -718,6 +718,7 @@ class RegisterRequest(BaseModel):
     name: str = ""
     role: str
     password: str
+    remember: bool = False
     # Employer organisation details (required for employer role)
     org_name: str = ""
     org_type: str = ""
@@ -744,6 +745,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     username: str
     password: str
+    remember: bool = False  # "Keep me signed in on this device"
 
 
 class UserRead(BaseModel):
@@ -760,6 +762,8 @@ class AuthResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserRead
+    remember: bool = False
+    expires_in: int = 0  # seconds
 
 
 # ---------------- Organization Management ------------------------------------

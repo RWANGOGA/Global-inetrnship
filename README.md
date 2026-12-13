@@ -863,6 +863,22 @@ the admin action log. A new database starts with Makerere University.
 
 ---
 
+## Sessions and sign-out
+
+| Behaviour | How |
+|---|---|
+| Closing the tab or browser signs you out | A normal sign-in is kept in `sessionStorage`; other open tabs of the site receive it over a `BroadcastChannel` |
+| "Keep me signed in on this device" (off by default) | Kept in `localStorage` for up to 7 days; never for admins (12-hour cap) |
+| Sessions expire | 8 hours, renewed every 20 minutes only while the person is active (`POST /api/auth/refresh`, old token revoked) |
+| Inactivity sign-out | 30 minutes without activity in any tab (warning one minute before); not for "keep me signed in" |
+| Sign-out is enforced by the server | `POST /api/auth/logout` revokes the token (`revoked_tokens`); a copied token stops working |
+| Sign out on all devices | `POST /api/auth/logout-all` refuses every token issued before now (`session_cutoffs`) |
+| Sign out in one tab | Every open tab of that browser signs out |
+
+Settings: `ACCESS_TOKEN_TTL_MINUTES` (480), `REMEMBER_TOKEN_TTL_MINUTES` (10080), `ADMIN_MAX_TTL_MINUTES` (720).
+
+---
+
 ## Deployment
 
 ### Backend (Render/Railway/Fly.io)
@@ -929,7 +945,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 332 tests passing (unit + integration), incl. `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 336 tests passing (unit + integration), incl. `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

@@ -174,6 +174,11 @@ async def websocket_endpoint(
     try:
         payload = decode_access_token(token)
         user_id = payload["sub"]
+        from app.application.sessions import is_revoked
+        from app.infrastructure.db import SessionLocal
+        with SessionLocal() as check:
+            if is_revoked(check, payload):
+                raise ValueError("signed out")
     except Exception:
         await websocket.close(code=4001, reason="Invalid token")
         return

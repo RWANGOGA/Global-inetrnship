@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useApp } from "../../context/AppContext";
 import { Icon, IconName } from "../icons/Icons";
 import { voiceService } from "../../lib/voice";
+import { getToken } from "../../lib/api";
 
 const INTRO_MESSAGE = `Hi! I'm BrighterWorks Virtual Assistant — your career coach for BrighterWorks. I know your profile, all placements, and can help with eligibility, applications, skill gaps, deadlines, and more. What can I help you with today?`;
 
@@ -103,7 +104,7 @@ export function ChatDrawer() {
   }, [messages]);
 
   const apiCall = async (path: string, options: RequestInit = {}) => {
-    const token = localStorage.getItem("intern:token");
+    const token = getToken();
     const res = await fetch(`${API_BASE}${path}`, {
       ...options,
       headers: {

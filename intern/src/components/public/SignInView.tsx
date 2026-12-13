@@ -23,6 +23,8 @@ export function SignInView() {
   const [orgLoc, setOrgLoc] = useState("");
   const [orgAbout, setOrgAbout] = useState("");
   const [busy, setBusy] = useState(false);
+  // Off by default: a normal sign-in ends when the tab or browser closes.
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
@@ -34,7 +36,7 @@ export function SignInView() {
     }
     setBusy(true);
     try {
-      if (mode === "signin") await signIn(email.trim(), password);
+      if (mode === "signin") await signIn(email.trim(), password, remember);
       else await signUp(email.trim(), name.trim(), role, password, {
         orgName: orgName.trim(),
         orgType: orgType.trim(),
@@ -196,6 +198,15 @@ export function SignInView() {
                   />
                 </div>
               </div>
+            )}
+            {mode === "signin" && (
+              <label className="remember-me">
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                <span>
+                  <b>Keep me signed in on this device</b>
+                  <small>For up to 7 days. Leave this off on shared or public computers — you&apos;ll be signed out when you close the tab.</small>
+                </span>
+              </label>
             )}
             {error && (
               <div style={{ color: "var(--red)", fontSize: "12px" }}>{error}</div>
