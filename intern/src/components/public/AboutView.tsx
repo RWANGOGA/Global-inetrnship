@@ -94,8 +94,8 @@ export function AboutView() {
             </div>
             <div className="principle">
               <span className="n">04</span>
-              <h3>Free for students and graduates</h3>
-              <p>Browsing, applying, skill matching and document verification are free. Universities and host organisations fund the service.</p>
+              <h3>Fair, published prices</h3>
+              <p>Browsing, eligibility checks and document verification are free. Candidates get 30 free applications a month; organisations post free up to a limit. Every price is on the Plans page.</p>
             </div>
           </div>
         </div>
@@ -130,11 +130,11 @@ export function AboutView() {
                   <p style={{ marginTop: "6px" }}>Courses exist in the university catalogue; the grade threshold is a real band.</p>
                 </div>
               </div>
-              <div className="principle" style={{ gridTemplateColumns: "44px 1fr", borderBottom: 0 }}>
+              <div className="principle" style={{ gridTemplateColumns: "44px 1fr" }}>
                 <span className="n">03</span>
                 <div>
                   <h3 style={{ fontSize: "18px" }}>Deadline and slots confirmed</h3>
-                  <p style={{ marginTop: "6px" }}>Re-checked every six hours; closed placements leave the index the same day.</p>
+                  <p style={{ marginTop: "6px" }}>Every listing states its slots and closing date, and applications are refused after the deadline.</p>
                 </div>
               </div>
               <div className="principle" style={{ gridTemplateColumns: "44px 1fr", borderBottom: 0 }}>
@@ -175,7 +175,7 @@ export function AboutView() {
               <button
                 type="button"
                 className="btn"
-                style={{ borderColor: "#4A5D77", color: "#EDEAE0" }}
+                style={{ borderColor: "var(--on-dark-rule)", color: "var(--on-dark)" }}
                 onClick={() => go("contact")}
               >
                 Contact the office
@@ -183,35 +183,20 @@ export function AboutView() {
               <button
                 type="button"
                 className="btn"
-                style={{ borderColor: "transparent", color: "#9DBBB2" }}
+                style={{ borderColor: "transparent", color: "var(--on-dark-muted)" }}
                 onClick={() => go("universities")}
               >
                 For universities
               </button>
             </div>
           </div>
-          <div className="team" style={{ borderColor: "#2C3E59" }}>
-            <div className="mem" style={{ borderColor: "#2C3E59" }}>
-              <span className="seal blue" style={{ width: "56px", height: "56px", borderColor: "#4A5D77", color: "#9DBBB2" }}>
-                AK
-              </span>
-              <b style={{ color: "#F0EDE4" }}>A. K.</b>
-              <span style={{ color: "#8FA2BE" }}>Placement systems</span>
-            </div>
-            <div className="mem" style={{ borderColor: "#2C3E59" }}>
-              <span className="seal blue" style={{ width: "56px", height: "56px", borderColor: "#4A5D77", color: "#9DBBB2" }}>
-                JM
-              </span>
-              <b style={{ color: "#F0EDE4" }}>J. M.</b>
-              <span style={{ color: "#8FA2BE" }}>Verification</span>
-            </div>
-            <div className="mem" style={{ borderColor: "#2C3E59" }}>
-              <span className="seal blue" style={{ width: "56px", height: "56px", borderColor: "#4A5D77", color: "#9DBBB2" }}>
-                SN
-              </span>
-              <b style={{ color: "#F0EDE4" }}>S. N.</b>
-              <span style={{ color: "#8FA2BE" }}>University partnerships</span>
-            </div>
+          {/* Commitments instead of placeholder team initials. */}
+          <div className="mini">
+            <div className="mh"><span className="lbl">What we commit to</span></div>
+            <div className="mrow"><div><b>No selling candidate data</b><span>Profiles are shared only with organisations you apply to</span></div></div>
+            <div className="mrow"><div><b>No hidden ranking</b><span>Matching uses only the published requirements</span></div></div>
+            <div className="mrow"><div><b>Verified before shared</b><span>Employers receive documents the office has checked</span></div></div>
+            <div className="mrow"><div><b>One record per student</b><span>The same documents serve every application</span></div></div>
           </div>
         </div>
       </section>
@@ -233,7 +218,7 @@ export function AboutView() {
             <button
               type="button"
               className="btn"
-              style={{ borderColor: "#5A6058", color: "#EDEAE0" }}
+              style={{ borderColor: "var(--on-dark-rule)", color: "var(--on-dark)" }}
               onClick={() => go("signin")}
             >
               Sign in

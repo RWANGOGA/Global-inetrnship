@@ -8,6 +8,7 @@ import { TestimonialCarousel } from "./TestimonialCarousel";
 import { fetchCatalog, isApiEnabled, fetchPublicTestimonials, fetchHomeStats } from "../../lib/api";
 import type { Catalog, HomeStatsDto, TestimonialDto } from "../../lib/api";
 import type { Placement } from "../../types";
+import { fetchPublicPartners, type Partner } from "../../lib/talent";
 
 function getOrganizationCount(stats: HomeStatsDto | null, type: string): number | null {
   if (!stats) return null;
@@ -16,6 +17,8 @@ function getOrganizationCount(stats: HomeStatsDto | null, type: string): number 
     .reduce((total, [, count]) => total + count, 0);
 }
 
+const COUNT_THRESHOLD = 50;
+
 function formatCount(count: number | null): string {
   return count === null ? "—" : count.toLocaleString();
 }
@@ -23,6 +26,8 @@ function formatCount(count: number | null): string {
 export function HomeView() {
   const {
     placements,
+    getOrg,
+    route,
     go,
     setType,
     openPlacement,
@@ -32,14 +37,35 @@ export function HomeView() {
 
   const [heroType, setHeroType] = useState("All");
   const [heroQuery, setHeroQuery] = useState("");
+  const [heroLoc, setHeroLoc] = useState("Anywhere");
   const [testimonials, setTestimonials] = useState<TestimonialDto[]>([]);
   const [testimonialsLoading, setTestimonialsLoading] = useState(true);
   const [stats, setStats] = useState<HomeStatsDto | null>(null);
+  const [partners, setPartners] = useState<Partner[]>(
+    isApiEnabled ? [] : [{ id: "mak", name: "Makerere University", kind: "university", sort_order: 0, is_active: true }]
+  );
+
+  useEffect(() => {
+    if (!isApiEnabled) return;
+    let active = true;
+    fetchPublicPartners()
+      .then((rows) => {
+        // Universities first, then organisations, each in the admin's order.
+        if (active) setPartners([...rows].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "university" ? -1 : 1)));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+    // Re-read whenever Home is shown: the public site stays mounted behind the
+    // dashboard, so partners an admin just added would otherwise not appear.
+  }, [route]);
 
   const handleHeroSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setTypeFilter(heroType);
-    setSearchQuery(heroQuery.trim());
+    // The location box used to be ignored; the index search matches it.
+    setSearchQuery([heroQuery.trim(), heroLoc === "Anywhere" ? "" : heroLoc].filter(Boolean).join(" "));
     go("placements");
   };
 
@@ -56,6 +82,9 @@ export function HomeView() {
   const latest = [...currentPlacements]
     .sort((a, b) => Date.parse(b.publishedAt || "") - Date.parse(a.publishedAt || ""))
     .slice(0, 6);
+  // Real, currently open listings for the dark "Open now" panel (it used to show invented numbers).
+  const termRows = latest.slice(0, 4);
+  const orgLabel = (p: Placement) => getOrg(p.orgId)?.name || "Organisation";
   const totalPlacements = stats?.total_placements ?? (isApiEnabled
     ? null
     : placements.filter((placement) => ["open", "closing"].includes(placement.status.toLowerCase())).length);
@@ -160,7 +189,7 @@ export function HomeView() {
                 </div>
                 <div className="sf">
                   <label className="lbl">Location</label>
-                  <select id="hLoc">
+                  <select id="hLoc" value={heroLoc} onChange={(e) => setHeroLoc(e.target.value)}>
                     <option>Anywhere</option>
                     <option>Kampala</option>
                     <option>Nairobi</option>
@@ -191,36 +220,52 @@ export function HomeView() {
               />
               <div className="cap">Makerere University · placement briefing</div>
             </div>
+            {/* Community totals appear once they are meaningful; tiny
+                numbers ("1 student · 0 applications") undersold the platform. */}
             <div className="counts">
               <div><b>{formatCount(totalPlacements)}</b><span>Open opportunities</span></div>
-              <div><b>{formatCount(organizationTotal)}</b><span>Organizations</span></div>
-              <div><b>{formatCount(studentTotal)}</b><span>Students</span></div>
-              <div><b>{formatCount(applicationTotal)}</b><span>Applications</span></div>
+              <div><b>{formatCount(organizationTotal)}</b><span>Organisations</span></div>
+              {(studentTotal ?? 0) >= COUNT_THRESHOLD ? (
+                <div><b>{formatCount(studentTotal)}</b><span>Students</span></div>
+              ) : (
+                <div><b>Auto</b><span>Document checks on upload</span></div>
+              )}
+              {(applicationTotal ?? 0) >= COUNT_THRESHOLD ? (
+                <div><b>{formatCount(applicationTotal)}</b><span>Applications</span></div>
+              ) : (
+                <div><b>100%</b><span>Requirements published</span></div>
+              )}
             </div>
           </div>
         </div>
 
         <div className="wrap">
-          <div className="trust">
-            <span>Makerere University</span>
-            <span>University of Nairobi</span>
-            <span>Kyambogo</span>
-            <span>Addis Ababa University</span>
-            <span>Ashesi</span>
-            <span>University of Dar es Salaam</span>
-          </div>
+          {/* Partners come from the admin dashboard (Partners page): adding or
+              removing one never needs a code change. */}
+          {partners.length > 0 && (
+            <div className="trust" aria-label="Partners">
+              <span className="trust-h">Partners —</span>
+              {partners.map((p) =>
+                p.website ? (
+                  <a key={p.id} href={p.website} target="_blank" rel="noopener noreferrer">{p.name}</a>
+                ) : (
+                  <span key={p.id}>{p.name}</span>
+                )
+              )}
+            </div>
+          )}
           <div className="freebar">
             <div>
-              <b>Free for students</b>
-              <span>Applications, pack and verified documents — forever.</span>
+              <b>Free to browse and apply</b>
+              <span>30 applications a month on the free plan.</span>
             </div>
             <div>
-              <b>First three placements free</b>
-              <span>Companies and agencies, before any invoice.</span>
+              <b>Post free</b>
+              <span>3 internships and 3 jobs open at a time, no card.</span>
             </div>
             <div>
-              <b>Public universities start free</b>
-              <span>A full campus term, no card.</span>
+              <b>Staff never pay</b>
+              <span>Only an organisation&apos;s owner or admins manage billing.</span>
             </div>
           </div>
         </div>
@@ -312,7 +357,7 @@ export function HomeView() {
                 margin: "12px 0 14px",
               }}
             >
-              Students and graduates see their own eligibility before applying; the index shows the requirement before the application, not after the rejection.
+              See your eligibility before you apply.
             </h2>
             <p
               style={{
@@ -322,54 +367,30 @@ export function HomeView() {
                 maxWidth: "420px",
               }}
             >
-              Each one applied with a verified record and a stated eligibility check. The index shows the requirement before the application, not after the rejection.
+              Every listing states its courses, minimum grade and documents. Your verified record is checked against them, so you know where you qualify — before you apply, not after a rejection.
             </p>
-            <div className="mini-quote">
-              <p>“I knew I qualified before I applied. That had never happened.”</p>
-              <div className="who">
-                <span className="av">
-                  <img
-                    src="./img/portrait.jpg"
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    width={400}
-                    height={600}
-                  />
-                </span>
-                <span>Amina Nakato · Design · Lumen Labs</span>
-              </div>
-            </div>
-            <div className="mini-quote">
-              <p>“The office verified my transcript in a day and the ministry called that week.”</p>
-              <div className="who">
-                <span className="av">
-                  <img
-                    src="./img/hero.jpg"
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    width={900}
-                    height={900}
-                  />
-                </span>
-                <span>Joel Mwangi · Statistics · NITA</span>
-              </div>
-            </div>
+            <ul className="home-facts">
+              <li><Icon name="check" size={13} /> Courses, grade and documents shown on every listing</li>
+              <li><Icon name="check" size={13} /> Documents verified once by the placement office</li>
+              <li><Icon name="check" size={13} /> Track every application and offer in one place</li>
+            </ul>
             <button
               type="button"
               className="btn btn-sm"
               style={{ marginTop: "16px" }}
               onClick={() => go("placements")}
             >
-              See who is listing <Icon name="arrow" size={12} />
+              Browse opportunities <Icon name="arrow" size={12} />
             </button>
           </div>
         </div>
       </section>
 
       {/* Testimonial Carousel */}
-      <TestimonialCarousel testimonials={testimonials} loading={testimonialsLoading} />
+      {/* Shown only once approved testimonials exist (an empty box looked unfinished). */}
+      {!testimonialsLoading && testimonials.length > 0 && (
+        <TestimonialCarousel testimonials={testimonials} />
+      )}
 
       <section className="sec" style={{ paddingTop: 0 }}>
         <div className="wrap">
@@ -395,8 +416,8 @@ export function HomeView() {
                   <div className="lbl">requirement fields</div>
                 </div>
                 <div>
-                  <div className="serif" style={{ fontSize: "28px" }}>48h</div>
-                  <div className="lbl">verification window</div>
+                  <div className="serif" style={{ fontSize: "28px" }}>Auto</div>
+                  <div className="lbl">checks on every upload</div>
                 </div>
                 <div>
                   <div className="serif" style={{ fontSize: "28px" }}>100%</div>
@@ -408,7 +429,7 @@ export function HomeView() {
             <div className="reqcard">
               <div className="rh">
                 <div>
-                  <span className="lbl">Government agency · Kampala</span>
+                  <span className="lbl">Example listing · Government agency</span>
                   <h3 style={{ marginTop: "6px" }}>Data Analyst Intern</h3>
                   <div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "3px" }}>
                     National Information Technology Authority
@@ -462,9 +483,9 @@ export function HomeView() {
                 <button
                   type="button"
                   className="btn btn-sm btn-solid"
-                  onClick={() => openPlacement("p2")}
+                  onClick={() => go("placements")}
                 >
-                  Open placement
+                  Browse real listings
                 </button>
               </div>
             </div>
@@ -529,63 +550,21 @@ export function HomeView() {
           </div>
           <div className="mini">
             <div className="mh">
-              <span className="lbl">Placements this term</span>
+              <span className="lbl">Open now</span>
               <span className="lbl">Open</span>
             </div>
-            <div className="mrow">
-              <div><b>Ministry of ICT</b><span>Government · 12 applicants</span></div>
-              <span className="v">Open</span>
-              <span className="v">6 slots</span>
-            </div>
-            <div className="mrow">
-              <div><b>Lumen Labs</b><span>Company · 41 applicants</span></div>
-              <span className="v">Open</span>
-              <span className="v">4 slots</span>
-            </div>
-            <div className="mrow">
-              <div><b>Atlas Health</b><span>Company · 64 applicants</span></div>
-              <span className="v">Closing</span>
-              <span className="v">8 slots</span>
-            </div>
-            <div className="mrow">
-              <div><b>Twaweza</b><span>NGO · 29 applicants</span></div>
-              <span className="v">Open</span>
-              <span className="v">4 slots</span>
-            </div>
+            {termRows.length === 0 ? (
+              <div className="mrow"><div><b>New listings appear here</b><span>As organisations publish</span></div></div>
+            ) : termRows.map((p) => (
+              <div className="mrow" key={p.id}>
+                <div><b>{p.title}</b><span>{orgLabel(p)} · {p.applicants} applicant{p.applicants === 1 ? "" : "s"}</span></div>
+                <span className="v">{p.status}</span>
+                <span className="v">{p.slots} slot{p.slots === 1 ? "" : "s"}</span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
-
-      <div className="wrap">
-        <div className="quote">
-          <div>
-            <div className="portrait" style={{ width: "96px", height: "96px" }}>
-              <img
-                src="./img/portrait.jpg"
-                alt="Portrait of Amina Nakato"
-                loading="lazy"
-                decoding="async"
-                width={400}
-                height={600}
-              />
-            </div>
-            <div className="seal" style={{ marginTop: "14px" }}>
-              Verified<br />placement<br />2026
-            </div>
-          </div>
-          <blockquote>
-            “I applied to eleven places through email and heard from two. BrighterWorks told me the grade requirement before I applied — so I only applied to four, and <em>three</em> replied.”
-          </blockquote>
-          <div className="who">
-            <b>Amina Nakato</b>
-            <span>
-              Year 3, Design<br />
-              Makerere University<br />
-              Placed at Lumen Labs
-            </span>
-          </div>
-        </div>
-      </div>
 
       <section className="cta">
         <div className="wrap">

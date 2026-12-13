@@ -348,7 +348,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [courseFilter, setCourseFilter] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [opportunityFilter, setOpportunityFilter] = useState<string>("All");
-  const [planSeg, setPlanSeg] = useState<string>("companies");
+  const [planSeg, setPlanSeg] = useState<string>("candidates");
   const [role, setRole] = useState<UserRole>("student");
   const [dash, setDash] = useState<DashboardView>("overview");
   // The signed-in account (id/email/name/role). Null until /auth/me or a login
@@ -425,7 +425,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     {
       id: "init",
       who: "INTERN",
-      text: "Hi! I'm **Brightworks Virtual Assistant** — your career coach for BrighterWorks. I know your profile, all the placements, and can help with eligibility, applications, skill gaps, deadlines, and more. What can I help you with today?",
+      text: "Hi! I'm **BrighterWorks Virtual Assistant** — your career coach for BrighterWorks. I know your profile, all the placements, and can help with eligibility, applications, skill gaps, deadlines, and more. What can I help you with today?",
     },
   ]);
   
@@ -938,7 +938,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (handoffState.step === "collecting_method") {
           if (q.includes("whatsapp") || q.includes("whats")) {
             setHandoffState({ ...handoffState, preferredContact: "whatsapp", step: "complete" });
-            const whatsappUrl = `https://wa.me/${handoffState.countryCode.replace("+", "")}${handoffState.phone.replace(/\D/g, "")}?text=Hello%20Brightworks%20Support%2C%20I%20need%20assistance.`;
+            const whatsappUrl = `https://wa.me/${handoffState.countryCode.replace("+", "")}${handoffState.phone.replace(/\D/g, "")}?text=Hello%20BrighterWorks%20Support%2C%20I%20need%20assistance.`;
             window.open(whatsappUrl, "_blank");
             return { 
               reply: `Perfect! I've opened WhatsApp for you. Our support team will message you there shortly. They have your email (${handoffState.email}) and phone (${handoffState.phone}).`, 
@@ -947,7 +947,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
           if (q.includes("email") || q.includes("mail")) {
             setHandoffState({ ...handoffState, preferredContact: "email", step: "complete" });
-            const mailtoUrl = `mailto:support@brightworks.com?subject=Support%20Request&body=Hello%20Brightworks%20Support%2C%0A%0AI%20need%20assistance.%0A%0AEmail%3A%20${encodeURIComponent(handoffState.email)}%0APhone%3A%20${encodeURIComponent(handoffState.phone)}`;
+            const mailtoUrl = `mailto:support@brightworks.com?subject=Support%20Request&body=Hello%20BrighterWorks%20Support%2C%0A%0AI%20need%20assistance.%0A%0AEmail%3A%20${encodeURIComponent(handoffState.email)}%0APhone%3A%20${encodeURIComponent(handoffState.phone)}`;
             window.open(mailtoUrl, "_blank");
             return { 
               reply: `Perfect! I've opened your email client. Our support team will reach out to ${handoffState.email} shortly. They also have your phone (${handoffState.phone}).`, 
@@ -1102,7 +1102,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       // Identity
       if (q.includes("who are you") || q.includes("what are you") || q.includes("identity")) {
-        return { reply: `I'm **Brightworks Virtual Assistant** — your career coach. I use your actual profile (skills, course, CGPA) to rank placements, suggest skills to learn, check eligibility, list missing documents, and show deadlines. Ask me anything!`, actions: [] };
+        return { reply: `I'm **BrighterWorks Virtual Assistant** — your career coach. I use your actual profile (skills, course, CGPA) to rank placements, suggest skills to learn, check eligibility, list missing documents, and show deadlines. Ask me anything!`, actions: [] };
       }
 
       // Human handoff triggers
@@ -2243,10 +2243,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div style={{ fontSize: "11.5px", color: "var(--muted)", lineHeight: 1.6 }}>
-            30-day trial. No charge until day 31, cancel from the dashboard at any time. Document verification is included in the trial.
+            You&apos;re charged when you confirm. Cancel any time from Billing — the plan runs to the end of the paid period.
           </div>
         </div>,
-        "Start trial",
+        "Continue",
         () => {
           const seats = Number(
             (document.getElementById("planSeats") as HTMLInputElement | null)?.value

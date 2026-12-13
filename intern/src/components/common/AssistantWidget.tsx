@@ -48,28 +48,13 @@ export function AssistantWidget() {
     return (
       <button
         type="button"
-        aria-label="Open Brightworks Virtual Assistant"
+        aria-label="Ask the BrighterWorks assistant"
         onClick={() => setOpen(true)}
         className="assistant-fab"
-        style={{
-          position: "fixed",
-          right: "20px",
-          bottom: "20px",
-          width: "56px",
-          height: "56px",
-          borderRadius: "50%",
-          background: "var(--blue)",
-          color: "var(--white)",
-          border: "none",
-          boxShadow: "0 8px 24px rgba(37,99,235,0.35)",
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 900,
-        }}
       >
-        <Icon name="bell" size={22} />
+        {/* A chat icon: the bell made visitors think it was notifications. */}
+        <Icon name="chat" size={20} />
+        <span className="assistant-fab-label">Ask BrighterWorks</span>
       </button>
     );
   }
@@ -123,7 +108,7 @@ export function AssistantWidget() {
               B
             </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: "14px" }}>Brightworks Virtual Assistant</div>
+              <div style={{ fontWeight: 700, fontSize: "14px" }}>BrighterWorks Virtual Assistant</div>
               <div style={{ fontSize: "11px", opacity: 0.7 }}>Career coach · {role}</div>
             </div>
           </div>

@@ -847,6 +847,22 @@ billing page it asks the server (`GET /api/billing/payments/status`) whether the
 
 ---
 
+## Partners (managed from the admin dashboard)
+
+The partner strip on the home page is data, not code. Admins open **Dashboard → Partners** to add
+universities and organisations (name, type, optional https website), edit them, change their order,
+hide them temporarily or remove them. Changes appear on the home page immediately and are written to
+the admin action log. A new database starts with Makerere University.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/partners?kind=` | Active partners for the public site |
+| GET/POST | `/api/admin/partners` | List / add (admin) |
+| PATCH/DELETE | `/api/admin/partners/{id}` | Edit, show/hide / remove (admin) |
+| POST | `/api/admin/partners/reorder` | Set display order |
+
+---
+
 ## Deployment
 
 ### Backend (Render/Railway/Fly.io)
@@ -913,7 +929,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 329 tests passing (unit + integration), incl. `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 332 tests passing (unit + integration), incl. `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

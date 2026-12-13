@@ -207,22 +207,20 @@ export function PrivacyView() {
         },
         {
           n: "07",
-          title: "This build is a prototype — read this before testing",
+          title: "Services we use",
           body: (
             <>
               <p>
-                Uploads and applications here are <b>simulated</b>. Nothing is
-                transmitted to a server and nothing survives a page reload, so
-                do not upload a real transcript or ID while testing.
+                Your account, documents and applications are stored on our
+                servers so the placement office and the organisations you apply
+                to can review them. Documents are shown only to the office and
+                to organisations you have applied to.
               </p>
               <p>
-                There is no analytics, no advertising and no third-party
-                tracker in this build. The one external request the site makes
-                is the stylesheet for Instrument Serif, Inter Tight and
-                JetBrains Mono from{" "}
-                <code>fonts.googleapis.com</code>, which sends your IP address
-                to Google. Self-hosting those fonts removes the request, and
-                self-hosting is what production deployment should do.
+                Payments are handled by Flutterwave on its own secure page; we
+                never see or store your card or mobile-money details. There is
+                no analytics, no advertising and no third-party tracker, and
+                the site&apos;s fonts are served from our own host.
               </p>
             </>
           ),
@@ -342,8 +340,7 @@ export function AccessibilityView() {
               <p>
                 Need a placement, requirement or document list in another
                 format — large print, plain text, braille or read aloud on
-                request — the same form is the route. The office is in Kampala,
-                Nairobi and Berlin.
+                request — the same form is the route. The office is in Kampala, Uganda.
               </p>
             </>
           ),

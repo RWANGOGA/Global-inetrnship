@@ -56,6 +56,7 @@ import { EmployerBilling } from "./employer/EmployerBilling";
 import { EmployeeTestimonial } from "./employee/EmployeeTestimonial";
 import { EmployeeOverview } from "./employee/EmployeeOverview";
 import { EmployeeBilling } from "./employee/EmployeeBilling";
+import { AdminPartners } from "./admin/AdminPartners";
 import { AdminActivity } from "./admin/AdminActivity";
 
 import { JobSeekerOverview } from "./jobseeker/JobSeekerOverview";
@@ -79,6 +80,12 @@ export function DashboardShell() {
     closeSide,
     toast,
   } = useApp();
+
+  // Tab title follows the dashboard page, e.g. "Billing · Dashboard — BrighterWorks".
+  useEffect(() => {
+    const label = String(dash || "overview").replace(/-/g, " ");
+    document.title = `${label.charAt(0).toUpperCase()}${label.slice(1)} · Dashboard — BrighterWorks`;
+  }, [dash]);
 
   const meta = ROLE_META[role] || ROLE_META.student;
   const navItems = NAV[role] || NAV.student;
@@ -192,6 +199,8 @@ export function DashboardShell() {
           return <AdminReports />;
         case "analytics":
           return <AdminAnalytics />;
+        case "partners":
+          return <AdminPartners />;
         case "activity":
           return <AdminActivity />;
         case "billing":

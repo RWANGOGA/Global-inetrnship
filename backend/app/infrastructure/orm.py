@@ -791,3 +791,25 @@ class DocumentCheckORM(Base):
     extracted: Mapped[dict] = mapped_column(JSON, default=dict)
     providers: Mapped[list] = mapped_column(JSON, default=list)
     run_at: Mapped[str] = mapped_column(String, default="")
+
+
+class PartnerORM(Base):
+    """University and organisation partners shown on the public site.
+
+    Managed by admins from the dashboard, so the partner strip never needs a
+    code change. Removal is a soft delete (``removed_at``) so the default
+    partner is only seeded once, on a brand-new database.
+    """
+
+    __tablename__ = "partners"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False, default="university")  # university | organization
+    website: Mapped[str | None] = mapped_column(String, nullable=True)
+    logo_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[str] = mapped_column(String, nullable=False)
+    updated_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    removed_at: Mapped[str | None] = mapped_column(String, nullable=True)

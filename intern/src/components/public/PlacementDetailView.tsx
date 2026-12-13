@@ -368,33 +368,6 @@ export function PlacementDetailView() {
                 </div>
               )}
 
-              <h3>Testimonials from past placements</h3>
-              <div
-                style={{
-                  display: "flex",
-                  gap: "14px",
-                  alignItems: "flex-start",
-                  padding: "14px",
-                  border: "1px solid var(--rule)",
-                  borderRadius: "var(--r-md)",
-                  background: "#FBFAF6",
-                }}
-              >
-                <div
-                  className="seal"
-                  style={{ width: "56px", height: "56px", fontSize: "6.5px" }}
-                >
-                  Class of<br />2025
-                </div>
-                <div>
-                  <p style={{ fontSize: "13px", lineHeight: 1.65 }}>
-                    "The work was real from the second week. I owned a data pipeline that is still running in the ministry."
-                  </p>
-                  <div className="lbl" style={{ marginTop: "8px" }}>
-                    Joel Mwangi · Statistics · placed 2025
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 

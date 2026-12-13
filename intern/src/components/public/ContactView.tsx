@@ -157,7 +157,7 @@ export function ContactView() {
 
             <div className="sbox" style={{ marginBottom: "12px" }}>
               <div className="sh">
-                <span className="lbl">Offices</span>
+                <span className="lbl">Office</span>
               </div>
               <div className="sb" style={{ display: "grid", gap: "14px" }}>
                 <div>
@@ -171,32 +171,6 @@ export function ContactView() {
                   >
                     Plot 9, Nkrumah Road<br />
                     +256 756348528
-                  </div>
-                </div>
-                <div>
-                  <b style={{ fontSize: "12.5px" }}>Nairobi</b>
-                  <div
-                    style={{
-                      fontSize: "11.5px",
-                      color: "var(--muted)",
-                      lineHeight: 1.6,
-                    }}
-                  >
-                    Riverside Drive<br />
-                    +254 756348528
-                  </div>
-                </div>
-                <div>
-                  <b style={{ fontSize: "12.5px" }}>Berlin</b>
-                  <div
-                    style={{
-                      fontSize: "11.5px",
-                      color: "var(--muted)",
-                      lineHeight: 1.6,
-                    }}
-                  >
-                    Torstraße 14<br />
-                    +49 756348528
                   </div>
                 </div>
               </div>
