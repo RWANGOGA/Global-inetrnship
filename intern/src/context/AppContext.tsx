@@ -616,6 +616,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setRoute("home");
       return;
     }
+    if (raw.startsWith("reset-")) {
+      setRoute("reset");
+      return;
+    }
     if (raw.startsWith("placement-")) {
       const id = raw.split("-")[1];
       setPid(id);

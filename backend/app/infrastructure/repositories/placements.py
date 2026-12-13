@@ -1,6 +1,6 @@
 """Placements bounded context: placements, jobs, applications, profiles, resources."""
 from app.infrastructure.repositories._base import AutocommitMixin
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 from sqlalchemy import func
 from sqlalchemy import or_
@@ -114,9 +114,13 @@ class SqlAlchemyPlacementRepository(AutocommitMixin, PlacementRepository):
         mode: Optional[str] = None,
         opportunity_type: Optional[str] = None,
     ) -> list[Placement]:
+        # Listings past their closing date leave the public index (they were
+        # shown until someone closed them by hand).
+        today = date.today().isoformat()
         query = self._base_query().filter(
             PlacementORM.review_status == "approved",
-            PlacementORM.status == "Open"
+            PlacementORM.status == "Open",
+            or_(PlacementORM.closes_at.is_(None), PlacementORM.closes_at == "", PlacementORM.closes_at >= today),
         )
         if org_type:
             query = query.filter(OrganisationORM.type == org_type)
@@ -220,7 +224,10 @@ class SqlAlchemyJobRepository(AutocommitMixin, JobRepository):
         ).filter(JobORM.status == "Open", JobORM.review_status == "approved")
 
     def list(self, *, q=None, location=None, mode=None) -> list[Job]:
-        query = self._query()
+        today = date.today().isoformat()
+        query = self._query().filter(
+            or_(JobORM.closes_at.is_(None), JobORM.closes_at == "", JobORM.closes_at >= today)
+        )
         if location:
             query = query.filter(JobORM.loc == location)
         if mode:

@@ -13,6 +13,7 @@ import {
   UserDetailResponse,
   UserListResponse,
 } from "../../../lib/api";
+import { createResetLink } from "../../../lib/talent";
 
 type Tab = "list" | "detail" | "action";
 
@@ -53,7 +54,7 @@ interface OrgStats {
 interface UserManagementProps {}
 
 export function UserManagement() {
-  const { dashGo, toast, session } = useApp();
+  const { dashGo, toast, session, openModal } = useApp();
   const [users, setUsers] = useState<UserRead[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserRead | null>(null);
   const [userDetail, setUserDetail] = useState<UserDetailResponse | null>(null);
@@ -362,6 +363,11 @@ export function UserManagement() {
             <button type="button" className="btn btn-sm" onClick={() => setView("list")}>
               Back to list
             </button>
+            {u.role !== "admin" && !u.deleted && (
+              <button type="button" className="btn btn-sm" onClick={() => issueResetLink(u)}>
+                <Icon name="lock" size={13} /> Password reset link
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-sm"
@@ -567,6 +573,42 @@ export function UserManagement() {
         </div>
       </>
     );
+  }
+
+  // One-time reset link for someone who forgot their password. Works without
+  // email: copy it and send it by WhatsApp or SMS. It also lifts a sign-in lockout.
+  async function issueResetLink(u: { id: string; name: string; email: string }) {
+    try {
+      const r = await createResetLink(u.id);
+      openModal(
+        "Password reset link",
+        <div className="tstack" style={{ gap: "10px", maxWidth: "520px" }}>
+          <p style={{ fontSize: "13px", color: "var(--ink-2)" }}>
+            Send this to <b>{u.name}</b> ({u.email}) by WhatsApp, SMS or in person. It works once and expires in{" "}
+            {r.expires_in_hours} hours. Any earlier link for this account stops working, and a sign-in lockout is lifted.
+          </p>
+          <div className="field"><input readOnly value={r.link} onFocus={(e) => e.currentTarget.select()} /></div>
+          <div className="tnote warn">Only send it to the account holder — anyone with the link can set the password.</div>
+          <button
+            type="button"
+            className="btn btn-blue"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(r.link);
+                toast("Link copied.");
+              } catch {
+                toast("Select the link and copy it.");
+              }
+            }}
+          >
+            <Icon name="doc" size={13} /> Copy link
+          </button>
+        </div>,
+        null
+      );
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not create the link.");
+    }
   }
 
   function renderActionView() {

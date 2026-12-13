@@ -832,3 +832,33 @@ class SessionCutoffORM(Base):
 
     user_id: Mapped[str] = mapped_column(String, primary_key=True)
     not_before: Mapped[int] = mapped_column(BigInteger, nullable=False)  # unix milliseconds
+
+
+class LoginThrottleORM(Base):
+    """Failed sign-in counter per account and per network address.
+
+    Stored in the database (not memory) so limits survive restarts and apply
+    across workers.
+    """
+
+    __tablename__ = "login_throttles"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)  # "acct:<email>" | "ip:<address>"
+    failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    window_start: Mapped[int] = mapped_column(BigInteger, nullable=False)  # unix seconds
+    locked_until: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    lockouts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class PasswordResetORM(Base):
+    """One-time password reset link. Only a hash of the secret is stored."""
+
+    __tablename__ = "password_resets"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    created_by: Mapped[str] = mapped_column(String, nullable=False)  # admin id or "self"
+    created_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    used_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

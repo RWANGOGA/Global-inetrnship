@@ -98,7 +98,13 @@ def seed_if_empty(session: Session) -> None:
         )
         session.commit()
     if session.query(JobORM).count() == 0:
-        session.add_all([JobORM(**{"published_at": seed_published_at, **job}) for job in JOBS])
+        # Demo jobs close a few weeks from the day the database is created, so
+        # they stay visible (listings past their closing date are hidden).
+        session.add_all([
+            JobORM(**{"published_at": seed_published_at, **job,
+                      "closes_at": (date.today() + timedelta(days=21 + 7 * i)).isoformat()})
+            for i, job in enumerate(JOBS)
+        ])
         session.commit()
     if session.query(UserORM).count() == 0:
         today = date.today().isoformat()

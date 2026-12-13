@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 """Administrator internship approval and rejection integration tests."""
 
 EMPLOYER = "hiring@lumenlabs.example"
@@ -42,9 +43,9 @@ def _submit(client, headers, title="Review me"):
         json={
             "title": title,
             "courses": ["Computer Science"],
-            "published_at": "2026-11-08",
-            "closes_at": "2026-11-20",
-            "starts_at": "2026-12-01",
+            "published_at": date.today().isoformat(),
+            "closes_at": (date.today() + timedelta(days=12)).isoformat(),
+            "starts_at": (date.today() + timedelta(days=23)).isoformat(),
         },
     )
 

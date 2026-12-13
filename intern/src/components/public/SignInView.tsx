@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { UserRole } from "../../types";
 import { isApiEnabled } from "../../lib/api";
+import { forgotPassword } from "../../lib/talent";
 import { Icon, IconName } from "../icons/Icons";
 
 type Mode = "signin" | "signup";
@@ -25,6 +26,21 @@ export function SignInView() {
   const [busy, setBusy] = useState(false);
   // Off by default: a normal sign-in ends when the tab or browser closes.
   const [remember, setRemember] = useState(false);
+  const [forgotNote, setForgotNote] = useState<string | null>(null);
+
+  async function onForgot() {
+    setError(null);
+    if (!email.trim()) {
+      setForgotNote("Enter your email above first, then choose “Forgot password?” again.");
+      return;
+    }
+    try {
+      const r = await forgotPassword(email.trim());
+      setForgotNote(r.message);
+    } catch {
+      setForgotNote("Contact the placement office and they will send you a reset link.");
+    }
+  }
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
@@ -199,6 +215,12 @@ export function SignInView() {
                 </div>
               </div>
             )}
+            {mode === "signin" && (
+              <div style={{ margin: "-4px 0 10px", textAlign: "right" }}>
+                <button type="button" className="linklike" onClick={onForgot}>Forgot password?</button>
+              </div>
+            )}
+            {mode === "signin" && forgotNote && <div className="tnote" style={{ marginBottom: "12px" }}>{forgotNote}</div>}
             {mode === "signin" && (
               <label className="remember-me">
                 <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />

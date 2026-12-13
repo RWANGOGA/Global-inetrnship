@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { ResetPasswordView } from "./ResetPasswordView";
 import { useApp } from "../../context/AppContext";
 import { Header } from "../common/Header";
 import { Footer } from "../common/Footer";
@@ -29,6 +30,7 @@ const PAGE_META: Record<string, [string, string]> = {
   contact: ["Contact — BrighterWorks", "Talk to the BrighterWorks office in Kampala."],
   plans: ["Plans and pricing — BrighterWorks", "Free to browse; 30 free applications a month; organisations post free up to a limit. Pro is $30/month."],
   signin: ["Sign in — BrighterWorks", "Sign in or create a BrighterWorks account."],
+  reset: ["Reset password — BrighterWorks", "Choose a new password."],
   privacy: ["Privacy policy — BrighterWorks", "How BrighterWorks handles your data."],
   accessibility: ["Accessibility — BrighterWorks", "Accessibility at BrighterWorks and how to ask for another format."],
 };
@@ -78,6 +80,8 @@ export function PublicSite() {
         return <PlansView />;
       case "signin":
         return <SignInView />;
+      case "reset":
+        return <ResetPasswordView />;
       case "privacy":
         return <PrivacyView />;
       case "accessibility":

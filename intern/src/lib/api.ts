@@ -2428,6 +2428,12 @@ export async function loginApi(username: string, password: string, remember = fa
   return data.user;
 }
 
+/** Change password. Other sessions end; this one gets a fresh token. */
+export async function changePasswordApi(current_password: string, new_password: string): Promise<void> {
+  const data = await postJson<ApiAuthResponse>("/auth/change-password", { current_password, new_password });
+  setToken(data.access_token, Boolean(data.remember));
+}
+
 /** Renew an active session's token (the server revokes the old one). */
 export async function refreshSession(): Promise<boolean> {
   if (!_token) return false;
