@@ -73,7 +73,7 @@ def test_grade_band_rank_and_meets():
     assert Grade("CGPA 3.0+").meets(3.1)
     assert not Grade("CGPA 3.6+").meets(3.5)
     with pytest.raises(ValueError):
-        Grade("First Class")
+        Grade("Third Class")
 
 
 def test_unknown_stored_grade_means_no_requirement():

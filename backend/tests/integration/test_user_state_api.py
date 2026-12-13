@@ -27,9 +27,9 @@ def _user_id(client, email: str) -> str:
 # Mirrors backend/app/infrastructure/seed.py so apply tests can opt into the
 # new eligibility check (P0#2).
 PLACEMENT_REQS: dict[str, tuple[str, float, list[str]]] = {
-    "p1": ("Computer Science", 3.5, ["transcript", "student_id", "portfolio"]),
-    "p2": ("Computer Science", 3.5, ["transcript", "national_id", "recommendation"]),
-    "p3": ("Computer Science", 3.5, ["transcript", "portfolio"]),
+    "p1": ("Computer Science", 3.5, ["transcript", "student_id", "portfolio", "testimonial"]),
+    "p2": ("Computer Science", 3.5, ["transcript", "national_id", "recommendation", "testimonial"]),
+    "p3": ("Computer Science", 3.5, ["transcript", "portfolio", "cv"]),
 }
 
 

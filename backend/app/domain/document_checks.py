@@ -87,6 +87,8 @@ TYPE_LABEL = {
     "portfolio": "portfolio",
     "testimonial": "testimonial",
     "certificate": "course certificate",
+    "cv": "CV",
+    "writing_sample": "writing sample",
 }
 
 TYPE_SIGNALS: dict[str, tuple[str, ...]] = {
@@ -106,6 +108,11 @@ TYPE_SIGNALS: dict[str, tuple[str, ...]] = {
         "recommend", "recommendation", "to whom it may concern", "reference letter", "referee",
         "i have known", "supervisor", "yours faithfully", "yours sincerely", "without reservation",
     ),
+    "cv": (
+        "curriculum vitae", "resume", "work experience", "education", "skills", "references",
+        "objective", "profile", "employment history", "referees",
+    ),
+    "writing_sample": ("abstract", "introduction", "conclusion", "references", "essay", "article", "report"),
     "portfolio": ("portfolio", "case study", "behance", "dribbble", "github.com", "figma", "project", "prototype"),
     "certificate": (
         "certificate", "certify", "certifies", "awarded", "completion", "completed", "has successfully",

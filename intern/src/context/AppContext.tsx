@@ -8,6 +8,7 @@ import React, {
   useCallback,
   ReactNode,
 } from "react";
+import { courseMatches } from "../lib/requirements";
 import {
   Org,
   Placement,
@@ -117,6 +118,7 @@ const EMPTY_META: CatalogMeta = {
   orgTypes: [],
   locations: [],
   gradeRules: {},
+  docTypes: [],
   requiredSkills: {},
   skills: [],
 };
@@ -297,7 +299,7 @@ interface AppContextType {
   // Domain Actions
   applyTo: (id: string) => void;
   reviewStudent: (name: string) => void;
-  editRequirements: (id: string) => void;
+  editRequirements: (id: string, placement?: Placement, onSaved?: (p: Placement) => void) => void;
   newPlacement: () => void;
   uploadDoc: (name: string) => void;
   uploadResumeFile: (file: File) => Promise<void>;
@@ -466,7 +468,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const isEligible = useCallback(
     (p: Placement) => {
       return (
-        p.courses.includes(student.course) &&
+        courseMatches(student.course, p.courses) &&
         student.cgpa >= (meta.gradeRules[p.grade] || 0)
       );
     },
@@ -1433,8 +1435,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const editRequirements = useCallback(
-    (id: string) => {
-      const p = getPlacement(id);
+    (id: string, given?: Placement, onSaved?: (p: Placement) => void) => {
+      const p = given ?? getPlacement(id);
       if (!p) return;
 
       const handleSave = async (input: PlacementRequirementsInput) => {
@@ -1455,7 +1457,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setPlacements((prev) =>
             prev.map((x) => (x.id === id ? updated : x))
           );
-          toast(`Requirements updated · ${updated.title}`);
+          onSaved?.(updated);
+          toast(
+            updated.reviewStatus === "pending_review" && p.reviewStatus === "approved"
+              ? `Requirements saved · ${updated.title} is back in review until the placement office approves it`
+              : `Requirements updated · ${updated.title}`
+          );
           closeModal();
         } catch (err) {
           toast(err instanceof Error ? err.message : "Failed to update requirements");
@@ -1468,6 +1475,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           placement={p}
           availableCourses={meta.courses}
           gradeOptions={Object.keys(meta.gradeRules)}
+          docOptions={meta.docTypes}
           onSave={handleSave}
         />,
         null,

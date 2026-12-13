@@ -12,6 +12,8 @@ const REQUIRED_DOCUMENTS = [
   { type: "recommendation", label: "Recommendation letter", icon: "RL" },
   { type: "portfolio", label: "Portfolio", icon: "PF" },
   { type: "testimonial", label: "Testimonial", icon: "TS" },
+  { type: "cv", label: "CV", icon: "CV" },
+  { type: "writing_sample", label: "Writing sample", icon: "WS" },
 ];
 
 function statusClass(status: string): string {

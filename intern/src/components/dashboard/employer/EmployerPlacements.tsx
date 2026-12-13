@@ -211,7 +211,11 @@ function FormError({ message }: { message: string }) {
 }
 
 export function EmployerPlacements() {
-  const { subscription, isPremium, freeAllowance, employerLiveCount, session, toast } = useApp();
+  const { subscription, isPremium, freeAllowance, employerLiveCount, session, toast, meta } = useApp();
+  const gradeOptions = Object.keys(meta.gradeRules);
+  const docOptions = meta.docTypes.length
+    ? meta.docTypes
+    : ["Transcript", "Student ID", "National ID", "Recommendation letter", "Portfolio", "Testimonial", "CV", "Writing sample"];
   const [employerPlacements, setEmployerPlacements] = React.useState<Placement[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
@@ -229,6 +233,8 @@ export function EmployerPlacements() {
     slots: "1",
     about: "",
     requirements: "",
+    docs: [] as string[],
+    testimonial: false,
     closesAt: "",
     startsAt: "",
     opportunityType: "internship",
@@ -274,8 +280,8 @@ export function EmployerPlacements() {
         about: form.about,
         duties: [],
         requirements: form.requirements.split("\n").map((value) => value.trim()).filter(Boolean),
-        docs: [],
-        testimonial: false,
+        docs: form.docs,
+        testimonial: form.testimonial,
         published_at: new Date().toISOString().slice(0, 10),
         closes_at: form.closesAt,
         starts_at: form.startsAt,
@@ -305,7 +311,7 @@ export function EmployerPlacements() {
       setShowForm(false);
       setForm({
         title: "", courses: "", grade: "", loc: "", mode: "On-site",
-        duration: "", stipend: "", slots: "1", about: "", requirements: "",
+        duration: "", stipend: "", slots: "1", about: "", requirements: "", docs: [], testimonial: false,
         closesAt: "", startsAt: "",
         opportunityType: "internship",
         durationHours: "", budgetRange: "", milestones: "", remoteOk: false,
@@ -515,14 +521,49 @@ export function EmployerPlacements() {
                     placeholder="Computer Science, Design, Business"
                   />
                 </Field>
-                <Field label="Minimum Grade" hint="e.g., CGPA 3.0+">
-                  <Input
+                <Field label="Minimum Grade" hint="Checked against the student's CGPA when they apply">
+                  <Select
                     value={form.grade}
                     onChange={(e) => setForm({ ...form, grade: e.target.value })}
-                    placeholder="CGPA 3.0+"
-                  />
+                  >
+                    <option value="">No minimum</option>
+                    {gradeOptions.map((g) => (
+                      <option key={g} value={g}>
+                        {g} (CGPA {meta.gradeRules[g].toFixed(1)}+)
+                      </option>
+                    ))}
+                  </Select>
                 </Field>
               </FieldGroup>
+
+              <Field fullWidth label="Required Documents" hint="Students must upload these before they can apply">
+                <div className="checks">
+                  {docOptions.map((d) => (
+                    <label key={d}>
+                      <input
+                        type="checkbox"
+                        checked={form.docs.includes(d)}
+                        onChange={() =>
+                          setForm({
+                            ...form,
+                            docs: form.docs.includes(d) ? form.docs.filter((x) => x !== d) : [...form.docs, d],
+                          })
+                        }
+                      />
+                      {d}
+                    </label>
+                  ))}
+                </div>
+              </Field>
+              <Field label="Testimonial">
+                <Select
+                  value={form.testimonial ? "yes" : "no"}
+                  onChange={(e) => setForm({ ...form, testimonial: e.target.value === "yes" })}
+                >
+                  <option value="no">Not required</option>
+                  <option value="yes">Required</option>
+                </Select>
+              </Field>
             </SectionCard>
 
             {/* Dates & Capacity */}

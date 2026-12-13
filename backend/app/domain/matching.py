@@ -15,6 +15,7 @@ Every term the score is built from is returned so callers can explain "why".
 from dataclasses import dataclass, field
 
 from app.domain.entities import Placement
+from app.domain.requirements import course_matches
 from app.domain.values import GRADE_RANK, Grade
 
 
@@ -345,7 +346,7 @@ def match_placement(
     else:
         coverage = 0.0
 
-    course_fit = student_course in placement.courses
+    course_fit = course_matches(student_course, placement.courses)
     threshold = Grade.rank_of(placement.grade)
     grade_fit = student_cgpa >= threshold
 

@@ -1,40 +1,92 @@
 "use client";
 
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import type { Placement } from "../../../types";
 import { useApp } from "../../../context/AppContext";
+import { fetchAdminPlacements, isApiEnabled, updatePlacementRequirementsApi } from "../../../lib/api";
 
+// Courses are left alone: a generic course list would block every student.
 const TEMPLATE = {
-  courses: ["Relevant degree", "Coursework in the role's domain"],
   grade: "Second Class Upper",
   docs: ["Transcript", "CV", "Recommendation letter"],
   testimonial: false,
 };
 
 export function AdminRequirements() {
-  const { placements, getOrg, setPlacements, editRequirements, toast } = useApp();
+  const { placements, getOrg, setPlacements, editRequirements, toast, openModal, closeModal } = useApp();
+  const [applying, setApplying] = useState(false);
+  const [rows, setRows] = useState<Placement[] | null>(null);
 
-  const list = placements.filter((p) => p.reviewStatus === "approved");
+  // The public catalogue holds approved listings only; the admin list also
+  // has those waiting for review, so the bar can be set before approval.
+  useEffect(() => {
+    if (!isApiEnabled) return;
+    let cancelled = false;
+    (async () => {
+      const all: Placement[] = [];
+      for (let page = 1; page <= 20; page++) {
+        const res = await fetchAdminPlacements({ page, pageSize: 100 });
+        all.push(...res.items);
+        if (all.length >= res.total || res.items.length === 0) break;
+      }
+      if (!cancelled) setRows(all);
+    })().catch(() => {
+      if (!cancelled) setRows(null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const list = (rows ?? placements).filter(
+    (p) => p.reviewStatus === "approved" || p.reviewStatus === "pending_review"
+  );
+  const replaceRow = useCallback((updated: Placement) => {
+    setRows((prev) => (prev ? prev.map((x) => (x.id === updated.id ? updated : x)) : prev));
+  }, []);
+
+  const runTemplate = useCallback(async () => {
+    setApplying(true);
+    let saved = 0;
+    const failed: string[] = [];
+    for (const p of list) {
+      try {
+        const updated = isApiEnabled
+          ? await updatePlacementRequirementsApi(p.id, TEMPLATE)
+          : { ...p, ...TEMPLATE };
+        setPlacements((prev) => prev.map((x) => (x.id === p.id ? updated : x)));
+        replaceRow(updated);
+        saved += 1;
+      } catch {
+        failed.push(p.title);
+      }
+    }
+    setApplying(false);
+    closeModal();
+    toast(
+      failed.length
+        ? `Template saved on ${saved} placements · failed: ${failed.join(", ")}`
+        : `Requirement template saved on ${saved} placements`
+    );
+  }, [list, setPlacements, replaceRow, toast, closeModal]);
 
   const applyTemplate = useCallback(() => {
     if (!list.length) {
       toast("No placements to apply a template to");
       return;
     }
-    setPlacements((prev) =>
-      prev.map((p) =>
-        list.some((x) => x.id === p.id)
-          ? {
-              ...p,
-              courses: TEMPLATE.courses,
-              grade: TEMPLATE.grade,
-              docs: TEMPLATE.docs,
-              testimonial: TEMPLATE.testimonial,
-            }
-          : p
-      )
+    openModal(
+      "Apply requirement template",
+      <p>
+        Sets minimum grade <b>{TEMPLATE.grade}</b>, documents{" "}
+        <b>{TEMPLATE.docs.join(", ")}</b> and no testimonial on all {list.length} listed
+        placements. Courses are not changed. Students who already applied and no longer
+        qualify are flagged for the employer.
+      </p>,
+      "Apply to all",
+      runTemplate
     );
-    toast(`Requirement template applied to ${list.length} placements`);
-  }, [list, setPlacements, toast]);
+  }, [list, openModal, runTemplate, toast]);
 
   return (
     <>
@@ -46,16 +98,16 @@ export function AdminRequirements() {
             per placement
           </p>
           <span className="lbl" style={{ display: "block", marginTop: "8px" }}>
-            {list.length} placement{list.length === 1 ? "" : "s"} listed
+            {list.length} placement{list.length === 1 ? "" : "s"} listed · approved and in review
           </span>
         </div>
         <button
           type="button"
           className="btn btn-sm"
           onClick={applyTemplate}
-          disabled={!list.length}
+          disabled={!list.length || applying}
         >
-          Apply a template
+          {applying ? "Applying…" : "Apply a template"}
         </button>
       </div>
 
@@ -63,28 +115,31 @@ export function AdminRequirements() {
         <div className="panel">
           <div className="pb">
             <p className="muted">
-              No approved placements yet. Publish placements first, then set
-              their requirements here.
+              No placements yet. Once an employer submits one it appears here,
+              so you can set its requirements before approving it.
             </p>
           </div>
         </div>
       ) : (
         <div className="reqgrid">
           {list.map((p) => {
-            const o = getOrg(p.orgId);
+            const o = getOrg(p.orgId) ?? p.org;
             return (
               <div key={p.id} className="reqcard">
                 <div className="rh">
                   <div>
                     <span className="lbl">
-                      {o?.type} · {p.deadline}
+                      {[o?.type, p.deadline].filter(Boolean).join(" · ")}
                     </span>
                     <h3 style={{ marginTop: "6px" }}>{p.title}</h3>
                     <div className="org">{o?.name}</div>
                   </div>
-                  <span className={`tg${p.testimonial ? " gold" : ""}`}>
-                    {p.testimonial ? "Testimonial" : "No testimonial"}
-                  </span>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    {p.reviewStatus === "pending_review" && <span className="tg gold">In review</span>}
+                    <span className={`tg${p.testimonial ? " gold" : ""}`}>
+                      {p.testimonial ? "Testimonial" : "No testimonial"}
+                    </span>
+                  </div>
                 </div>
 
                 <div style={{ marginTop: "10px" }}>
@@ -144,7 +199,7 @@ export function AdminRequirements() {
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={() => editRequirements(p.id)}
+                    onClick={() => editRequirements(p.id, p, replaceRow)}
                   >
                     Edit
                   </button>

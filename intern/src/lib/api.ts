@@ -245,6 +245,7 @@ function mapPlacement(p: ApiPlacement): Placement {
   return {
     id: p.id,
     title: p.title,
+    org: p.org ? mapOrg(p.org) : undefined,
     orgId: p.org_id,
     courses: p.courses,
     grade: p.grade,
@@ -935,6 +936,7 @@ export interface CatalogMeta {
   orgTypes: string[];
   locations: string[];
   gradeRules: Record<string, number>;
+  docTypes: string[];
   requiredSkills: Record<string, string[]>;
   skills: CatalogSkill[];
 }
@@ -948,6 +950,7 @@ export async function fetchCatalogMeta(): Promise<CatalogMeta> {
     org_types: string[];
     locations: string[];
     grade_rules: Record<string, number>;
+    document_types?: string[];
     required_skills: Record<string, string[]>;
     skills: CatalogSkill[];
   }>("/placements/meta");
@@ -956,6 +959,7 @@ export async function fetchCatalogMeta(): Promise<CatalogMeta> {
     orgTypes: d.org_types,
     locations: d.locations,
     gradeRules: d.grade_rules,
+    docTypes: d.document_types ?? [],
     requiredSkills: d.required_skills,
     skills: d.skills,
   };
@@ -2340,6 +2344,8 @@ export interface ApplicantMatchScore {
 export interface ApplicantDetail {
   application_id: string;
   application_type: "internship" | "job";
+  /** Set when the placement's requirements changed and this applicant no longer meets them. */
+  requirements_flag?: string;
   /** The applicant uploaded a CV file the employer can download. */
   has_resume?: boolean;
   status: string;

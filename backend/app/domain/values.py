@@ -15,11 +15,13 @@ _ACADEMIC_SUFFIXES = (".ac.ug", ".edu", ".ac.ke", ".ac.tz")
 
 # Grade label -> minimum CGPA it implies (single source of truth).
 GRADE_RANK: dict[str, float] = {
+    "First Class": 4.4,
     "CGPA 3.6+": 3.6,
     "CGPA 3.4+": 3.4,
-    "CGPA 3.0+": 3.0,
     "Second Class Upper": 3.3,
+    "CGPA 3.0+": 3.0,
     "Second Class Lower": 2.7,
+    "CGPA 2.5+": 2.5,
 }
 
 
@@ -116,8 +118,10 @@ class Grade:
 
     @classmethod
     def rank_of(cls, label: str) -> float:
-        """Lenient lookup for stored data: unknown/blank means no requirement."""
-        return GRADE_RANK.get(label, 0.0)
+        """Threshold for stored data (case/format tolerant); blank means none."""
+        from app.domain.requirements import grade_threshold
+
+        return grade_threshold(label)
 
     def meets(self, cgpa: float) -> bool:
         return cgpa >= self.rank

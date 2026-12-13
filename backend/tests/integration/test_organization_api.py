@@ -51,7 +51,7 @@ def test_employer_can_submit_internship_for_review(client, session):
     payload = {
         "title": "Cybersecurity Internship",
         "courses": ["Computer Science", "Information Technology"],
-        "grade": "CGPA 3.2+",
+        "grade": "CGPA 3.4+",
         "loc": "Kampala",
         "mode": "Hybrid",
         "duration": "4 months",

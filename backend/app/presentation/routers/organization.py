@@ -6,6 +6,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session
 import csv
+from app.domain.requirements import (
+    RequirementError,
+    clean_courses,
+    clean_docs,
+    clean_grade,
+    clean_requirements,
+)
 from app.core.csv_safe import safe_csv_writer
 import io
 
@@ -107,7 +114,14 @@ def create_organization_internship(
     org_id = _require_employer(current_user)
     _validate_dates(payload)
     _require_active_org(session, org_id)
-    if not payload.title.strip() or not payload.courses:
+    try:
+        courses = clean_courses(payload.courses)
+        grade = clean_grade(payload.grade)
+        docs = clean_docs(payload.docs)
+        requirements = clean_requirements(payload.requirements)
+    except RequirementError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if not payload.title.strip() or not courses:
         raise HTTPException(status_code=422, detail="Title and at least one eligible course are required")
 
     # Check placement limit based on subscription
@@ -130,8 +144,8 @@ def create_organization_internship(
         id=f"p-{uuid4().hex[:12]}",
         title=payload.title.strip(),
         org_id=org_id,
-        courses=list(dict.fromkeys(course.strip() for course in payload.courses if course.strip())),
-        grade=payload.grade.strip(),
+        courses=courses,
+        grade=grade,
         loc=payload.loc.strip(),
         mode=payload.mode.strip(),
         duration=payload.duration.strip(),
@@ -140,7 +154,7 @@ def create_organization_internship(
         slots=max(1, payload.slots),
         status="Open",
         applicants=0,
-        docs=list(payload.docs),
+        docs=docs,
         testimonial=payload.testimonial,
         about=payload.about.strip(),
         duties=list(payload.duties),
@@ -148,7 +162,7 @@ def create_organization_internship(
         published_at=payload.published_at or date.today().isoformat(),
         closes_at=payload.closes_at,
         starts_at=payload.starts_at,
-        requirements=list(payload.requirements),
+        requirements=requirements,
         opportunity_type=payload.opportunity_type,
         duration_hours=payload.duration_hours,
         budget_range=payload.budget_range,
@@ -237,6 +251,10 @@ def create_organization_job(
                 "plan": billing_service.get_subscription(org_id).plan,
             },
         )
+    try:
+        job_requirements = clean_requirements(payload.requirements)
+    except RequirementError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     row = JobORM(
         id=f"j-{uuid4().hex[:12]}",
         title=payload.title.strip(),
@@ -247,7 +265,7 @@ def create_organization_job(
         salary=payload.salary.strip(),
         closes_at=payload.closes_at,
         summary=payload.summary.strip(),
-        requirements=list(dict.fromkeys(value.strip() for value in payload.requirements if value.strip())),
+        requirements=job_requirements,
         status="Open",
         review_status="pending_review",
         published_at=date.today().isoformat(),
@@ -859,7 +877,22 @@ def get_applicant_detail(
     
     from app.infrastructure.orm import ResumeORM
     has_resume = session.query(ResumeORM).filter_by(user_id=app.user_id).first() is not None
+    requirements_flag = ""
+    if application_type == "internship" and (app.requirements_flag or ""):
+        # Re-check live: the student may have fixed it (uploaded the document,
+        # updated the profile) since the requirements changed.
+        from app.presentation.deps import get_application_service, get_billing_service
+        from app.infrastructure.repositories.placements import SqlAlchemyPlacementRepository
+
+        live = SqlAlchemyPlacementRepository(session).get(app.placement_id)
+        checker = get_application_service(session=session, billing=get_billing_service(session))
+        requirements_flag = checker.eligibility_problems(app.user_id, live) if live else ""
+        if requirements_flag != app.requirements_flag:
+            app.requirements_flag = requirements_flag
+            session.commit()
+
     return ApplicantDetailRead(
+        requirements_flag=requirements_flag,
         application_id=app.id,
         application_type=application_type,
         has_resume=has_resume,

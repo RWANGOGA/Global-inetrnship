@@ -714,6 +714,10 @@ select.input{padding-right:32px}
 .checks{display:flex;gap:6px;flex-wrap:wrap}
 .checks label{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--rule-2);border-radius:var(--r-pill);font-size:11px;background:var(--white);cursor:pointer}
 .checks input{accent-color:var(--blue)}
+/* Inside a .field the generic input/label rules would stretch the checkbox
+   into a text box and turn the option text into a mono caption. */
+.field .checks label{font-family:inherit;font-size:12px;letter-spacing:0;text-transform:none;color:var(--ink-2);white-space:nowrap}
+.field .checks input[type=checkbox]{width:14px;height:14px;padding:0;border:0;flex:none}
 
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,12px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:var(--r-pill);font-family:var(--mono);font-size:10px;letter-spacing:.06em;opacity:0;pointer-events:none;transition:.22s;z-index:130;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}

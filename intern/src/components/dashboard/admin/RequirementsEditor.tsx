@@ -8,22 +8,39 @@ interface Props {
   placement: Placement;
   availableCourses: string[];
   gradeOptions: string[];
+  docOptions?: string[];
   onSave: (input: PlacementRequirementsInput) => void;
 }
 
-const DOC_OPTIONS = [
+// Used only until GET /placements/meta answers; the server list is the rule.
+const FALLBACK_DOCS = [
   "Transcript",
   "Student ID",
   "National ID",
   "Recommendation letter",
   "Portfolio",
+  "Testimonial",
   "CV",
   "Writing sample",
-  "Testimonial",
 ];
 
-export function RequirementsEditor({ placement, availableCourses, gradeOptions, onSave }: Props) {
+export function RequirementsEditor({ placement, availableCourses, gradeOptions, docOptions, onSave }: Props) {
+  const DOC_OPTIONS = docOptions && docOptions.length ? docOptions : FALLBACK_DOCS;
   const [courses, setCourses] = useState<Set<string>>(new Set(placement.courses));
+  const [extraCourses, setExtraCourses] = useState<string[]>([]);
+  const [newCourse, setNewCourse] = useState("");
+  const courseOptions = Array.from(
+    new Set([...availableCourses, ...placement.courses, ...extraCourses])
+  ).sort((a, b) => a.localeCompare(b));
+  const addCourse = () => {
+    const value = newCourse.replace(/\s+/g, " ").trim();
+    if (!value) return;
+    const existing = courseOptions.find((c) => c.toLowerCase() === value.toLowerCase());
+    const name = existing ?? value;
+    if (!existing) setExtraCourses((prev) => [...prev, name]);
+    setCourses((prev) => new Set(prev).add(name));
+    setNewCourse("");
+  };
   const [grade, setGrade] = useState(placement.grade);
   const [testimonial, setTestimonial] = useState(placement.testimonial);
   const [docs, setDocs] = useState<Set<string>>(new Set(placement.docs));
@@ -59,7 +76,7 @@ export function RequirementsEditor({ placement, availableCourses, gradeOptions, 
       <div className="field">
         <label>Eligible courses</label>
         <div className="checks">
-          {availableCourses.map((c) => (
+          {courseOptions.map((c) => (
             <label key={c}>
               <input
                 type="checkbox"
@@ -70,11 +87,27 @@ export function RequirementsEditor({ placement, availableCourses, gradeOptions, 
             </label>
           ))}
         </div>
-        {availableCourses.length === 0 && (
-          <p style={{ fontSize: "11px", color: "var(--muted)", marginTop: "6px" }}>
-            No courses defined in the catalogue yet.
-          </p>
-        )}
+        <div style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+          <input
+            id="reqNewCourse"
+            value={newCourse}
+            maxLength={80}
+            placeholder="Add a course, e.g. Software Engineering"
+            onChange={(e) => setNewCourse(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addCourse();
+              }
+            }}
+          />
+          <button type="button" className="btn btn-sm" onClick={addCourse}>
+            Add
+          </button>
+        </div>
+        <p style={{ fontSize: "11px", color: "var(--muted)", marginTop: "6px" }}>
+          Leave all unticked to accept every course. &quot;BSc&quot;, capitals and &quot;&amp;&quot; are ignored when matching.
+        </p>
       </div>
 
       <div className="row2">
@@ -85,6 +118,7 @@ export function RequirementsEditor({ placement, availableCourses, gradeOptions, 
             value={grade}
             onChange={(e) => setGrade(e.target.value)}
           >
+            <option value="">No minimum</option>
             {gradeOptions.map((g) => (
               <option key={g} value={g}>
                 {g}

@@ -358,6 +358,7 @@ class SqlAlchemyApplicationRepository(AutocommitMixin, ApplicationRepository):
             reference_2_relationship=row.reference_2_relationship or "",
             document_ids=row.document_ids or [],
             shortlisted=row.shortlisted,
+            requirements_flag=getattr(row, "requirements_flag", "") or "",
         )
 
     def add(self, application: Application) -> Application:

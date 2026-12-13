@@ -37,6 +37,8 @@ const TYPE_LABEL: Record<string, string> = {
   recommendation: "Recommendation letter",
   portfolio: "Portfolio",
   testimonial: "Testimonial",
+  cv: "CV",
+  writing_sample: "Writing sample",
 };
 const REC: Record<DocRecommendation, { label: string; tone: string; note: string }> = {
   likely_valid: { label: "Likely valid", tone: "green", note: "ok" },
