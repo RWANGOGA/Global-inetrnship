@@ -36,25 +36,113 @@ export const isApiEnabled = API_BASE.length > 0;
 
 // ---- Session token store ---------------------------------------------------
 
-// The Bearer token lives in localStorage so a reload restores the session
-// without hitting /auth/login again; /auth/me validates it on boot.
+// Where the session lives decides when it ends:
+//  * Normal sign-in: sessionStorage. The browser forgets it when the tab (or
+//    browser) closes. Other open tabs of the same site get it handed over
+//    through a BroadcastChannel, so opening a link in a new tab still works.
+//  * "Keep me signed in on this device": localStorage (opt-in, 7 days max).
+// It used to always be localStorage, so closing the tab left the account
+// signed in for a week.
 const TOKEN_KEY = "intern:token";
+const CHANNEL = "bw-auth";
 
-let _token: string | null =
-  typeof window !== "undefined" ? window.localStorage.getItem(TOKEN_KEY) : null;
+type Msg = { type: "request" } | { type: "token"; token: string } | { type: "logout" };
+
+function readStored(): { token: string | null; remember: boolean } {
+  if (typeof window === "undefined") return { token: null, remember: false };
+  try {
+    const kept = window.localStorage.getItem(TOKEN_KEY);
+    if (kept) return { token: kept, remember: true };
+    return { token: window.sessionStorage.getItem(TOKEN_KEY), remember: false };
+  } catch {
+    return { token: null, remember: false };
+  }
+}
+
+let { token: _token, remember: _remember } = readStored();
+const _listeners = new Set<(token: string | null) => void>();
+let _channel: BroadcastChannel | null = null;
+
+function channel(): BroadcastChannel | null {
+  if (_channel || typeof window === "undefined" || typeof BroadcastChannel === "undefined") return _channel;
+  _channel = new BroadcastChannel(CHANNEL);
+  _channel.onmessage = (event: MessageEvent<Msg>) => {
+    const msg = event.data;
+    if (msg?.type === "request" && _token && !_remember) {
+      _channel?.postMessage({ type: "token", token: _token } satisfies Msg);
+    } else if (msg?.type === "token" && !_token && msg.token) {
+      _token = msg.token;
+      try { window.sessionStorage.setItem(TOKEN_KEY, msg.token); } catch { /* ignore */ }
+      _listeners.forEach((fn) => fn(_token));
+    } else if (msg?.type === "logout" && _token) {
+      // Signed out in another tab: sign out here too.
+      clearStored();
+      _token = null;
+      _listeners.forEach((fn) => fn(null));
+    }
+  };
+  return _channel;
+}
+if (typeof window !== "undefined") channel();
+
+function clearStored() {
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+    window.sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 export function getToken(): string | null {
   return _token;
 }
 
-export function setToken(token: string | null): void {
+/** Whether this is a "keep me signed in" session. */
+export function isRememberedSession(): boolean {
+  return Boolean(_token) && _remember;
+}
+
+/** Called when another tab hands over or signs out the session. */
+export function onTokenChange(fn: (token: string | null) => void): () => void {
+  _listeners.add(fn);
+  return () => {
+    _listeners.delete(fn);
+  };
+}
+
+/**
+ * A new tab has no token of its own: ask the other open tabs for theirs.
+ * Resolves with the token, or null when no tab answers (session over).
+ */
+export function requestSharedToken(timeoutMs = 400): Promise<string | null> {
+  if (_token || !channel()) return Promise.resolve(_token);
+  return new Promise((resolve) => {
+    const done = (token: string | null) => {
+      clearTimeout(timer);
+      off();
+      resolve(token);
+    };
+    const off = onTokenChange((token) => done(token));
+    const timer = setTimeout(() => done(_token), timeoutMs);
+    channel()?.postMessage({ type: "request" } satisfies Msg);
+  });
+}
+
+export function setToken(token: string | null, remember?: boolean): void {
+  const wasSignedIn = Boolean(_token);
   _token = token;
+  if (remember !== undefined) _remember = remember;
   if (typeof window === "undefined") return;
+  clearStored();
   try {
-    if (token) window.localStorage.setItem(TOKEN_KEY, token);
-    else window.localStorage.removeItem(TOKEN_KEY);
+    if (token) (_remember ? window.localStorage : window.sessionStorage).setItem(TOKEN_KEY, token);
   } catch {
-    /* private mode — session simply won't persist across reloads */
+    /* private mode — the session lasts until reload */
+  }
+  if (!token) {
+    _remember = false;
+    if (wasSignedIn) channel()?.postMessage({ type: "logout" } satisfies Msg);
   }
 }
 
@@ -2328,14 +2416,44 @@ interface ApiAuthResponse {
   access_token: string;
   token_type: string;
   user: ApiUser;
+  remember?: boolean;
+  expires_in?: number;
 }
 
 // POST /auth/login -> stores the Bearer token and returns the safe user view.
 // Throws ApiError(401, "Incorrect email or password") on bad credentials.
-export async function loginApi(username: string, password: string): Promise<ApiUser> {
-  const data = await postJson<ApiAuthResponse>("/auth/login", { username, password });
-  setToken(data.access_token);
+export async function loginApi(username: string, password: string, remember = false): Promise<ApiUser> {
+  const data = await postJson<ApiAuthResponse>("/auth/login", { username, password, remember });
+  setToken(data.access_token, Boolean(data.remember));
   return data.user;
+}
+
+/** Renew an active session's token (the server revokes the old one). */
+export async function refreshSession(): Promise<boolean> {
+  if (!_token) return false;
+  try {
+    const data = await postJson<ApiAuthResponse>("/auth/refresh", {});
+    setToken(data.access_token, Boolean(data.remember));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Sign out on the server (the token stops working everywhere), then locally. */
+export async function logoutApi(everywhere = false): Promise<void> {
+  if (_token) {
+    try {
+      await fetch(`${API_BASE}/auth/${everywhere ? "logout-all" : "logout"}`, {
+        method: "POST",
+        headers: authHeader(),
+        keepalive: true,
+      });
+    } catch {
+      /* offline: the token still expires on its own */
+    }
+  }
+  setToken(null);
 }
 
 // POST /auth/register -> creates the account and signs straight in.
@@ -2365,13 +2483,15 @@ export async function registerApi(
     org_loc: orgDetails?.orgLoc || "",
     org_about: orgDetails?.orgAbout || "",
   });
-  setToken(data.access_token);
+  // A new account starts as a normal session that ends with the tab.
+  setToken(data.access_token, false);
   return data.user;
 }
 
 // GET /auth/me -> the current account for a stored token, or null when there is
 // no token. Clears a token the server rejects so a stale session can't linger.
 export async function fetchMe(): Promise<ApiUser | null> {
+  if (!_token) await requestSharedToken();
   if (!_token) return null;
   try {
     return await getJson<ApiUser>("/auth/me");

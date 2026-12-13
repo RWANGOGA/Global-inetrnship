@@ -288,6 +288,7 @@ def get_auth_service(session: Session = Depends(get_session)) -> AuthService:
 def get_optional_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     service: AuthService = Depends(get_auth_service),
+    session: Session = Depends(get_session),
 ) -> User | None:
     """Resolve a bearer token when present, without requiring public callers to sign in."""
     if credentials is None:
@@ -298,6 +299,9 @@ def get_optional_current_user(
         payload = decode_access_token(credentials.credentials)
     except jwt.InvalidTokenError as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired token") from exc
+    from app.application.sessions import is_revoked
+    if is_revoked(session, payload):
+        raise HTTPException(status_code=401, detail="This session has been signed out")
     try:
         user = service.get(payload["sub"])
     except UserNotFound as exc:

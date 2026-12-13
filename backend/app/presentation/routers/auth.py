@@ -10,7 +10,10 @@ from sqlalchemy.orm import Session
 from app.application.auth import AuthService
 from app.application.chat import ChatService
 from app.core.errors import AccountSuspended, EmailAlreadyExists, InvalidCredentials
-from app.core.security import create_access_token
+from app.core.security import create_access_token, decode_access_token
+from fastapi.security import HTTPAuthorizationCredentials
+from app.presentation.deps import bearer_scheme
+from app.application.sessions import revoke, revoke_all
 from app.domain.entities import User
 from app.presentation.deps import get_auth_service, get_chat_service, get_current_user, get_session
 from app.presentation.schemas import (
@@ -24,11 +27,24 @@ from app.infrastructure.orm import UserORM
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _auth_response(user: User) -> AuthResponse:
+def _auth_response(user: User, remember: bool = False) -> AuthResponse:
+    token = create_access_token(user.id, user.role, remember=remember)
+    claims = decode_access_token(token)
     return AuthResponse(
-        access_token=create_access_token(user.id, user.role),
+        access_token=token,
         user=UserRead.model_validate(user),
+        remember=bool(claims.get("rmb")),
+        expires_in=int(claims["exp"]) - int(claims["iat"]),
     )
+
+
+def _bearer_payload(credentials: HTTPAuthorizationCredentials | None) -> dict:
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    try:
+        return decode_access_token(credentials.credentials)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Invalid or expired token") from exc
 
 
 @router.post("/register", response_model=AuthResponse, status_code=201)
@@ -61,7 +77,7 @@ def register(
     except Exception:
         pass
 
-    return _auth_response(user)
+    return _auth_response(user, payload.remember)
 
 
 @router.post("/login", response_model=AuthResponse)
@@ -74,7 +90,51 @@ def login(
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     except AccountSuspended as exc:
         raise HTTPException(status_code=403, detail=str(exc))
-    return _auth_response(user)
+    return _auth_response(user, payload.remember)
+
+
+@router.post("/refresh", response_model=AuthResponse)
+def refresh(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> AuthResponse:
+    """Swap an active session's token for a fresh one (the old one is revoked).
+
+    The browser calls this while the person is active, so an 8-hour session
+    does not end in the middle of work, but an idle or stolen-and-unused token
+    still expires.
+    """
+    payload = _bearer_payload(credentials)
+    fresh = _auth_response(current_user, bool(payload.get("rmb")))
+    revoke(session, payload)
+    return fresh
+
+
+@router.post("/logout", status_code=204)
+def logout(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    session: Session = Depends(get_session),
+) -> None:
+    """Sign this session out on the server, so the token stops working everywhere."""
+    if credentials is None:
+        return None
+    try:
+        payload = decode_access_token(credentials.credentials)
+    except Exception:
+        return None  # already expired or invalid: nothing to revoke
+    revoke(session, payload)
+    return None
+
+
+@router.post("/logout-all", status_code=204)
+def logout_all(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    """Sign out every session of this account, on every device (including this one)."""
+    revoke_all(session, current_user.id)
+    return None
 
 
 @router.get("/me", response_model=UserRead)

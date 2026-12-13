@@ -5,7 +5,7 @@ fields (courses, docs, duties) are stored as JSON so the schema stays portable
 across Postgres and SQLite without association tables — keeping the project
 minimal for now.
 """
-from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, DateTime, DECIMAL, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, Integer, String, Text, DateTime, DECIMAL, UniqueConstraint
 from sqlalchemy import LargeBinary
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
@@ -813,3 +813,22 @@ class PartnerORM(Base):
     created_at: Mapped[str] = mapped_column(String, nullable=False)
     updated_at: Mapped[str | None] = mapped_column(String, nullable=True)
     removed_at: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class RevokedTokenORM(Base):
+    """A signed-out session. Its token is refused until it would have expired."""
+
+    __tablename__ = "revoked_tokens"
+
+    jti: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    expires_at: Mapped[int] = mapped_column(Integer, nullable=False)  # unix seconds
+
+
+class SessionCutoffORM(Base):
+    """'Sign out everywhere': tokens issued before ``not_before`` are refused."""
+
+    __tablename__ = "session_cutoffs"
+
+    user_id: Mapped[str] = mapped_column(String, primary_key=True)
+    not_before: Mapped[int] = mapped_column(BigInteger, nullable=False)  # unix milliseconds

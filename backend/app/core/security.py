@@ -42,14 +42,25 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(dk.hex(), hash_hex)
 
 
-def create_access_token(subject: str, role: str) -> str:
+def create_access_token(subject: str, role: str, remember: bool = False) -> str:
+    """Signed session token.
+
+    Every token has an id (``jti``) so one session can be signed out on the
+    server, and records whether it is a "keep me signed in" session (``rmb``).
+    """
     settings = get_settings()
     now = datetime.now(timezone.utc)
+    minutes = settings.remember_token_ttl_minutes if remember else settings.access_token_ttl_minutes
+    if role == "admin":
+        minutes = min(minutes, settings.admin_max_ttl_minutes)
     payload = {
         "sub": subject,
         "role": role,
         "iat": int(now.timestamp()),
-        "exp": now + timedelta(minutes=settings.access_token_ttl_minutes),
+        "iatm": int(now.timestamp() * 1000),  # ms, for "sign out everywhere"
+        "exp": now + timedelta(minutes=minutes),
+        "jti": secrets.token_hex(16),
+        "rmb": bool(remember) and role != "admin",
     }
     return jwt.encode(payload, settings.effective_secret_key, algorithm="HS256")
 
