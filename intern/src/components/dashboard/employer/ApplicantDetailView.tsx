@@ -10,6 +10,7 @@ import type { ApplicationTimelineDto } from "../../../types";
 import { Icon, IconName } from "../../icons/Icons";
 import { sendDirectMessage } from "../../../lib/chat";
 import { ApplicantEvaluation } from "./ApplicantEvaluation";
+import { FLOW, MOVE_LABEL, STAGE_LABEL, STAGE_TAG, employerMoves, initials, shortDate } from "./stages";
 
 function StatusBadge({ status }: { status: string }) {
   const colors: Record<string, { label: string; className: string }> = {
@@ -139,81 +140,137 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
   const oppTitle = isInternship ? d.placement_title : d.job_title;
   const oppType = isInternship ? (d.placement_opportunity_type || "internship") : "job";
 
+  const stage = timeline?.stage || d.stage || "applied";
+  const moves = employerMoves(timeline?.allowed_transitions || []);
+  const forward = moves.filter((s) => s !== "rejected");
+  const stopped = stage === "rejected" || stage === "withdrawn";
+  const flowAt = FLOW.indexOf(stage as (typeof FLOW)[number]);
+  const lastFlow = stopped
+    ? Math.max(0, ...(timeline?.events || []).map((ev) => FLOW.indexOf((ev.from_stage || "") as (typeof FLOW)[number])))
+    : flowAt;
+  const name = d.student_name || "Applicant";
+  const fit = d.match_score ? d.match_score.score : null;
+
+  async function moveTo(st: string) {
+    setTimelineBusy(true);
+    try {
+      const tl = await transitionApplication(d.application_id, st, "");
+      setTimeline(tl);
+      toast(`${name} → ${STAGE_LABEL[st] || st}`);
+    } catch (e: any) {
+      toast(e?.message || "Could not update stage");
+    } finally {
+      setTimelineBusy(false);
+    }
+  }
+
+  async function message() {
+    const msg = window.prompt(`Message to ${name}:`, `Hi ${d.student_name || "there"}, `);
+    if (!msg) return;
+    try {
+      await sendDirectMessage(d.student_id, msg);
+      toast("Message sent");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not send message");
+    }
+  }
+
+  const TABS: { id: typeof activeTab; label: string; icon: IconName }[] = [
+    { id: "overview", label: "Overview", icon: "user" },
+    { id: "interviews", label: "Interviews", icon: "mic" },
+    { id: "evaluation", label: "Evaluation & offer", icon: "shield-check" },
+    { id: "match", label: "Skills match", icon: "check" },
+    { id: "documents", label: `Documents (${d.documents.length})`, icon: "doc" },
+    { id: "references", label: "References", icon: "user-check" },
+  ];
+
   return (
     <div className="applicant-detail-modal">
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "24px", paddingBottom: "16px", borderBottom: "2px solid var(--rule)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-          <button type="button" className="btn btn-ghost" onClick={onClose} style={{ padding: "8px" }}>
-            <Icon name="chevron-left" size={20} />
-          </button>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px" }}>
-              <h2 className="page-title" style={{ fontWeight: 800, fontSize: "22px", margin: 0 }}>
-                {d.student_name || `Candidate ${d.student_id.slice(0, 8)}…`}
-              </h2>
-              <StatusBadge status={d.status} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", color: "var(--ink-2)", fontSize: "var(--fs-md)" }}>
-              <span>{d.student_email}</span>
-              <span>·</span>
-              <span>{d.student_course}</span>
-              <span>·</span>
-              <span>Year {d.student_year}</span>
-              <span>·</span>
-              <span>{d.student_university}</span>
-              <span>·</span>
-              <span>CGPA: {d.student_cgpa.toFixed(2)}</span>
+      {/* Header card: who, where they are in the pipeline, and what to do next. */}
+      <div className="panel">
+        <div className="ap-head">
+          <div className="ap-who" style={{ gap: 14 }}>
+            <span className="ap-av lg">{initials(name)}</span>
+            <div style={{ minWidth: 0 }}>
+              <h2>{name}</h2>
+              <p>
+                {(oppType || "opportunity").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())} · {oppTitle} · applied {shortDate(d.created_at)}
+              </p>
             </div>
           </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <span className={STAGE_TAG[stage] || "tg"}>{STAGE_LABEL[stage] || stage}</span>
+            {d.shortlisted && <span className="tg blue"><Icon name="check" size={10} /> On shortlist</span>}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={message}>
+              <Icon name="chat" size={13} /> Message
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => setActiveTab("interviews")}>
+              <Icon name="mic" size={13} /> Interview
+            </button>
+          </div>
         </div>
-        <div style={{ display: "flex", gap: "8px" }}>
-          <button
-            type="button"
-            className="btn btn-blue"
-            onClick={async () => {
-              const msg = window.prompt("Message to candidate:", `Hi ${d.student_name || "there"}, `);
-              if (!msg) return;
-              try {
-                await sendDirectMessage(d.student_id, msg);
-                toast("Message sent");
-              } catch (e) {
-                toast(e instanceof Error ? e.message : "Could not send message");
-              }
-            }}
-          >
-            <Icon name="send" size={14} /> Message
-          </button>
-          <button type="button" className="btn" onClick={() => setActiveTab("interviews")}>
-            <Icon name="mic" size={14} /> Interview
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            <Icon name="x" size={14} /> Close
-          </button>
+
+        <div className="ap-facts">
+          <div><span className="lbl">Course</span><b>{d.student_course || "—"}</b></div>
+          <div><span className="lbl">Year</span><b>{d.student_year || "—"}</b></div>
+          <div><span className="lbl">CGPA</span><b>{d.student_cgpa ? d.student_cgpa.toFixed(2) : "—"}</b></div>
+          <div><span className="lbl">University</span><b>{d.student_university || "—"}</b></div>
+          <div><span className="lbl">Fit</span><b>{fit !== null ? `${fit}%` : "—"}</b></div>
+          <div><span className="lbl">Email</span><b style={{ fontSize: 12.5, fontWeight: 600 }}>{d.student_email || "—"}</b></div>
         </div>
+
+        <div className="ap-steps" aria-label="Pipeline">
+          {FLOW.map((s, i) => {
+            const cls = !stopped && i === flowAt ? "now" : i < (stopped ? lastFlow + 1 : flowAt) ? "done" : "";
+            return (
+              <div key={s} className={`ap-step ${cls}`}>
+                {cls === "done" ? <Icon name="check" size={11} /> : <span style={{ fontFamily: "var(--mono)", fontSize: 10 }}>{i + 1}</span>}
+                {STAGE_LABEL[s]}
+              </div>
+            );
+          })}
+          {stopped && (
+            <div className="ap-step stop"><Icon name="x" size={11} /> {STAGE_LABEL[stage]}</div>
+          )}
+        </div>
+
+        {moves.length > 0 && (
+          <div className="ap-move">
+            <span className="lbl" style={{ marginRight: 4 }}>Next step</span>
+            {forward.map((st, i) => (
+              <button
+                key={st}
+                type="button"
+                className={`btn btn-sm ${i === 0 ? "btn-blue" : ""}`}
+                disabled={timelineBusy}
+                onClick={() => moveTo(st)}
+              >
+                {MOVE_LABEL[st] || st}
+              </button>
+            ))}
+            {moves.includes("rejected") && (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                style={{ marginLeft: "auto", color: "var(--red)" }}
+                disabled={timelineBusy}
+                onClick={() => {
+                  if (window.confirm(`Mark ${name} as not selected? This closes the application.`)) moveTo("rejected");
+                }}
+              >
+                <Icon name="x" size={12} /> Not selected
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Tab Navigation — .tab-btn was never defined, so the buttons fell back
-          to browser defaults inside this rail. */}
-      <div style={{ display: "flex", gap: "4px", background: "var(--paper-2)", borderRadius: "var(--r-lg)", padding: "4px", border: "1px solid var(--rule)", marginBottom: "24px" }}>
-        <button type="button" className={`btn btn-sm ${activeTab === "overview" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("overview")}>
-          <Icon name="user" size={14} /> Overview
-        </button>
-        <button type="button" className={`btn btn-sm ${activeTab === "evaluation" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("evaluation")}>
-          <Icon name="shield-check" size={14} /> Evaluation &amp; offer
-        </button>
-        <button type="button" className={`btn btn-sm ${activeTab === "interviews" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("interviews")}>
-          <Icon name="mic" size={14} /> Interviews
-        </button>
-        <button type="button" className={`btn btn-sm ${activeTab === "documents" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("documents")}>
-          <Icon name="doc" size={14} /> Documents ({d.documents.length})
-        </button>
-        <button type="button" className={`btn btn-sm ${activeTab === "match" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("match")}>
-          <Icon name="check" size={14} /> Skills Match
-        </button>
-        <button type="button" className={`btn btn-sm ${activeTab === "references" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("references")}>
-          <Icon name="user" size={14} /> References
-        </button>
+      <div className="seg ap-tabs">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" className={activeTab === t.id ? "on" : ""} onClick={() => setActiveTab(t.id)}>
+            <Icon name={t.icon} size={13} /> {t.label}
+          </button>
+        ))}
       </div>
 
       {activeTab === "evaluation" && (
@@ -222,7 +279,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
           candidateId={d.student_id}
           candidateName={d.student_name}
           postingTitle={oppTitle || ""}
-          stage={timeline?.stage || d.stage || ""}
+          stage={stage}
           verifiedSkills={d.verified_skills || []}
           onChanged={() => {
             fetchApplicationTimeline(d.application_id).then(setTimeline).catch(() => undefined);
@@ -231,7 +288,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
       )}
 
       {activeTab === "interviews" && (
-        <div style={{ background: "var(--white)", border: "1px solid var(--rule)", borderRadius: "var(--r-xl)", padding: "28px" }}>
+        <div className="panel"><div className="pb" style={{ padding: 20 }}>
           <ApplicantInterviews
             key={interviewsVersion}
             applicationId={d.application_id}
@@ -241,163 +298,112 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
               fetchApplicationTimeline(d.application_id).then(setTimeline).catch(() => undefined);
             }}
           />
-        </div>
+        </div></div>
       )}
 
-      {/* Tab Content */}
-      {activeTab !== "evaluation" && activeTab !== "interviews" && (
-      <div style={{ background: "var(--white)", border: "1px solid var(--rule)", borderRadius: "var(--r-xl)", padding: "28px" }}>
-        {activeTab === "overview" && (
-          <div style={{ display: "grid", gap: "24px" }}>
+      {activeTab === "overview" && (
+        <div className="ap-grid">
+          <div>
             {d.requirements_flag ? (
               <div className="tnote warn" role="status">
                 <b>Requirements changed after this person applied.</b> They no longer meet: {d.requirements_flag}. The application is still open — you decide.
               </div>
             ) : null}
+            <div className="panel">
+              <div className="ph"><span className="lbl ink">Personal statement</span></div>
+              <div className="pb ap-text">{d.statement || <span style={{ color: "var(--muted)" }}>No statement was written.</span>}</div>
+            </div>
+            {d.cover_letter && (
+              <div className="panel">
+                <div className="ph"><span className="lbl ink">Cover letter</span></div>
+                <div className="pb ap-text">{d.cover_letter}</div>
+              </div>
+            )}
+            <div className="panel">
+              <div className="ph"><span className="lbl ink">CV &amp; links</span></div>
+              <div className="pb" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {d.has_resume && (
+                  <button type="button" className="btn btn-sm btn-blue" onClick={async () => {
+                    try {
+                      const { blob, filename } = await downloadApplicantCv(d.application_id);
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    } catch (e) {
+                      toast(e instanceof Error ? e.message : "Could not download the CV");
+                    }
+                  }}><Icon name="download" size={13} /> Download CV</button>
+                )}
+                {/^https?:\/\//.test(d.cv_url || "") && <a href={d.cv_url!} target="_blank" rel="noopener" className="btn btn-sm btn-ghost"><Icon name="doc" size={13} /> CV link</a>}
+                {d.github_url && <a href={d.github_url} target="_blank" rel="noopener" className="btn btn-sm btn-ghost"><Icon name="arrow" size={13} /> GitHub</a>}
+                {d.linkedin_url && <a href={d.linkedin_url} target="_blank" rel="noopener" className="btn btn-sm btn-ghost"><Icon name="user" size={13} /> LinkedIn</a>}
+                {d.portfolio_url && <a href={d.portfolio_url} target="_blank" rel="noopener" className="btn btn-sm btn-ghost"><Icon name="brief" size={13} /> Portfolio</a>}
+                {!d.has_resume && !/^https?:\/\//.test(d.cv_url || "") && !d.github_url && !d.linkedin_url && !d.portfolio_url && (
+                  <span style={{ color: "var(--muted)" }}>No CV or links attached.</span>
+                )}
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setActiveTab("documents")}>
+                  <Icon name="doc" size={13} /> {d.documents.length} document{d.documents.length === 1 ? "" : "s"}
+                </button>
+              </div>
+            </div>
+            {(d.verified_skills || []).length > 0 && (
+              <div className="panel">
+                <div className="ph"><span className="lbl ink">Verified skills</span></div>
+                <div className="pb" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {(d.verified_skills || []).map((b) => (
+                    <span key={b.skill} className="tg green"><Icon name="shield-check" size={10} /> {b.skill} · {b.score}%</span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <div>
+            <div className="panel">
+              <div className="ph"><span className="lbl ink">Application</span></div>
+              <div className="pb">
+                <dl className="ap-dl">
+                  <dt>Applied</dt><dd>{shortDate(d.created_at)}</dd>
+                  <dt>Last update</dt><dd>{shortDate(d.updated_at)}</dd>
+                  <dt>Shortlist</dt><dd>{d.shortlisted ? "Yes" : "No"}</dd>
+                  <dt>Talent search</dt><dd>{d.talent_search_opt_in ? "Opted in" : "Not opted in"}</dd>
+                  <dt>Reference</dt><dd style={{ fontFamily: "var(--mono)", fontSize: 10.5, fontWeight: 500, color: "var(--muted)" }}>{d.application_id}</dd>
+                </dl>
+              </div>
+            </div>
             <NotesPanel
               subjectType={d.application_type === "job" ? "job_application" : "application"}
               subjectId={d.application_id}
               audience="seen by your organisation only"
             />
-            {/* Opportunity Info */}
-            <div style={{ background: "var(--paper-2)", borderRadius: "var(--r-lg)", padding: "20px" }}>
-              <SectionHeader title="Applied Opportunity" icon="brief" subtitle={`${(oppType || "opportunity").charAt(0).toUpperCase() + (oppType || "opportunity").slice(1)} • ${oppTitle}`} />
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
-                <div><span className="lbl">Application ID</span><br /><b>{d.application_id}</b></div>
-                <div><span className="lbl">Applied</span><br /><b>{new Date(d.created_at).toLocaleDateString()}</b></div>
-                <div><span className="lbl">Last Updated</span><br /><b>{d.updated_at ? new Date(d.updated_at).toLocaleDateString() : "—"}</b></div>
-                <div><span className="lbl">Shortlisted</span><br /><b>{d.shortlisted ? "Yes" : "No"}</b></div>
-              </div>
-            </div>
-
-            {/* Student Profile */}
-            <div>
-              <SectionHeader title="Student Profile" icon="user" subtitle={`${d.student_university} • ${d.student_course} • Year ${d.student_year}`} />
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px" }}>
-                <div style={{ background: "var(--green-tint)", borderRadius: "var(--r-lg)", padding: "20px", textAlign: "center" }}>
-                  <div className="lbl" style={{ color: "var(--green)" }}>CGPA</div>
-                  <div style={{ fontWeight: 800, fontSize: "28px", color: "var(--green)" }}>{d.student_cgpa.toFixed(2)}</div>
-                </div>
-                <div style={{ background: "var(--blue-tint)", borderRadius: "var(--r-lg)", padding: "20px", textAlign: "center" }}>
-                  <div className="lbl" style={{ color: "var(--blue)" }}>Course</div>
-                  <div style={{ fontWeight: 700, fontSize: "15px", color: "var(--ink)" }}>{d.student_course}</div>
-                </div>
-                <div style={{ background: "var(--gold-tint)", borderRadius: "var(--r-lg)", padding: "20px", textAlign: "center" }}>
-                  <div className="lbl" style={{ color: "var(--gold)" }}>University</div>
-                  <div style={{ fontWeight: 700, fontSize: "15px", color: "var(--ink)" }}>{d.student_university}</div>
-                </div>
-                <div style={{ background: "var(--paper-2)", borderRadius: "var(--r-lg)", padding: "20px", textAlign: "center" }}>
-                  <div className="lbl" style={{ color: "var(--muted)" }}>Talent Search</div>
-                  <div style={{ fontWeight: 700, fontSize: "15px", color: "var(--ink)" }}>{d.talent_search_opt_in ? "Opted In" : "Not Opted In"}</div>
-                </div>
-              </div>
-            </div>
-
-            {(d.verified_skills || []).length > 0 && (
-              <div className="trow" style={{ gap: "6px" }}>
-                <span className="lbl" style={{ marginRight: "4px" }}>Verified skills</span>
-                {(d.verified_skills || []).map((b) => (
-                  <span key={b.skill} className="tg green"><Icon name="shield-check" size={10} /> {b.skill} · {b.score}%</span>
-                ))}
-              </div>
-            )}
-
-            {/* Statement & Cover Letter */}
-            {d.statement && (
-              <div>
-                <SectionHeader title="Personal Statement" icon="doc" />
-                <div style={{ background: "var(--paper-2)", borderRadius: "var(--r-lg)", padding: "20px", whiteSpace: "pre-wrap", lineHeight: 1.7, color: "var(--ink-2)" }}>
-                  {d.statement}
-                </div>
-              </div>
-            )}
-            {d.cover_letter && (
-              <div>
-                <SectionHeader title="Cover Letter" icon="doc" />
-                <div style={{ background: "var(--paper-2)", borderRadius: "var(--r-lg)", padding: "20px", whiteSpace: "pre-wrap", lineHeight: 1.7, color: "var(--ink-2)" }}>
-                  {d.cover_letter}
-                </div>
-              </div>
-            )}
-
-            {/* Links */}
-            {(d.has_resume || /^https?:\/\//.test(d.cv_url || "") || d.github_url || d.linkedin_url || d.portfolio_url) && (
-              <div>
-                <SectionHeader title="CV & links" icon="arrow" />
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
-                  {d.has_resume && (
-                    <button type="button" className="btn btn-blue" onClick={async () => {
-                      try {
-                        const { blob, filename } = await downloadApplicantCv(d.application_id);
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement("a");
-                        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-                        setTimeout(() => URL.revokeObjectURL(url), 1000);
-                      } catch (e) {
-                        toast(e instanceof Error ? e.message : "Could not download the CV");
-                      }
-                    }}><Icon name="download" size={14} /> Download CV</button>
-                  )}
-                  {/^https?:\/\//.test(d.cv_url || "") && <a href={d.cv_url!} target="_blank" rel="noopener" className="btn btn-ghost"><Icon name="doc" size={14} /> CV link</a>}
-                  {d.github_url && <a href={d.github_url} target="_blank" rel="noopener" className="btn btn-ghost"><Icon name="arrow" size={14} /> GitHub</a>}
-                  {d.linkedin_url && <a href={d.linkedin_url} target="_blank" rel="noopener" className="btn btn-ghost"><Icon name="user" size={14} /> LinkedIn</a>}
-                  {d.portfolio_url && <a href={d.portfolio_url} target="_blank" rel="noopener" className="btn btn-ghost"><Icon name="brief" size={14} /> Portfolio</a>}
-                </div>
-              </div>
-            )}
-
-            {/* Pipeline / Timeline */}
-            <div>
-              <SectionHeader title="Pipeline" icon="check" subtitle="Move this application forward" />
-              {timeline ? (
-                <div style={{ display: "grid", gap: "12px" }}>
-                  <div style={{ fontSize: "var(--fs-base)", color: "var(--ink-2)" }}>
-                    Current stage: <b>{(timeline.stage || d.status || "").replace(/_/g, " ")}</b>
-                  </div>
-                  {(timeline.allowed_transitions || []).length > 0 && (
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                      {timeline.allowed_transitions.map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          className="btn btn-sm btn-ghost"
-                          disabled={timelineBusy}
-                          onClick={async () => {
-                            setTimelineBusy(true);
-                            try {
-                              const tl = await transitionApplication(d.application_id, st, "");
-                              setTimeline(tl);
-                              toast(`Moved to ${st.replace(/_/g, " ")}`);
-                            } catch (e: any) {
-                              toast(e?.message || "Could not update stage");
-                            } finally {
-                              setTimelineBusy(false);
-                            }
-                          }}
-                        >
-                          Move to {st.replace(/_/g, " ")}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {timeline.events && timeline.events.length > 0 && (
-                    <div style={{ marginTop: "8px", display: "grid", gap: "8px" }}>
-                      {timeline.events.slice(-5).reverse().map((ev) => (
-                        <div key={ev.id} style={{ fontSize: "var(--fs-base)", borderLeft: "2px solid var(--rule)", paddingLeft: "10px", color: "var(--ink-2)" }}>
-                          <div style={{ fontWeight: 600 }}>{(ev.to_stage || ev.to_status || "").replace(/_/g, " ")}</div>
-                          <div style={{ color: "var(--muted)", fontSize: "var(--fs-xs)" }}>{ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}</div>
+            <div className="panel">
+              <div className="ph"><span className="lbl ink">Activity</span></div>
+              <div className="pb">
+                {timeline && timeline.events && timeline.events.length > 0 ? (
+                  <div className="ap-events">
+                    {timeline.events.slice(-6).reverse().map((ev) => {
+                      const to = ev.to_stage || "";
+                      return (
+                        <div key={ev.id}>
+                          <b>{STAGE_LABEL[to] || (ev.to_status || to).replace(/_/g, " ")}</b>
+                          {ev.note ? <span style={{ color: "var(--ink-2)" }}> — {ev.note}</span> : null}
+                          <small>{ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}</small>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div style={{ fontSize: "var(--fs-base)", color: "var(--muted)" }}>Timeline not available.</div>
-              )}
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <span style={{ color: "var(--muted)" }}>No activity yet.</span>
+                )}
+              </div>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
+      {/* Other tabs */}
+      {activeTab !== "evaluation" && activeTab !== "interviews" && activeTab !== "overview" && (
+      <div style={{ background: "var(--white)", border: "1px solid var(--rule)", borderRadius: "var(--r-md)", padding: "24px" }}>
         {activeTab === "documents" && (
           <div>
             <SectionHeader title="Documents" icon="doc" subtitle={`${d.documents.length} document${d.documents.length !== 1 ? "s" : ""} uploaded`} />
