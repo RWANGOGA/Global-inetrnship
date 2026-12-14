@@ -1,5 +1,6 @@
 "use client";
 
+import { DOC_LABELS, docState, requiredDocKeys } from "../../lib/requirements";
 import React from "react";
 import { useApp } from "../../context/AppContext";
 import { Icon } from "../icons/Icons";
@@ -23,6 +24,7 @@ export function PlacementDetailView() {
     getPlacement,
     getOrg,
     isEligible,
+    eligibilityIssues,
     student,
     docs,
     go,
@@ -43,7 +45,15 @@ export function PlacementDetailView() {
 
   const p = (pid ? getPlacement(pid) : null) || getPlacement(placements[0].id)!;
   const o = getOrg(p.orgId);
+  const isStudent = session?.role === "student";
   const ok = isEligible(p);
+  const issues = isStudent ? eligibilityIssues(p) : [];
+  const neededDocs = requiredDocKeys(p);
+  const docsOk = neededDocs.filter((k) => docState(k, docs) === "ok").length;
+  const openDocuments = () => {
+    if (isStudent) window.location.hash = "#dashboard-student-documents";
+    else go("signin");
+  };
   const saved = isSaved(p.id);
   const required = requiredSkillsFor(p);
   const match = matchPlacement(p, student.skills, student.course, student.cgpa);
@@ -109,9 +119,11 @@ export function PlacementDetailView() {
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <span className={`tg ${ok ? "green" : "red"}`}>
-                  {ok ? "You qualify" : "Not eligible"}
-                </span>
+                {isStudent && (
+                  <span className={`tg ${ok ? "green" : "red"}`}>
+                    {ok ? "You qualify" : "Not eligible yet"}
+                  </span>
+                )}
                 <button
                   type="button"
                   className={`jsave ${saved ? "on" : ""}`}
@@ -195,12 +207,13 @@ export function PlacementDetailView() {
                 <div className="reqrow" style={{ padding: "11px 14px" }}>
                   <div className="k">Minimum grade</div>
                   <div>
-                    <b>{p.grade}</b>
+                    <b>{p.grade || "No minimum"}</b>
                   </div>
                 </div>
                 <div className="reqrow" style={{ padding: "11px 14px" }}>
                   <div className="k">Documents</div>
                   <div className="doclist">
+                    {!p.docs.length && <span style={{ color: "var(--muted)" }}>None</span>}
                     {p.docs.map((d) => (
                       <span key={d} className="doc">
                         <Icon name="doc" size={10} /> {d}
@@ -469,41 +482,44 @@ export function PlacementDetailView() {
               <div className="sh">
                 <span className="lbl">Your documents</span>
                 <span className="lbl">
-                  {
-                    p.docs.filter((d) => {
-                      const h = docs.find((x) => x.name === d);
-                      return h && h.status !== "missing";
-                    }).length
-                  }{" "}
-                  of {p.docs.length}
+                  {docsOk} of {neededDocs.length}
                 </span>
               </div>
               <div className="sb">
-                {p.docs.map((d) => {
-                  const have = docs.find((x) => x.name === d);
+                {!neededDocs.length && (
+                  <div style={{ fontSize: "12px", color: "var(--muted)" }}>No documents required.</div>
+                )}
+                {neededDocs.map((key) => {
+                  const state = isStudent ? docState(key, docs) : "missing";
                   return (
-                    <div
-                      key={d}
-                      className="file"
-                      style={{ padding: "7px 0" }}
-                    >
-                      <span className="fi">
-                        {have && have.status !== "missing" ? "✓" : "!"}
+                    <div key={key} className="file" style={{ padding: "7px 0" }}>
+                      <span className="fi" style={state === "rejected" ? { color: "var(--red)" } : undefined}>
+                        {state === "ok" ? "✓" : "!"}
                       </span>
                       <div>
-                        <b>{d}</b>
-                        <span>{have ? have.status : "not uploaded"}</span>
+                        <b>{DOC_LABELS[key]}</b>
+                        <span>
+                          {state === "ok" ? "uploaded" : state === "rejected" ? "rejected — upload a new one" : "not uploaded"}
+                        </span>
                       </div>
                     </div>
                   );
                 })}
+                {issues.length > 0 && (
+                  <ul style={{ margin: "10px 0 0", paddingLeft: "18px", fontSize: "12px", color: "var(--ink-2)" }}>
+                    {issues.map((i) => (
+                      <li key={i}>{i}</li>
+                    ))}
+                  </ul>
+                )}
                 <button
                   type="button"
                   className="btn btn-sm btn-block"
                   style={{ marginTop: "10px" }}
-                  onClick={() => go("signin")}
+                  onClick={openDocuments}
+                  hidden={isStudent && docsOk === neededDocs.length}
                 >
-                  Upload missing
+                  {isStudent ? "Upload missing" : "Sign in to upload"}
                 </button>
               </div>
             </div>

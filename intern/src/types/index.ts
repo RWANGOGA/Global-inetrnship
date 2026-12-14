@@ -284,6 +284,8 @@ export interface ApplicationDto {
   document_ids: string[];
   // Shortlist flag
   shortlisted: boolean;
+  // Set when the placement's requirements changed and this applicant no longer meets them
+  requirements_flag?: string;
 }
 
 export interface JobApplicationDto {

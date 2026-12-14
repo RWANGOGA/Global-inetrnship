@@ -375,6 +375,11 @@ function KanbanCard({ app }: { app: ApplicationDto | JobApplicationDto }) {
       </div>
       <div className="kanban-card-body">
         <StatusBadge status={app.status} />
+        {"requirements_flag" in app && app.requirements_flag ? (
+          <span className="tg red" title={app.requirements_flag} style={{ fontSize: "9px" }}>
+            Requirements changed
+          </span>
+        ) : null}
         <div className="kanban-card-meta">
           <span className="tg blue"><Icon name="doc" size={10} /> View Details</span>
         </div>
@@ -641,8 +646,12 @@ function KanbanBoard() {
                           <StatusBadge status={app.status} />
                         </td>
                         <td className="hide-xs" data-label="Documents">
-                          {activeTab === "internships" ? (
-                            <span className="tg green"><Icon name="check" size={10} /> 3 of 3 verified</span>
+                          {"requirements_flag" in app && app.requirements_flag ? (
+                            <span className="tg red" title={app.requirements_flag}>
+                              <Icon name="alert-triangle" size={10} /> Requirements changed
+                            </span>
+                          ) : "document_ids" in app && activeTab !== "jobs" ? (
+                            <span className="tg"><Icon name="doc" size={10} /> {app.document_ids.length} attached</span>
                           ) : (
                             <span className="tg blue"><Icon name="doc" size={10} /> View CV</span>
                           )}
