@@ -6,9 +6,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useApp } from "../../../context/AppContext";
 import { Icon } from "../../icons/Icons";
-import { fetchOrgInterviews, interviewIcsUrl, type InterviewDto } from "../../../lib/api";
+import { fetchOrgInterviews, type InterviewDto } from "../../../lib/api";
 import {
   cancelAiInterview,
+  downloadInterviewIcs,
   draftAiInterview,
   errorText,
   fetchAiInterviewReport,
@@ -369,7 +370,7 @@ export function ApplicantInterviews({ applicationId, candidateName, onSchedulePe
                     <tr key={p.id}>
                       <td className="who"><b>{new Date(p.scheduled_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</b><span>{p.mode} · {p.duration_minutes} min{p.location ? ` · ${p.location}` : ""}</span></td>
                       <td><span className="tg">{p.status}</span></td>
-                      <td style={{ textAlign: "right" }}><a className="btn btn-sm btn-ghost" href={interviewIcsUrl(p.id)} target="_blank" rel="noopener noreferrer">Calendar file</a></td>
+                      <td style={{ textAlign: "right" }}><button type="button" className="btn btn-sm btn-ghost" onClick={() => downloadInterviewIcs(p.id).catch((e) => toast(errorText(e, "Could not download.")))}>Calendar file</button></td>
                     </tr>
                   ))}
                 </tbody>

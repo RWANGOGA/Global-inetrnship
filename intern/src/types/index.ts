@@ -363,7 +363,8 @@ export type DashboardView =
   | "polls"
   | "run-analytics"
   | "career-guides"
-  | "careers";
+  | "careers"
+  | "interviews";
 
 export interface OrganizationRead {
   id: string;

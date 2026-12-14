@@ -1114,3 +1114,16 @@ export async function fetchAudioUrl(path: string): Promise<string> {
   if (!res.ok) throw new ApiError(res.status, "Audio is not available");
   return URL.createObjectURL(await res.blob());
 }
+
+/** Calendar file for an interview (needs the sign-in token, so not a plain link). */
+export async function downloadInterviewIcs(interviewId: string): Promise<void> {
+  const token = getToken();
+  const res = await fetch(`${API_BASE}/interviews/${interviewId}/ics`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new ApiError(res.status, "Could not download the calendar file");
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "interview.ics";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}

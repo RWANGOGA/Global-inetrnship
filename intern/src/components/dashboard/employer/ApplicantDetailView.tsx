@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { NotesPanel } from "../NotesPanel";
 import { ApplicantInterviews } from "./ApplicantInterviews";
+import { downloadInterviewIcs } from "../../../lib/talent";
 import { useApp } from "../../../context/AppContext";
-import { downloadApplicantCv, fetchApplicantDetail, ApplicantDetail, createOrgInterview, interviewIcsUrl, fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
+import { downloadApplicantCv, fetchApplicantDetail, ApplicantDetail, createOrgInterview, fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
 import type { ApplicationTimelineDto } from "../../../types";
 import { Icon, IconName } from "../../icons/Icons";
 import { sendDirectMessage } from "../../../lib/chat";
@@ -647,9 +648,10 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
             </div>
             {lastInterviewId && (
               <div style={{ marginTop: "12px", fontSize: "12px" }}>
-                <a href={interviewIcsUrl(lastInterviewId)} target="_blank" rel="noopener" className="btn btn-sm btn-ghost">
+                <button type="button" className="btn btn-sm btn-ghost"
+                  onClick={() => downloadInterviewIcs(lastInterviewId).catch(() => toast("Could not download the calendar file"))}>
                   Download .ics (calendar)
-                </a>
+                </button>
               </div>
             )}
           </div>

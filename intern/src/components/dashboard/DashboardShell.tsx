@@ -69,6 +69,7 @@ import { AdminPolls } from "./admin/AdminPolls";
 import { AdminRunAnalytics } from "./admin/AdminRunAnalytics";
 import { AdminCareerGuides } from "./admin/AdminCareerGuides";
 import { CareerGuidance } from "./shared/CareerGuidance";
+import { InterviewsView } from "./shared/InterviewsView";
 
 // Billing dashboards
 import { StudentBilling } from "./student/StudentBilling";
@@ -142,6 +143,7 @@ export function DashboardShell() {
     "run-analytics": "Run analytics",
     "career-guides": "Career guides",
     careers: "Career guidance",
+    interviews: "Interviews",
     learning: "Learning resources",
     students: "Students",
     documents: "Documents",
@@ -185,6 +187,7 @@ export function DashboardShell() {
     if (dash === "assessments" && role !== "employer" && role !== "admin") return <AssessmentsView />;
     if (dash === "offers" && role !== "employer" && role !== "admin") return <OffersView />;
     if (dash === "careers" && role !== "employer" && role !== "admin") return <CareerGuidance />;
+    if (dash === "interviews" && role !== "employer" && role !== "admin") return <InterviewsView />;
 
     if (role === "admin") {
       switch (dash) {
