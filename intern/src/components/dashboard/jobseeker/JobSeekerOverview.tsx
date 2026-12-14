@@ -1,5 +1,6 @@
 "use client";
 
+import { PollsWidget } from "../PollsWidget";
 import React, { useEffect, useState } from "react";
 import { useApp } from "../../../context/AppContext";
 import {
@@ -57,6 +58,7 @@ export function JobSeekerOverview() {
           Browse roles
         </button>
       </div>
+      <PollsWidget />
       <div className="kpis">
         <div className="kpi">
           <b>{applications.length}</b>
