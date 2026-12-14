@@ -40,27 +40,61 @@ def _clip(text: str, n: int) -> str:
     return text[:n]
 
 
+_CLARIFY = re.compile(
+    r"^(sorry[,.!]?\s*)?(can|could|would) you (please )?(repeat|rephrase|say that again|explain)|"
+    r"^(what|pardon)\??$|^i (don'?t|do not) (understand|get) (the|that|this) question|"
+    r"^what do you mean|^(please )?(repeat|rephrase)( the question)?",
+    re.I,
+)
+
+_PLAIN = [
+    "Thank you, that's helpful.",
+    "Okay, I follow.",
+    "Got it, thanks for walking me through that.",
+    "Right, that gives me a clear picture.",
+    "Thanks, that makes sense.",
+]
+
+
+def _looks_like_clarification(answer: str) -> bool:
+    text = " ".join(answer.split())
+    return len(text.split()) <= 15 and bool(_CLARIFY.search(text))
+
+
+def _plain_reaction(answer: str, asking_more: bool) -> str:
+    if asking_more:
+        return "Thanks — I'd like to hear a little more about that."
+    return _PLAIN[len(answer) % len(_PLAIN)]
+
+
 class InterviewBrain:
     def __init__(self, llm: Optional[LLMClient]) -> None:
         self._llm = llm
 
-    def _ask(self, prompt: str) -> Optional[dict]:
+    def _ask(self, prompt: str, creative: bool = False) -> Optional[dict]:
         if self._llm is None:
             return None
         try:
-            return _json(self._llm.complete(prompt))
+            run = getattr(self._llm, "complete_creative", None) if creative else None
+            return _json(run(prompt) if callable(run) else self._llm.complete(prompt))
         except Exception:
             return None
 
     # ---------- drafting ----------
 
-    def draft(self, *, title: str, about: str, requirements: list[str], course: str, skills: list[str]) -> dict:
+    def draft(self, *, title: str, about: str, requirements: list[str], course: str, skills: list[str],
+              past_questions: Optional[list[str]] = None) -> dict:
         prompt = (
             "You are preparing a first-round screening interview for a graduate or intern role in Uganda.\n"
             f"Role: {_clip(title, 120)}\n"
             f"About the role: {_clip(about, 1200)}\n"
             f"Requirements / skills: {', '.join(requirements[:15]) or 'not listed'}\n"
             f"Candidate's course: {_clip(course, 80) or 'unknown'}; candidate's skills: {', '.join(skills[:15]) or 'unknown'}\n\n"
+            + (
+                "Questions this employer kept in earlier interviews (match their tone and focus, do not copy):\n"
+                + "\n".join(f"- {_clip(q, 200)}" for q in (past_questions or [])[:8]) + "\n\n"
+                if past_questions else ""
+            ) +
             "Write 6 interview questions: 1 warm-up about motivation, 3 about the role's skills (ask for real examples), "
             "1 problem-solving scenario, 1 about teamwork or communication. Each must be answerable aloud in about 2 minutes, "
             "in plain English, one sentence each, no multi-part questions.\n"
@@ -106,27 +140,82 @@ class InterviewBrain:
         ]
         return questions, criteria, "template"
 
-    # ---------- follow-ups ----------
+    # ---------- the conversation ----------
+
+    def respond(
+        self,
+        *,
+        role: str,
+        question: str,
+        answer: str,
+        history: Optional[list[dict]] = None,
+        next_question: str = "",
+        allow_follow_up: bool = True,
+        name: str = "",
+    ) -> dict:
+        """React to an answer like a person would.
+
+        Returns ``{"kind": "answer"|"clarify", "reaction", "follow_up", "clarification"}``:
+        - ``clarify`` when the candidate asked about the question instead of answering it
+          (nothing is saved; the interviewer explains and waits);
+        - otherwise a short, varied acknowledgement that can refer back to what they said
+          earlier, plus at most one follow-up when the answer is thin.
+        """
+        words = len(answer.split())
+        if _looks_like_clarification(answer):
+            # Cheap, reliable path — no model needed to explain a question again.
+            return {"kind": "clarify", "reaction": "", "follow_up": "",
+                    "clarification": self.rephrase(role=role, question=question)}
+        past = "\n".join(
+            f"Q: {_clip(h.get('question', ''), 160)}\nA: {_clip(h.get('answer', ''), 300)}" for h in (history or [])[-4:]
+        )
+        prompt = (
+            f"You are a warm, sharp human interviewer for: {_clip(role, 120)}. Candidate: {_clip(name, 40) or 'the candidate'}.\n"
+            + (f"Earlier in this interview:\n{past}\n\n" if past else "")
+            + f"Question: {_clip(question, 300)}\nAnswer: {_clip(answer, 2500)}\n"
+            + (f"Your next planned question: {_clip(next_question, 300)}\n" if next_question else "")
+            + "\n1) If the answer is really a request to repeat or explain the question, set kind to \"clarify\" and put a "
+            "simpler rewording of the question in clarification.\n"
+            "2) Otherwise write a reaction: ONE natural spoken sentence (max 22 words) that shows you listened — pick up a "
+            "specific detail they said, link it to something from earlier when it fits, vary your wording, never praise "
+            "everything, never judge or score out loud, no questions in the reaction.\n"
+            + ("3) If the answer is thin, vague, has no concrete example, or drifts off topic, write ONE short follow-up question "
+               "(max 25 words) that asks for the missing detail; else empty.\n" if allow_follow_up else "3) follow_up must be empty.\n")
+            + 'Reply with JSON only: {"kind": "answer", "reaction": "...", "follow_up": "", "clarification": ""}'
+        )
+        data = self._ask(prompt, creative=True)
+        if data is not None and str(data.get("kind", "")).lower() == "clarify" and words < 40:
+            text = _clip(data.get("clarification", ""), 300) or self.rephrase(role=role, question=question)
+            return {"kind": "clarify", "reaction": "", "follow_up": "", "clarification": text}
+        reaction = _clip(data.get("reaction", ""), 200) if data and isinstance(data.get("reaction"), str) else ""
+        if data is not None and isinstance(data.get("follow_up"), str):
+            follow = _clip(data["follow_up"], 220) if allow_follow_up else ""
+        elif allow_follow_up and words < SHORT_ANSWER_WORDS:
+            follow = "Could you give a specific example — what exactly did you do, and what happened as a result?"
+        else:
+            follow = ""
+        return {"kind": "answer", "reaction": reaction or _plain_reaction(answer, bool(follow)),
+                "follow_up": follow, "clarification": ""}
 
     def follow_up(self, *, role: str, question: str, answer: str) -> str:
-        words = len(answer.split())
+        """Kept for older callers: just the follow-up part of ``respond``."""
+        return self.respond(role=role, question=question, answer=answer)["follow_up"]
+
+    def rephrase(self, *, role: str, question: str) -> str:
         prompt = (
-            f"You are interviewing a candidate for: {_clip(role, 120)}.\n"
-            f"Question: {_clip(question, 300)}\nAnswer: {_clip(answer, 2500)}\n\n"
-            "If the answer is thin, vague, has no concrete example, or drifts off topic, write ONE short follow-up question "
-            "(max 25 words) that asks for the missing detail. If the answer is already specific and on topic, reply with an empty string.\n"
-            'Reply with JSON only: {"follow_up": "..."}'
+            f"A candidate interviewing for {_clip(role, 120)} did not understand this question: {_clip(question, 300)}\n"
+            "Say it again in simpler, friendlier words (max 35 words), maybe with a tiny example of what a good answer covers. "
+            'Reply with JSON only: {"text": "..."}'
         )
-        data = self._ask(prompt)
-        if data is not None and isinstance(data.get("follow_up"), str):
-            return _clip(data["follow_up"], 220)
-        if words < SHORT_ANSWER_WORDS:
-            return "Could you give a specific example — what exactly did you do, and what happened as a result?"
-        return ""
+        data = self._ask(prompt, creative=True)
+        if data and isinstance(data.get("text"), str) and data["text"].strip():
+            return _clip(data["text"], 300)
+        return f"Sure — let me put it another way. {question} Take your time; a real example from your studies or work is perfect."
 
     # ---------- scoring ----------
 
-    def score(self, *, role: str, criteria: list[dict], transcript: list[dict]) -> dict:
+    def score(self, *, role: str, criteria: list[dict], transcript: list[dict],
+              calibration: Optional[list[dict]] = None) -> dict:
         """Returns a report dict with status "ready", or "pending" if no model."""
         if self._llm is None:
             return {"status": "pending", "reason": "AI scoring is not configured yet. Answers are saved and can be scored later."}
@@ -136,7 +225,17 @@ class InterviewBrain:
         crit = "\n".join(f"- {c['name']} ({WEIGHT_LABELS.get(c['weight'], c['weight'])}): {c.get('description', '')}" for c in criteria)
         prompt = (
             f"You assess a first-round screening interview for: {_clip(role, 120)}.\n"
-            f"Criteria:\n{crit}\n\nTranscript:\n" + "\n\n".join(lines) + "\n\n"
+            f"Criteria:\n{crit}\n\n"
+            + (
+                "How this employer decided on earlier AI interviews (learn their bar; the human decision wins):\n"
+                + "\n".join(
+                    f"- AI said {c.get('recommendation', '?')} ({c.get('overall', '?')}/10); employer decided {c.get('decision')}"
+                    + (f" — {_clip(c.get('note', ''), 160)}" if c.get("note") else "")
+                    for c in (calibration or [])[:6]
+                ) + "\n\n"
+                if calibration else ""
+            )
+            + "Transcript:\n" + "\n\n".join(lines) + "\n\n"
             "Score each criterion from 1 to 10 using ONLY what the candidate said. For each give a short quote from the "
             "candidate as evidence (or empty if none) and one sentence of reasoning. Be fair to spoken answers transcribed "
             "from speech (ignore transcription slips). Then list up to 3 strengths, up to 3 gaps, a 2-sentence summary, and a "

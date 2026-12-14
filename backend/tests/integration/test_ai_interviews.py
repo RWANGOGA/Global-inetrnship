@@ -23,7 +23,8 @@ class FakeLLM:
                                "criteria": [{"name": "Design skill", "weight": "must", "description": "x"},
                                             {"name": "Communication", "weight": "nice", "description": "y"}]})
         if "write ONE short follow-up" in prompt:
-            return json.dumps({"follow_up": "What was the result?" if "Figma" in prompt else ""})
+            ans = prompt.split("Answer:", 1)[1].split("\n", 1)[0]
+            return json.dumps({"reaction": "Nice, a real project.", "follow_up": "What was the result?" if "Figma" in ans else ""})
         return "```json\n" + json.dumps({"criteria": [{"name": "Design skill", "score": 8, "evidence": "I redesigned the app", "comment": "ok"},
                                                     {"name": "Communication", "score": 5, "evidence": "", "comment": "ok"}],
                                        "strengths": ["Concrete"], "gaps": ["Short"], "summary": "Good.", "recommendation": "advance"}) + "\n```"
@@ -167,3 +168,79 @@ def test_cancel_and_human_interviews_listed(client, fakes):
     assert client.post("/interviews", json={"application_id": app_id, "scheduled_at": when, "mode": "online", "location": "Zoom"}, headers=emp).status_code == 201
     kinds = sorted(i["kind"] for i in client.get("/my-interviews", headers=st).json())
     assert kinds == ["ai", "human"]
+
+
+class RecordingLLM(FakeLLM):
+    """Remembers prompts so tests can check what the AI learned from."""
+    def __init__(self):
+        self.prompts = []
+
+    def complete(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return super().complete(prompt)
+
+
+def test_conversation_reacts_clarifies_and_human_decides(client, session, app):
+    llm = RecordingLLM()
+    app.state.sub_app.dependency_overrides[get_interview_brain] = lambda: InterviewBrain(llm)
+    app.state.sub_app.dependency_overrides[get_interview_voice] = lambda: FakeVoice()
+    try:
+        app_id, st = _applied(client)
+        emp = _h(client, EMPLOYER)
+        iv = _send(client, app_id, emp)
+        s = client.post(f"/ai-interviews/{iv['id']}/start", headers=st).json()
+        assert s["lead_in"].startswith("Hi") and s["clarifying"] is False
+
+        # Asking about the question is not an answer: nothing is saved, the AI explains.
+        s = _answer(client, iv["id"], st, s["current"], text="Sorry, can you repeat the question?").json()
+        assert s["clarifying"] is True and s["lead_in"] and s["answered"] == 0 and s["history"] == []
+        assert s["current"]["q_index"] == 0
+        # The spoken audio is the clarification now.
+        assert client.get(f"/ai-interviews/{iv['id']}/current/audio", headers=st).status_code == 200
+        # The button version works too, but only twice per question.
+        assert client.post(f"/ai-interviews/{iv['id']}/clarify", headers=st).status_code == 200
+        assert client.post(f"/ai-interviews/{iv['id']}/clarify", headers=st).status_code == 429
+
+        s = _answer(client, iv["id"], st, s["current"], text="I love design and want to grow with a strong team here.").json()
+        assert s["clarifying"] is False and s["lead_in"] == "Nice, a real project."
+        assert s["history"][0]["reaction"] == "Nice, a real project."
+        while s["current"]:
+            s = _answer(client, iv["id"], st, s["current"], text="I redesigned our Figma prototype and users finished tasks faster.").json()
+        assert s["status"] == "completed"
+
+        # The candidate cannot decide; the employer can, and may move the stage too.
+        assert client.post(f"/ai-interviews/{iv['id']}/decision", json={"decision": "advance"}, headers=st).status_code == 403
+        r = client.post(f"/ai-interviews/{iv['id']}/decision",
+                        json={"decision": "hold", "note": "Good, but want more depth", "update_stage": True}, headers=emp)
+        assert r.status_code == 200, r.text
+        rep = r.json()
+        assert rep["decision"] == "hold" and rep["decision_label"] == "On hold" and rep["moved_to"] == ""
+        assert rep["report"]["recommendation"] == "advance"  # AI suggestion kept beside the human call
+        r = client.post(f"/ai-interviews/{iv['id']}/decision", json={"decision": "advance", "update_stage": True}, headers=emp)
+        assert r.json()["moved_to"] in ("shortlist", "interview")
+        session.expire_all()
+        assert session.get(ApplicationORM, app_id).stage == r.json()["moved_to"]
+
+        # Learning: the next scoring sees this employer's past decision, the next draft their questions.
+        llm.prompts.clear()
+        other = session.query(InterviewORM).get(iv["id"])
+        other.report = {**other.report}
+        session.commit()
+        rows = client.get(f"/organization/applicant-rows?kind=internship&posting_id=p13", headers=emp).json()
+        assert next(x for x in rows if x["id"] == app_id)["ai_interview"]["decision"] == "advance"
+        client.post("/ai-interviews/draft", json={"application_id": app_id}, headers=emp)
+        assert any("Questions this employer kept" in p and "Tell us about a Figma project." in p for p in llm.prompts)
+        from app.presentation.routers.ai_interviews import _calibration
+        cal = _calibration(session, "o4")
+        assert cal and cal[0]["decision"] == "advance" and cal[0]["recommendation"] == "advance"
+    finally:
+        app.state.sub_app.dependency_overrides.pop(get_interview_brain, None)
+        app.state.sub_app.dependency_overrides.pop(get_interview_voice, None)
+
+
+def test_decision_needs_a_finished_interview(client, fakes):
+    app_id, st = _applied(client)
+    emp = _h(client, EMPLOYER)
+    iv = _send(client, app_id, emp)
+    r = client.post(f"/ai-interviews/{iv['id']}/decision", json={"decision": "advance"}, headers=emp)
+    assert r.status_code == 409

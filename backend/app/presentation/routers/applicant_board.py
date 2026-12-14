@@ -132,7 +132,8 @@ def _row(session: Session, app, kind: str, posting, users: dict, profiles: dict,
         "requirements_flag": getattr(app, "requirements_flag", "") or "",
         "ai_interview": (
             {"status": iv.status, "score": (iv.report or {}).get("overall") if (iv.report or {}).get("status") == "ready" else None,
-             "recommendation": (iv.report or {}).get("recommendation") if (iv.report or {}).get("status") == "ready" else None}
+             "recommendation": (iv.report or {}).get("recommendation") if (iv.report or {}).get("status") == "ready" else None,
+             "decision": iv.decision or ""}
             if iv else None
         ),
     }

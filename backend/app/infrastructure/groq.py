@@ -30,7 +30,14 @@ class GroqClient(LLMClient):
 
             self._client = Groq(api_key=self._api_key)
 
+    def complete_creative(self, prompt: str) -> str:
+        """Same as ``complete`` with more variety — for conversational replies."""
+        return self._run(prompt, 0.85)
+
     def complete(self, prompt: str) -> str:
+        return self._run(prompt, 0.4)
+
+    def _run(self, prompt: str, temperature: float) -> str:
         if self._client is None or not self._model:
             raise LLMNotConfigured(
                 "Groq advisor is not configured. Set GROQ_API_KEY and "
@@ -39,7 +46,7 @@ class GroqClient(LLMClient):
         completion = self._client.chat.completions.create(
             model=self._model,
             messages=[{"role": "user", "content": prompt}],
-            temperature=0.4,
+            temperature=temperature,
             max_tokens=ANSWER_TOKEN_BUDGET,
         )
         return (completion.choices[0].message.content or "").strip()

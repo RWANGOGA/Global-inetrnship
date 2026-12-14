@@ -121,6 +121,13 @@ class InterviewORM(Base):
     report: Mapped[dict] = mapped_column(JSON, default=dict)
     started_at: Mapped[str | None] = mapped_column(String, nullable=True)
     completed_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The employer's final call — the AI only suggests.
+    decision: Mapped[str] = mapped_column(String, default="")  # advance | hold | reject
+    decision_note: Mapped[str] = mapped_column(Text, default="")
+    decided_by: Mapped[str | None] = mapped_column(String, nullable=True)
+    decided_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Live conversation state (a pending clarification, clarifications used).
+    live: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class InterviewAnswerORM(Base):
@@ -142,6 +149,8 @@ class InterviewAnswerORM(Base):
     signals: Mapped[dict] = mapped_column(JSON, default=dict)
     # Follow-up the AI asked after this (main) answer; "" when none.
     follow_up_question: Mapped[str] = mapped_column(Text, default="")
+    # What the interviewer said back after this answer (acknowledgement / bridge).
+    reaction: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[str] = mapped_column(String, nullable=False)
 
 
