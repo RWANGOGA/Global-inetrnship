@@ -1,46 +1,25 @@
 "use client";
-
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../../../context/AppContext";
 import {
   ApiError,
-  fetchOrganizationInternships,
-  fetchOrganizationApplicants,
-  fetchOrganizationJobs,
-  fetchJobApplicants,
-  updateJobApplicationStatus,
-  isApiEnabled,
-  exportOrgPlacementApplicantsCsv,
+  ApplicantRow,
+  EmployerPosting,
   exportOrgJobApplicantsCsv,
-  toggleJobApplicationShortlist,
+  exportOrgPlacementApplicantsCsv,
+  fetchApplicantRows,
+  fetchEmployerPostings,
+  isApiEnabled,
   toggleInternshipApplicationShortlist,
-  fetchOrganizationShortlistedInternships,
-  fetchOrganizationShortlistedJobs,
+  toggleJobApplicationShortlist,
+  transitionApplication,
 } from "../../../lib/api";
-import { Placement, ApplicationDto, Job, JobApplicationDto } from "../../../types";
 import { Icon, IconName } from "../../icons/Icons";
 import { ApplicantDetailView } from "./ApplicantDetailView";
-import { sendDirectMessage } from "../../../lib/chat";
+import { BOARD_STAGES, MOVE_LABEL, STAGE_LABEL, STAGE_TAG, employerMoves, initials, shortDate } from "./stages";
 
-function StatusBadge({ status }: { status: string }) {
-  const colors: Record<string, { label: string; className: string }> = {
-    Submitted: { label: "Submitted", className: "tg blue" },
-    "In Review": { label: "In Review", className: "tg gold" },
-    Accepted: { label: "Accepted", className: "tg green" },
-    Rejected: { label: "Rejected", className: "tg red" },
-    Withdrawn: { label: "Withdrawn", className: "tg dark" },
-  };
-  const config = colors[status] || { label: status, className: "tg" };
-  return <span className={config.className}>{config.label}</span>;
-}
-
-function TypeBadge({ isInternship }: { isInternship: boolean }) {
-  return (
-    <span className={`tg ${isInternship ? "blue" : "green"}`}>
-      <Icon name="brief" size={10} /> {isInternship ? "Internship" : "Job"}
-    </span>
-  );
-}
+type Tab = "internship" | "job" | "shortlisted";
+type View = "list" | "board";
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -51,419 +30,316 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-function LoadingSpinner({ size = 32, text }: { size?: number; text?: string }) {
+function Empty({ icon, title, text, action }: { icon: IconName; title: string; text: string; action?: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "60px", color: "var(--muted)" }}>
-      <div className="spinner" style={{ width: size, height: size, border: "3px solid var(--rule-2)", borderTopColor: "var(--blue)", borderRadius: "50%", animation: "spin 1s linear infinite" }} />
-      {text && <span style={{ marginTop: "12px", fontSize: "14px", color: "var(--ink-2)" }}>{text}</span>}
+    <div style={{ textAlign: "center", padding: "48px 24px", color: "var(--muted)" }}>
+      <div style={{ opacity: 0.3, marginBottom: 12 }}><Icon name={icon} size={40} /></div>
+      <h3 style={{ fontWeight: 700, fontSize: 16, color: "var(--ink)", marginBottom: 6 }}>{title}</h3>
+      <p style={{ fontSize: 13, maxWidth: 340, margin: "0 auto" }}>{text}</p>
+      {action && <div style={{ marginTop: 16 }}>{action}</div>}
     </div>
   );
 }
 
-function EmptyState({ icon, title, description, action }: { icon: IconName; title: string; description: string; action?: React.ReactNode }) {
+function Fit({ value }: { value: number | null }) {
+  if (value === null || value === undefined) return <span style={{ color: "var(--faint)" }}>—</span>;
+  const cls = value >= 70 ? "" : value >= 40 ? "mid" : "low";
   return (
-    <div style={{ textAlign: "center", padding: "60px 40px", color: "var(--muted)" }}>
-      <div style={{ opacity: 0.25, marginBottom: "20px" }}>
-        <Icon name={icon} size={56} />
-      </div>
-      <h3 style={{ fontWeight: 700, fontSize: "18px", marginBottom: "8px", color: "var(--ink)" }}>{title}</h3>
-      <p style={{ fontSize: "14.5px", lineHeight: 1.6, maxWidth: "320px", margin: "0 auto" }}>{description}</p>
-      {action && <div style={{ marginTop: "20px" }}>{action}</div>}
-    </div>
+    <span className={`ap-fit ${cls}`} title="Skills, course and grade match">
+      <i><s style={{ width: `${Math.max(4, Math.min(100, value))}%` }} /></i>
+      {value}%
+    </span>
   );
 }
 
-function ShortlistedCard({ student, isInternship, onRemove, onView, onInvite }: {
-  student: ApplicationDto | JobApplicationDto;
-  isInternship: boolean;
-  onRemove: () => void;
-  onView: () => void;
-  onInvite: () => void;
-}) {
+function Signals({ r }: { r: ApplicantRow }) {
+  const ai = r.ai_interview;
   return (
-    <div className="shortlisted-card">
-      <div className="card-main">
-        <div className="candidate-info">
-          <div className="candidate-avatar">
-            <Icon name="user" size={20} />
-          </div>
-          <div className="candidate-details">
-            <div className="candidate-name">Candidate {student.user_id.slice(0, 8)}…</div>
-            <div className="candidate-meta">
-              <span>{student.created_at.split("T")[0]}</span>
-              <TypeBadge isInternship={isInternship} />
-            </div>
-          </div>
-        </div>
-        <div className="candidate-status">
-          <StatusBadge status={student.status} />
-        </div>
-      </div>
-      <div className="card-actions">
-        <button type="button" className="btn btn-sm btn-ghost" onClick={onView}>
-          <Icon name="eye" size={13} /> View
-        </button>
-        <button type="button" className="btn btn-sm btn-blue" onClick={onInvite}>
-          <Icon name="send" size={13} /> Invite
-        </button>
-        <button type="button" className="btn btn-sm btn-ghost remove-btn" onClick={onRemove} title="Remove from shortlist">
-          <Icon name="x" size={13} />
-        </button>
-      </div>
+    <div className="ap-flags">
+      <span className="tg" title="Documents attached"><Icon name="doc" size={10} /> {r.documents}</span>
+      {r.has_cv && <span className="tg" title="CV attached">CV</span>}
+      {ai && (
+        <span
+          className={`tg ${ai.score !== null ? "green" : ai.status === "completed" ? "gold" : "blue"}`}
+          title="AI interview"
+        >
+          <Icon name="mic" size={10} /> {ai.score !== null ? `${ai.score}/5` : ai.status === "completed" ? "Scoring" : ai.status === "in_progress" ? "In progress" : "Invited"}
+        </span>
+      )}
+      {r.requirements_flag && <span className="tg red" title={`No longer meets: ${r.requirements_flag}`}><Icon name="alert-triangle" size={10} /> Rules changed</span>}
     </div>
   );
 }
 
 export function EmployerApplicants() {
   const { session, dashGo, toast } = useApp();
-  const [placements, setPlacements] = useState<Placement[]>([]);
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [internshipApplicants, setInternshipApplicants] = useState<Record<string, ApplicationDto[]>>({});
-  const [jobApplicants, setJobApplicants] = useState<Record<string, JobApplicationDto[]>>({});
-  const [shortlistedInternships, setShortlistedInternships] = useState<ApplicationDto[]>([]);
-  const [shortlistedJobs, setShortlistedJobs] = useState<JobApplicationDto[]>([]);
+  const [postings, setPostings] = useState<EmployerPosting[]>([]);
+  const [tab, setTab] = useState<Tab>("internship");
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [rows, setRows] = useState<ApplicantRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [rowsLoading, setRowsLoading] = useState(false);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"internships" | "jobs" | "shortlisted">("internships");
-  const [selectedId, setSelectedId] = useState<string>("");
-  const [updating, setUpdating] = useState<string | null>(null);
-  const [loadingShortlisted, setLoadingShortlisted] = useState(false);
-  // Applicant detail view
-  const [selectedApplicantId, setSelectedApplicantId] = useState<string | null>(null);
-  // View mode: table or kanban
-  const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
+  const [view, setView] = useState<View>("list");
+  const [stageFilter, setStageFilter] = useState<string>("all");
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overCol, setOverCol] = useState<string | null>(null);
 
-  const handleExportPlacementApplicants = async (id: string) => {
-    try {
-      const blob = await exportOrgPlacementApplicantsCsv(id);
-      downloadBlob(blob, `placement_${id}_applicants.csv`);
-      toast("Applicants exported!");
-    } catch {
-      toast("Failed to export applicants");
-    }
-  };
+  const enabled = isApiEnabled && session?.role === "employer";
+  const ofKind = useMemo(() => postings.filter((p) => p.kind === tab), [postings, tab]);
+  const postingId = tab === "shortlisted" ? "" : picked[tab] || ofKind[0]?.id || "";
+  const posting = postings.find((p) => p.id === postingId);
 
-  const handleExportJobApplicants = async (id: string) => {
+  const loadPostings = useCallback(async () => {
     try {
-      const blob = await exportOrgJobApplicantsCsv(id);
-      downloadBlob(blob, `job_${id}_applicants.csv`);
-      toast("Applicants exported!");
-    } catch {
-      toast("Failed to export applicants");
+      setPostings(await fetchEmployerPostings());
+      setError("");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not load your postings");
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
+
+  const loadRows = useCallback(async () => {
+    if (tab !== "shortlisted" && !postingId) {
+      setRows([]);
+      return;
+    }
+    setRowsLoading(true);
+    try {
+      setRows(await fetchApplicantRows(tab, postingId || undefined));
+    } catch (e) {
+      setRows([]);
+      toast(e instanceof Error ? e.message : "Could not load applicants");
+    } finally {
+      setRowsLoading(false);
+    }
+  }, [tab, postingId, toast]);
 
   useEffect(() => {
-    if (!isApiEnabled || session?.role !== "employer") {
+    if (!enabled) {
       setLoading(false);
       return;
     }
-    loadData();
-  }, [session]);
+    loadPostings();
+  }, [enabled, loadPostings]);
 
-  async function loadData() {
-    setLoading(true);
-    try {
-      const [placementsData, jobsData] = await Promise.all([
-        fetchOrganizationInternships(),
-        fetchOrganizationJobs(),
-      ]);
-      setPlacements(placementsData);
-      setJobs(jobsData);
+  useEffect(() => {
+    if (enabled && !loading) loadRows();
+  }, [enabled, loading, loadRows]);
 
-      if (placementsData.length > 0) {
-        setSelectedId(placementsData[0].id);
-        loadInternshipApplicants(placementsData[0].id);
-      }
-      if (jobsData.length > 0 && activeTab === "jobs") {
-        setSelectedId(jobsData[0].id);
-        loadJobApplicants(jobsData[0].id);
-      }
-      
-      if (activeTab === "shortlisted") {
-        await loadShortlistedApplications();
-      }
-      
-      setLoading(false);
-    } catch (cause) {
-      setError(cause instanceof ApiError ? cause.message : "Unable to load data");
-      setLoading(false);
+  useEffect(() => {
+    setStageFilter("all");
+    setQuery("");
+  }, [tab, postingId]);
+
+  const refresh = () => {
+    loadRows();
+    loadPostings();
+  };
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    rows.forEach((r) => { c[r.stage] = (c[r.stage] || 0) + 1; });
+    return c;
+  }, [rows]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter((r) =>
+      (stageFilter === "all" || r.stage === stageFilter) &&
+      (!q || [r.name, r.email, r.course, r.university, r.posting_title].some((v) => (v || "").toLowerCase().includes(q)))
+    );
+  }, [rows, stageFilter, query]);
+
+  const totals = useMemo(() => {
+    const t = { internship: 0, job: 0, shortlisted: 0, fresh: 0 };
+    postings.forEach((p) => {
+      t[p.kind] += p.total;
+      t.shortlisted += p.shortlisted;
+      t.fresh += p.by_stage.applied || 0;
+    });
+    return t;
+  }, [postings]);
+
+  async function move(r: ApplicantRow, stage: string) {
+    if (!r.next_stages.includes(stage)) {
+      toast(`${r.name} can't go from ${STAGE_LABEL[r.stage]} to ${STAGE_LABEL[stage]}`);
+      return;
     }
-  }
-
-  async function loadInternshipApplicants(placementId: string) {
+    setBusy(r.id);
     try {
-      const apps = await fetchOrganizationApplicants(placementId);
-      setInternshipApplicants((prev) => ({ ...prev, [placementId]: apps }));
-    } catch (cause) {
-      console.error("Failed to load internship applicants:", cause);
-    }
-  }
-
-  async function loadJobApplicants(jobId: string) {
-    try {
-      const data = await fetchJobApplicants(jobId);
-      setJobApplicants((prev) => ({ ...prev, [jobId]: data.items }));
-    } catch (cause) {
-      console.error("Failed to load job applicants:", cause);
-    }
-  }
-
-  async function loadShortlistedApplications() {
-    setLoadingShortlisted(true);
-    try {
-      const [internshipApps, jobApps] = await Promise.all([
-        fetchOrganizationShortlistedInternships(),
-        fetchOrganizationShortlistedJobs(),
-      ]);
-      setShortlistedInternships(internshipApps);
-      setShortlistedJobs(jobApps);
-    } catch (cause) {
-      console.error("Failed to load shortlisted applications:", cause);
+      await transitionApplication(r.id, stage, "");
+      toast(`${r.name} → ${STAGE_LABEL[stage]}`);
+      refresh();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not move this applicant");
     } finally {
-      setLoadingShortlisted(false);
+      setBusy(null);
     }
   }
 
-  async function handleShortlistInternship(applicationId: string, shortlist: boolean) {
+  async function toggleStar(r: ApplicantRow) {
+    setBusy(r.id);
     try {
-      await toggleInternshipApplicationShortlist(applicationId);
-      if (selectedId) loadInternshipApplicants(selectedId);
-      if (activeTab === "shortlisted") await loadShortlistedApplications();
-      toast(shortlist ? "Applicant shortlisted" : "Applicant removed from shortlist");
+      if (r.kind === "internship") await toggleInternshipApplicationShortlist(r.id);
+      else await toggleJobApplicationShortlist(r.id);
+      toast(r.shortlisted ? "Removed from shortlist" : "Added to shortlist");
+      refresh();
     } catch {
-      toast("Failed to update shortlist");
-    }
-  }
-
-  async function handleShortlistJob(applicationId: string, shortlist: boolean) {
-    try {
-      await toggleJobApplicationShortlist(applicationId);
-      if (selectedId) loadJobApplicants(selectedId);
-      if (activeTab === "shortlisted") await loadShortlistedApplications();
-      toast(shortlist ? "Applicant shortlisted" : "Applicant removed from shortlist");
-    } catch {
-      toast("Failed to update shortlist");
-    }
-  }
-
-  function handleSelectionChange(id: string) {
-    setSelectedId(id);
-    if (activeTab === "internships") {
-      if (id && !internshipApplicants[id]) loadInternshipApplicants(id);
-    } else {
-      if (id && !jobApplicants[id]) loadJobApplicants(id);
-    }
-  }
-
-  async function handleStatusUpdate(applicationId: string, status: string) {
-    setUpdating(applicationId);
-    try {
-      await updateJobApplicationStatus(applicationId, status);
-      if (activeTab === "jobs") {
-        loadJobApplicants(selectedId);
-      }
-    } catch (cause) {
-      console.error("Failed to update status:", cause);
+      toast("Could not update the shortlist");
     } finally {
-      setUpdating(null);
+      setBusy(null);
     }
   }
 
-  const currentItems = activeTab === "internships" ? placements : activeTab === "jobs" ? jobs : [];
-  const currentApplicants = activeTab === "internships"
-    ? internshipApplicants[selectedId] || []
-    : activeTab === "jobs"
-    ? jobApplicants[selectedId] || []
-    : [...shortlistedInternships, ...shortlistedJobs];
-
-type KanbanColumnConfig = {
-  id: string;
-  label: string;
-  color: "blue" | "gold" | "green" | "red" | "dark";
-  icon: IconName;
-};
-
-// Kanban columns configuration
-const STATUS_COLUMNS: KanbanColumnConfig[] = [
-  { id: "Submitted", label: "Submitted", color: "blue", icon: "send" },
-  { id: "In Review", label: "In Review", color: "gold", icon: "eye" },
-  { id: "Accepted", label: "Accepted", color: "green", icon: "check" },
-  { id: "Rejected", label: "Rejected", color: "red", icon: "x" },
-  { id: "Withdrawn", label: "Withdrawn", color: "dark", icon: "file-text" },
-];
-
-// Group applicants by status for Kanban
-const applicantsByStatus = React.useMemo(() => {
-  const grouped: Record<string, typeof currentApplicants> = {};
-  STATUS_COLUMNS.forEach((col) => { grouped[col.id] = []; });
-  currentApplicants.forEach((app) => {
-    if (grouped[app.status]) {
-      grouped[app.status].push(app);
-    } else {
-      grouped[app.status] = [app];
+  async function exportCsv() {
+    if (!posting) return;
+    try {
+      const blob = posting.kind === "internship"
+        ? await exportOrgPlacementApplicantsCsv(posting.id)
+        : await exportOrgJobApplicantsCsv(posting.id);
+      downloadBlob(blob, `${posting.title.replace(/[^\w]+/g, "_")}_applicants.csv`);
+    } catch {
+      toast("Could not export applicants");
     }
-  });
-  return grouped;
-}, [currentApplicants]);
-
-// Drag and drop handlers for Kanban
-const [draggedId, setDraggedId] = useState<string | null>(null);
-
-const handleDragStart = (e: React.DragEvent, appId: string) => {
-  setDraggedId(appId);
-  e.dataTransfer.effectAllowed = "move";
-};
-
-const handleDragOver = (e: React.DragEvent) => {
-  e.preventDefault();
-  e.dataTransfer.dropEffect = "move";
-};
-
-const handleDrop = async (e: React.DragEvent, targetStatus: string) => {
-  e.preventDefault();
-  if (!draggedId || draggedId === targetStatus) return;
-  
-  setDraggedId(null);
-  
-  // Find the application being dragged
-  const app = currentApplicants.find((a) => a.id === draggedId);
-  if (!app) return;
-  
-  // Optimistic update
-  setDraggedId(null);
-  
-  try {
-    await updateJobApplicationStatus(draggedId, targetStatus);
-    if (activeTab === "jobs") {
-      loadJobApplicants(selectedId);
-    } else if (activeTab === "internships") {
-      // For internships, we'd need a similar update function
-      loadInternshipApplicants(selectedId);
-    }
-    toast(`Application moved to ${targetStatus}`);
-  } catch (cause) {
-    console.error("Failed to update status:", cause);
-    toast("Failed to update status");
   }
-};
 
-// Kanban Card Component
-function KanbanCard({ app }: { app: ApplicationDto | JobApplicationDto }) {
-  return (
-    <div
-      className="kanban-card"
-      draggable
-      onDragStart={(e) => handleDragStart(e, app.id)}
-      onClick={() => setSelectedApplicantId(app.id)}
-    >
-      <div className="kanban-card-header">
-        <div className="candidate-info">
-          <div className="candidate-avatar">
-            <Icon name="user" size={16} />
-          </div>
-          <div>
-            <div className="candidate-name">Candidate {app.user_id.slice(0, 8)}…</div>
-            <div className="candidate-date">{app.created_at.split("T")[0]}</div>
-          </div>
-        </div>
-        {app.shortlisted && (
-          <span className="tg blue" style={{ fontSize: "9px" }}>
-            <Icon name="check" size={9} /> Shortlisted
-          </span>
-        )}
-      </div>
-      <div className="kanban-card-body">
-        <StatusBadge status={app.status} />
-        {"requirements_flag" in app && app.requirements_flag ? (
-          <span className="tg red" title={app.requirements_flag} style={{ fontSize: "9px" }}>
-            Requirements changed
-          </span>
-        ) : null}
-        <div className="kanban-card-meta">
-          <span className="tg blue"><Icon name="doc" size={10} /> View Details</span>
-        </div>
-      </div>
+  // ---- Detail view replaces the list, with a way back.
+  if (openId) {
+    return (
+      <>
+        <button type="button" className="ap-back" onClick={() => { setOpenId(null); refresh(); }}>
+          <Icon name="chevron-left" size={14} /> All applicants{posting && tab !== "shortlisted" ? ` · ${posting.title}` : ""}
+        </button>
+        <ApplicantDetailView applicationId={openId} onClose={() => { setOpenId(null); refresh(); }} />
+      </>
+    );
+  }
+
+  if (!enabled) {
+    return <Empty icon="lock" title="Employers only" text="Sign in with an employer account to review applicants." />;
+  }
+
+  const quickNext = (r: ApplicantRow) => employerMoves(r.next_stages).find((s) => s !== "rejected");
+
+  const table = (
+    <div style={{ overflowX: "auto" }}>
+      <table className="dtable ap-table">
+        <thead>
+          <tr>
+            <th>Candidate</th>
+            <th className="hide-sm">Applied</th>
+            <th>Stage</th>
+            <th className="hide-sm">Fit</th>
+            <th className="hide-sm">Signals</th>
+            <th style={{ textAlign: "right" }}>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visible.map((r) => {
+            const next = quickNext(r);
+            return (
+              <tr key={r.id} className="click" onClick={() => setOpenId(r.id)}>
+                <td>
+                  <div className="ap-who">
+                    <span className="ap-av">{initials(r.name)}</span>
+                    <div style={{ minWidth: 0 }}>
+                      <b>{r.name}</b>
+                      <span>
+                        {tab === "shortlisted" ? `${r.posting_title} · ` : ""}
+                        {[r.course, r.cgpa ? `CGPA ${r.cgpa.toFixed(2)}` : ""].filter(Boolean).join(" · ") || r.email}
+                      </span>
+                    </div>
+                  </div>
+                </td>
+                <td className="hide-sm num">{shortDate(r.created_at)}</td>
+                <td><span className={STAGE_TAG[r.stage] || "tg"}>{STAGE_LABEL[r.stage] || r.stage_label}</span></td>
+                <td className="hide-sm"><Fit value={r.fit} /></td>
+                <td className="hide-sm"><Signals r={r} /></td>
+                <td onClick={(e) => e.stopPropagation()}>
+                  <div className="acts">
+                    {next && (
+                      <button type="button" className="btn btn-sm" disabled={busy === r.id} onClick={() => move(r, next)}>
+                        {MOVE_LABEL[next]}
+                      </button>
+                    )}
+                    {(r.shortlisted || next !== "shortlist") && <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      disabled={busy === r.id}
+                      title={r.shortlisted ? "Remove from shortlist" : "Add to shortlist"}
+                      aria-label={r.shortlisted ? "Remove from shortlist" : "Add to shortlist"}
+                      onClick={() => toggleStar(r)}
+                    >
+                      <Icon name={r.shortlisted ? "check" : "plus"} size={12} /> {r.shortlisted ? "On shortlist" : "Shortlist"}
+                    </button>}
+                    <button type="button" className="btn btn-sm btn-blue" onClick={() => setOpenId(r.id)}>
+                      Open <Icon name="arrow" size={12} />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
-}
 
-// Kanban Column Component
-function KanbanColumn({ column, apps }: { column: KanbanColumnConfig; apps: typeof currentApplicants }) {
-  const colorMap: Record<string, string> = {
-    blue: "var(--blue)",
-    gold: "var(--gold)",
-    green: "var(--green)",
-    red: "var(--red)",
-    dark: "var(--ink)",
-  };
-  const tintMap: Record<string, string> = {
-    blue: "var(--blue-tint)",
-    gold: "var(--gold-tint)",
-    green: "var(--green-tint)",
-    red: "var(--red-tint)",
-    dark: "var(--ink-1)",
-  };
-  const color = colorMap[column.color] || "var(--ink)";
-  const tint = tintMap[column.color] || "var(--paper-2)";
-
-  return (
-    <div 
-      className="kanban-column"
-      onDragOver={handleDragOver}
-      onDrop={(e) => handleDrop(e, column.id)}
-    >
-      <div className="kanban-column-header" style={{ background: tint, borderColor: color }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <span style={{ color }}>
-            <Icon name={column.icon} size={14} />
-          </span>
-          <span style={{ fontWeight: 700, fontSize: "13px", color }}>{column.label}</span>
-        </div>
-        <span className="kanban-count" style={{ background: color, color: "white" }}>
-          {apps.length}
-        </span>
-      </div>
-      <div className="kanban-cards">
-        {apps.length === 0 ? (
-          <div className="kanban-empty" style={{ color: "var(--muted)" }}>
-            <div style={{ opacity: 0.3, marginBottom: "8px", display: "block" }}>
-              <Icon name="inbox" size={24} />
+  const board = (
+    <div className="ap-board">
+      {BOARD_STAGES.map((stage) => {
+        const cards = visible.filter((r) => r.stage === stage);
+        return (
+          <div
+            key={stage}
+            className={`ap-col ${overCol === stage ? "over" : ""}`}
+            onDragOver={(e) => { e.preventDefault(); setOverCol(stage); }}
+            onDragLeave={() => setOverCol(null)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOverCol(null);
+              const r = rows.find((x) => x.id === dragId);
+              setDragId(null);
+              if (r && r.stage !== stage) move(r, stage);
+            }}
+          >
+            <h4>{STAGE_LABEL[stage]} <span>{cards.length}</span></h4>
+            <div className="cards">
+              {cards.length === 0 && <div className="ap-empty">Drop here</div>}
+              {cards.map((r) => (
+                <div
+                  key={r.id}
+                  className="ap-card"
+                  draggable
+                  onDragStart={() => setDragId(r.id)}
+                  onClick={() => setOpenId(r.id)}
+                >
+                  <div className="ap-who">
+                    <span className="ap-av">{initials(r.name)}</span>
+                    <div style={{ minWidth: 0 }}>
+                      <b>{r.name}</b>
+                      <span>{r.course || r.email}</span>
+                    </div>
+                  </div>
+                  <Signals r={r} />
+                  <div className="meta">
+                    <span>{shortDate(r.created_at)}</span>
+                    <Fit value={r.fit} />
+                  </div>
+                </div>
+              ))}
             </div>
-            Drop here
           </div>
-        ) : (
-          apps.map((app) => <KanbanCard key={app.id} app={app} />)
-        )}
-      </div>
+        );
+      })}
     </div>
   );
-}
-
-// Kanban Board Component
-function KanbanBoard() {
-  return (
-    <div className="kanban-board">
-      {STATUS_COLUMNS.map((column) => (
-        <KanbanColumn 
-          key={column.id} 
-          column={column} 
-          apps={applicantsByStatus[column.id] || []} 
-        />
-      ))}
-    </div>
-  );
-}
-
-  const totalApplicants = Object.values(
-    activeTab === "internships" ? internshipApplicants : jobApplicants
-  ).flat().length;
-  const shortlistedCount = Object.values(
-    activeTab === "internships" ? internshipApplicants : jobApplicants
-  ).flat().filter((a) => a.shortlisted).length;
-
-  const allShortlisted = [...shortlistedInternships, ...shortlistedJobs];
-  const totalShortlisted = allShortlisted.length;
 
   return (
     <>
@@ -471,549 +347,127 @@ function KanbanBoard() {
         <div>
           <h2>Applicants</h2>
           <p>
-            {totalApplicants} candidate{totalApplicants === 1 ? "" : "s"} · {shortlistedCount} shortlisted
+            {totals.internship + totals.job} applicants across {postings.length} posting{postings.length === 1 ? "" : "s"}
+            {totals.fresh > 0 ? ` · ${totals.fresh} new to review` : ""}
           </p>
         </div>
-        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-            {selectedId && activeTab === "internships" && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => handleExportPlacementApplicants(selectedId)}>
-                <Icon name="download" size={13} /> Export CSV
-              </button>
-            )}
-            {selectedId && activeTab === "jobs" && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => handleExportJobApplicants(selectedId)}>
-                <Icon name="download" size={13} /> Export CSV
-              </button>
-            )}
-            {activeTab !== "shortlisted" && (
-              <div className="view-mode-toggle" style={{ display: "flex", gap: "4px", background: "var(--paper-2)", borderRadius: "var(--r-md)", padding: "4px", border: "1px solid var(--rule)" }}>
-                <button
-                  type="button"
-                  className={`view-mode-btn ${viewMode === "table" ? "active" : ""}`}
-                  onClick={() => setViewMode("table")}
-                  style={{ padding: "8px 12px", borderRadius: "var(--r-sm)", background: "transparent", border: "none", cursor: "pointer", color: viewMode === "table" ? "var(--blue)" : "var(--ink-2)", fontWeight: 600, fontSize: "12px" }}
-                >
-                  <Icon name="brief" size={14} /> Table
-                </button>
-                <button
-                  type="button"
-                  className={`view-mode-btn ${viewMode === "kanban" ? "active" : ""}`}
-                  onClick={() => setViewMode("kanban")}
-                  style={{ padding: "8px 12px", borderRadius: "var(--r-sm)", background: "transparent", border: "none", cursor: "pointer", color: viewMode === "kanban" ? "var(--blue)" : "var(--ink-2)", fontWeight: 600, fontSize: "12px" }}
-                >
-                  <Icon name="inbox" size={14} /> Kanban
-                </button>
-              </div>
-            )}
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {posting && tab !== "shortlisted" && (
+            <button type="button" className="btn btn-sm btn-ghost" onClick={exportCsv}>
+              <Icon name="download" size={13} /> Export CSV
+            </button>
+          )}
+          <div className="ap-toggle" role="group" aria-label="Layout">
+            <button type="button" className={view === "list" ? "on" : ""} onClick={() => setView("list")}>
+              <Icon name="menu" size={12} /> List
+            </button>
+            <button type="button" className={view === "board" ? "on" : ""} onClick={() => setView("board")}>
+              <Icon name="inbox" size={12} /> Board
+            </button>
           </div>
         </div>
+      </div>
+
       <div className="seg">
-        <button
-          type="button"
-          className={activeTab === "internships" ? "on" : ""}
-          onClick={() => setActiveTab("internships")}
-        >
-          <Icon name="brief" size={14} /> Internships
+        <button type="button" className={tab === "internship" ? "on" : ""} onClick={() => setTab("internship")}>
+          <Icon name="brief" size={14} /> Placements <span className="n">{totals.internship}</span>
         </button>
-        <button
-          type="button"
-          className={activeTab === "jobs" ? "on" : ""}
-          onClick={() => setActiveTab("jobs")}
-        >
-          <Icon name="brief" size={14} /> Jobs
+        <button type="button" className={tab === "job" ? "on" : ""} onClick={() => setTab("job")}>
+          <Icon name="bldg" size={14} /> Jobs <span className="n">{totals.job}</span>
         </button>
-        <button
-          type="button"
-          className={activeTab === "shortlisted" ? "on" : ""}
-          onClick={() => setActiveTab("shortlisted")}
-        >
-          <Icon name="check" size={14} /> Shortlisted
-          {totalShortlisted > 0 && <span className="n">{totalShortlisted}</span>}
+        <button type="button" className={tab === "shortlisted" ? "on" : ""} onClick={() => setTab("shortlisted")}>
+          <Icon name="user-check" size={14} /> Shortlisted <span className="n">{totals.shortlisted}</span>
         </button>
       </div>
 
-      {activeTab !== "shortlisted" && currentItems.length > 0 && (
-        <div className="field" style={{ maxWidth: "420px", marginBottom: "14px" }}>
-          <label>Select {activeTab === "internships" ? "placement" : "job"}</label>
-          <select
-            value={selectedId}
-            onChange={(e) => handleSelectionChange(e.target.value)}
-          >
-            {currentItems.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title} ({activeTab === "internships"
-                  ? (item as Placement).applicants
-                  : (item as Job).applicants || 0} applicants)
-              </option>
-            ))}
-          </select>
+      {error && <div className="tnote warn" role="alert" style={{ marginBottom: 14 }}>{error}</div>}
+
+      {loading ? (
+        <Empty icon="spinner" title="Loading applicants…" text="" />
+      ) : tab !== "shortlisted" && ofKind.length === 0 ? (
+        <div className="panel">
+          <Empty
+            icon="brief"
+            title={`No ${tab === "internship" ? "placements" : "jobs"} yet`}
+            text={`Post a ${tab === "internship" ? "placement" : "job"}; applicants will show up here.`}
+            action={
+              <button type="button" className="btn btn-blue" onClick={() => dashGo(tab === "internship" ? "placements" : "jobs")}>
+                <Icon name="plus" size={13} /> Post a {tab === "internship" ? "placement" : "job"}
+              </button>
+            }
+          />
         </div>
-      )}
-
-      {activeTab !== "shortlisted" && currentItems.length === 0 && (
-        <EmptyState
-          icon="brief"
-          title={`No ${activeTab === "internships" ? "placements" : "jobs"} posted yet`}
-          description={`Create your first ${activeTab === "internships" ? "placement" : "job"} to start receiving applications.`}
-          action={
-            <button type="button" className="btn btn-blue" onClick={() => dashGo(activeTab === "internships" ? "placements" : "jobs")}>
-              <Icon name="plus" size={14} /> Create {activeTab === "internships" ? "Placement" : "Job"}
-            </button>
-          }
-        />
-      )}
-
-      <div className="panel">
-        {activeTab === "shortlisted" ? (
-          <> 
-            {loadingShortlisted ? (
-              <LoadingSpinner text="Loading shortlisted candidates..." />
-            ) : totalShortlisted === 0 ? (
-              <EmptyState
-                icon="check"
-                title="No shortlisted candidates yet"
-                description="Shortlist applicants from your placements or jobs to see them here."
-              />
-            ) : (
-              <div
-                className="shortlisted-grid"
-                style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "14px" }}
+      ) : (
+        <>
+          <div className="ap-bar">
+            {tab !== "shortlisted" && (
+              <select
+                aria-label={tab === "internship" ? "Placement" : "Job"}
+                value={postingId}
+                onChange={(e) => setPicked((p) => ({ ...p, [tab]: e.target.value }))}
               >
-                {allShortlisted.map((app) => {
-                  const isInternship = (app as ApplicationDto).placement_id !== undefined;
+                {ofKind.map((p) => {
+                  const fresh = p.by_stage.applied || 0;
+                  const state = p.review_status === "pending_review" ? " · waiting for approval" : p.status === "Closed" ? " · closed" : "";
                   return (
-                    <ShortlistedCard
-                      key={app.id}
-                      student={app}
-                      isInternship={isInternship}
-                      onRemove={() => isInternship ? handleShortlistInternship(app.id, false) : handleShortlistJob(app.id, false)}
-                      onView={() => setSelectedApplicantId(app.id)}
-                      onInvite={async () => {
-                        const msg = window.prompt("Invite message:", "We'd like to invite you to an interview.");
-                        if (!msg) return;
-                        try {
-                          await sendDirectMessage(app.user_id, msg);
-                          toast("Invitation sent");
-                        } catch (e) {
-                          toast(e instanceof Error ? e.message : "Could not send invitation");
-                        }
-                      }}
-                    />
+                    <option key={p.id} value={p.id}>
+                      {p.title} — {p.total} applicant{p.total === 1 ? "" : "s"}{fresh ? `, ${fresh} new` : ""}{state}
+                    </option>
                   );
                 })}
-              </div>
+              </select>
             )}
-          </>
-) : (
-            <>
-              {(loading ? (
-                <LoadingSpinner text="Loading applicants..." />
-              ) : currentApplicants.length === 0 ? (
-                <EmptyState
-                  icon="user"
-                  title={`No applicants for this ${activeTab === "internships" ? "placement" : "job"}`}
-                  description="When candidates apply, they will appear here."
-                />
-              ) : viewMode === "kanban" ? (
-                <KanbanBoard />
-              ) : (
-                <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Candidate</th>
-                      <th>Status</th>
-                      <th className="hide-xs">Documents</th>
-                      <th className="hide-xs">Fit</th>
-                      <th style={{ width: "220px" }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentApplicants.map((app) => (
-                      <tr key={app.id}>
-                        <td className="candidate-cell" data-label="Candidate">
-                          <div className="candidate-info">
-                            <div className="candidate-avatar">
-                              <Icon name="user" size={18} />
-                            </div>
-                            <div>
-                              <div className="candidate-name">Candidate {app.user_id.slice(0, 8)}…</div>
-                              <div className="candidate-date">{app.created_at.split("T")[0]}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td data-label="Status">
-                          <StatusBadge status={app.status} />
-                        </td>
-                        <td className="hide-xs" data-label="Documents">
-                          {"requirements_flag" in app && app.requirements_flag ? (
-                            <span className="tg red" title={app.requirements_flag}>
-                              <Icon name="alert-triangle" size={10} /> Requirements changed
-                            </span>
-                          ) : "document_ids" in app && activeTab !== "jobs" ? (
-                            <span className="tg"><Icon name="doc" size={10} /> {app.document_ids.length} attached</span>
-                          ) : (
-                            <span className="tg blue"><Icon name="doc" size={10} /> View CV</span>
-                          )}
-                        </td>
-                        <td className="hide-xs num" data-label="Fit">
-                          {activeTab === "internships" ? "93%" : "—"}
-                        </td>
-                        <td className="actions-cell" data-label="Actions">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-ghost"
-                            onClick={() => setSelectedApplicantId(app.id)}
-                            style={{ marginRight: "8px" }}
-                          >
-                            <Icon name="eye" size={12} /> View
-                          </button>
-                          {activeTab === "jobs" && ["Submitted", "In Review"].includes(app.status) && (
-                            <div className="action-group">
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-blue"
-                                disabled={updating === app.id}
-                                onClick={() => handleStatusUpdate(app.id, "Accepted")}
-                              >
-                                <Icon name="check" size={12} /> Accept
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-red"
-                                disabled={updating === app.id}
-                                onClick={() => handleStatusUpdate(app.id, "Rejected")}
-                              >
-                                <Icon name="x" size={12} /> Reject
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm"
-                                disabled={updating === app.id}
-                                onClick={() => handleStatusUpdate(app.id, "In Review")}
-                              >
-                                <Icon name="eye" size={12} /> Review
-                              </button>
-                            </div>
-                          )}
-                          {activeTab === "internships" && (
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-ghost"
-                              onClick={async () => {
-                                const msg = window.prompt("Invite message:", "We'd like to invite you to an interview.");
-                                if (!msg) return;
-                                try {
-                                  await sendDirectMessage(app.user_id, msg);
-                                  toast("Invitation sent");
-                                } catch (e) {
-                                  toast(e instanceof Error ? e.message : "Could not send invitation");
-                                }
-                              }}
-                            >
-                              <Icon name="send" size={12} /> Invite
-                            </button>
-                          )}
-                          {["Submitted", "In Review", "Accepted"].includes(app.status) && (
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${app.shortlisted ? "btn-blue shortlisted" : "btn-ghost"}`}
-                              disabled={updating === app.id}
-                              onClick={() => {
-                                if (activeTab === "internships") {
-                                  handleShortlistInternship(app.id, !app.shortlisted);
-                                } else {
-                                  handleShortlistJob(app.id, !app.shortlisted);
-                                }
-                              }}
-                            >
-                              <Icon name={app.shortlisted ? "check" : "plus"} size={12} />
-                              {app.shortlisted ? " Shortlisted" : " Shortlist"}
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ))}
-          </>
-        )}
-      </div>
+            <input
+              type="search"
+              placeholder="Search name, email, course…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search applicants"
+            />
+          </div>
 
-      <style jsx>{`
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-        .page-header {
-          padding: 8px 0 20px;
-          border-bottom: 2px solid var(--rule);
-          margin-bottom: 8px;
-        }
-        .header-content {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 16px;
-          margin-bottom: 16px;
-        }
-        .page-title {
-          font-weight: 800;
-          font-size: var(--fs-3xl);
-          margin-bottom: 4px;
-          color: var(--ink);
-          letter-spacing: -0.5px;
-          line-height: 1.15;
-        }
-        .page-subtitle {
-          color: var(--ink-2);
-          font-size: var(--fs-base);
-          font-weight: 500;
-          margin: 0;
-        }
-        .header-actions {
-          display: flex;
-          gap: 10px;
-          flex-wrap: wrap;
-        }
-        .tab-bar {
-          display: flex;
-          gap: 4px;
-          background: var(--paper-2);
-          border-radius: var(--r-lg);
-          padding: 4px;
-          border: 1px solid var(--rule);
-        }
-        .tab-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          padding: 10px 18px;
-          border-radius: var(--r-md);
-          font-size: 13px;
-          font-weight: 600;
-          color: var(--ink-2);
-          background: transparent;
-          border: none;
-          cursor: pointer;
-          transition: all 0.15s ease;
-          position: relative;
-        }
-        .tab-btn:hover {
-          color: var(--ink);
-          background: var(--white);
-        }
-        .tab-btn.active {
-          color: var(--blue);
-          background: var(--white);
-          box-shadow: 0 1px 3px var(--shadow-1);
-        }
-        .tab-badge {
-          background: var(--blue);
-          color: white;
-          font-size: 10px;
-          font-weight: 700;
-          padding: 2px 7px;
-          border-radius: var(--r-pill);
-          margin-left: 4px;
-        }
-        .selection-panel {
-          margin-bottom: 20px;
-        }
-        .selection-label {
-          display: block;
-          font-size: 12.5px;
-          font-weight: 600;
-          color: var(--ink-2);
-          margin-bottom: 8px;
-        }
-        .select-field {
-          border: 1px solid var(--rule-2);
-          border-radius: var(--r-md);
-          background: var(--white);
-          height: 48px;
-          padding: 0 16px;
-          padding-right: 44px;
-          font-size: 14px;
-          outline: 0;
-          max-width: 480px;
-          width: 100%;
-          appearance: none;
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='1.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-          background-repeat: no-repeat;
-          background-position: right 14px center;
-          transition: border-color 0.15s ease, box-shadow 0.15s ease;
-        }
-        .select-field:focus {
-          border-color: var(--blue);
-          box-shadow: 0 0 0 3px var(--blue-tint);
-        }
-        .data-panel {
-          background: var(--white);
-          border: 1px solid var(--rule);
-          border-radius: var(--r-xl);
-          box-shadow: 0 1px 3px var(--shadow-1), 0 0 0 1px var(--rule-2);
-          overflow: hidden;
-        }
-        .table-container {
-          overflow-x: auto;
-        }
-        .data-table {
-          width: 100%;
-          border-collapse: collapse;
-          font-size: 13.5px;
-        }
-        .data-table th {
-          text-align: left;
-          padding: 14px 18px;
-          font-weight: 600;
-          font-size: 11.5px;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-          color: var(--muted);
-          background: var(--paper-2);
-          border-bottom: 1px solid var(--rule);
-        }
-        .data-table td {
-          padding: 16px 18px;
-          border-bottom: 1px solid var(--rule-2);
-          vertical-align: middle;
-        }
-        .data-table tr:last-child td {
-          border-bottom: none;
-        }
-        .data-table tbody tr {
-          transition: background-color 0.1s;
-        }
-        .data-table tbody tr:hover {
-          background: var(--paper-2);
-        }
-        .candidate-cell {
-          min-width: 220px;
-        }
-        .candidate-info {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        }
-        .candidate-avatar {
-          width: 36px;
-          height: 36px;
-          border-radius: var(--r-lg);
-          background: var(--blue-tint);
-          color: var(--blue);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .candidate-name {
-          font-weight: 600;
-          font-size: 14px;
-          color: var(--ink);
-        }
-        .candidate-date {
-          font-size: 12px;
-          color: var(--muted);
-        }
-        .candidate-meta {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          margin-top: 4px;
-        }
-        .actions-cell {
-          white-space: nowrap;
-        }
-        .action-group {
-          display: flex;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-        .shortlisted-card {
-          background: var(--white);
-          border: 1px solid var(--rule);
-          border-radius: var(--r-xl);
-          padding: 20px;
-          transition: box-shadow 0.15s ease, border-color 0.15s ease;
-        }
-        .shortlisted-card:hover {
-          box-shadow: 0 4px 12px var(--shadow-2);
-          border-color: var(--blue);
-        }
-        .card-main {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 16px;
-        }
-        .candidate-info {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        }
-        .candidate-avatar {
-          width: 40px;
-          height: 40px;
-          border-radius: var(--r-lg);
-          background: var(--blue-tint);
-          color: var(--blue);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .candidate-name {
-          font-weight: 600;
-          font-size: var(--fs-base);
-          color: var(--ink);
-        }
-        .candidate-meta {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          margin-top: 4px;
-          font-size: 12.5px;
-          color: var(--muted);
-        }
-        .candidate-status {
-          flex-shrink: 0;
-        }
-        .card-actions {
-          display: flex;
-          gap: 8px;
-          border-top: 1px solid var(--rule);
-          padding-top: 16px;
-          justify-content: flex-end;
-        }
-        .card-actions .btn {
-          flex-shrink: 0;
-        }
-        .remove-btn {
-          color: var(--red);
-          border-color: var(--red);
-        }
-        .remove-btn:hover {
-          background: var(--red-tint);
-        }
-        .shortlisted-grid {
-          display: grid;
-          gap: 16px;
-          grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
-        }
-        .btn-blue.shortlisted { background: var(--blue); color: white; }
-        
-        @media (max-width: 768px) {
-          .page-title { font-size: 26px; }
-          .tab-btn { padding: 10px 12px; font-size: 12px; }
-          .shortlisted-grid { grid-template-columns: 1fr; }
-        }
-      `}</style>
-      {selectedApplicantId && (
-        <ApplicantDetailView
-          applicationId={selectedApplicantId}
-          onClose={() => setSelectedApplicantId(null)}
-        />
+          {view === "list" && rows.length > 0 && (
+            <div className="ap-chips">
+              <button type="button" className={`ap-chip ${stageFilter === "all" ? "on" : ""}`} onClick={() => setStageFilter("all")}>
+                All <b>{rows.length}</b>
+              </button>
+              {BOARD_STAGES.filter((s) => counts[s]).map((s) => (
+                <button key={s} type="button" className={`ap-chip ${stageFilter === s ? "on" : ""}`} onClick={() => setStageFilter(s)}>
+                  {STAGE_LABEL[s]} <b>{counts[s]}</b>
+                </button>
+              ))}
+              {counts.withdrawn ? (
+                <button type="button" className={`ap-chip ${stageFilter === "withdrawn" ? "on" : ""}`} onClick={() => setStageFilter("withdrawn")}>
+                  Withdrawn <b>{counts.withdrawn}</b>
+                </button>
+              ) : null}
+            </div>
+          )}
+
+          {rowsLoading && rows.length === 0 ? (
+            <div className="panel"><Empty icon="spinner" title="Loading…" text="" /></div>
+          ) : rows.length === 0 ? (
+            <div className="panel">
+              <Empty
+                icon={tab === "shortlisted" ? "user-check" : "user"}
+                title={tab === "shortlisted" ? "Nobody shortlisted yet" : "No applicants yet"}
+                text={
+                  tab === "shortlisted"
+                    ? "Use the + button on an applicant to keep them here."
+                    : posting?.review_status === "pending_review"
+                    ? "This posting is waiting for admin approval. Students can apply once it is approved."
+                    : "When candidates apply, they will appear here."
+                }
+              />
+            </div>
+          ) : view === "board" ? (
+            board
+          ) : visible.length === 0 ? (
+            <div className="panel"><Empty icon="search" title="No matches" text="Try another name or stage." /></div>
+          ) : (
+            <div className="panel">{table}</div>
+          )}
+        </>
       )}
     </>
   );

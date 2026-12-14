@@ -3098,3 +3098,50 @@ export async function deleteSavedSearch(id: string): Promise<{ deleted: boolean 
 export async function fetchSavedSearchMatches(id: string): Promise<SavedSearchMatchesDto> {
   return getJson<SavedSearchMatchesDto>(`/saved-searches/${id}/matches`);
 }
+
+// ---------- Employer Applicants screen ----------
+export type PostingKind = "internship" | "job";
+export interface EmployerPosting {
+  id: string;
+  kind: PostingKind;
+  title: string;
+  opportunity_type: string;
+  review_status: string;
+  status: string;
+  closes_at: string | null;
+  total: number;
+  by_stage: Record<string, number>;
+  shortlisted: number;
+}
+export interface ApplicantRow {
+  id: string;
+  kind: PostingKind;
+  posting_id: string;
+  posting_title: string;
+  user_id: string;
+  name: string;
+  email: string;
+  course: string;
+  year: string;
+  university: string;
+  cgpa: number | null;
+  status: string;
+  stage: string;
+  stage_label: string;
+  next_stages: string[];
+  shortlisted: boolean;
+  created_at: string;
+  documents: number;
+  has_cv: boolean;
+  fit: number | null;
+  requirements_flag: string;
+  ai_interview: { status: string; score: number | null; recommendation: string | null } | null;
+}
+export async function fetchEmployerPostings(): Promise<EmployerPosting[]> {
+  return getJson<EmployerPosting[]>("/organization/postings");
+}
+export async function fetchApplicantRows(kind: PostingKind | "shortlisted", postingId?: string): Promise<ApplicantRow[]> {
+  const q = new URLSearchParams({ kind });
+  if (postingId) q.set("posting_id", postingId);
+  return getJson<ApplicantRow[]>(`/organization/applicant-rows?${q.toString()}`);
+}
