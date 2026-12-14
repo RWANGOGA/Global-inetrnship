@@ -60,6 +60,7 @@ from app.presentation.routers import (
     admin_monitoring,
     admin_documents,
     partners,
+    tracer,
 )
 
 
@@ -129,6 +130,7 @@ def create_sub_app() -> FastAPI:
     sub.include_router(admin_monitoring.router)
     sub.include_router(admin_documents.router)
     sub.include_router(partners.router)
+    sub.include_router(tracer.router)
     return sub
 
 

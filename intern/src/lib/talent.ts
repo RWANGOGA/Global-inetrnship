@@ -686,3 +686,111 @@ export function passwordProblem(password: string, email = ""): string | null {
   if (local.length >= 4 && password.toLowerCase().includes(local)) return "Don't include your email name in the password.";
   return null;
 }
+
+// ---- Graduate tracer studies ---------------------------------------------
+
+export type TracerStatus = "draft" | "open" | "closed";
+
+export interface TracerStudy {
+  id: string;
+  title: string;
+  description: string;
+  graduation_years: string[];
+  courses: string[];
+  status: TracerStatus;
+  closes_at: string | null;
+  created_at: string;
+  opened_at: string | null;
+  invited: number;
+  responded: number;
+  response_rate: number;
+}
+
+export interface TracerMeta {
+  employment: Record<string, string>;
+  sectors: string[];
+  salary_bands: string[];
+  related: Record<string, string>;
+  years?: string[];
+  courses?: string[];
+  graduates?: number;
+}
+
+export interface TracerCount {
+  key: string;
+  label: string;
+  count: number;
+  percent: number;
+}
+
+export interface TracerResults {
+  study: TracerStudy;
+  responses: number;
+  working_percent: number;
+  related_percent: number;
+  median_months_to_job: number | null;
+  average_internship_rating: number | null;
+  employment: TracerCount[];
+  sectors: TracerCount[];
+  salary: TracerCount[];
+  related: TracerCount[];
+  internship_rating: TracerCount[];
+  by_course: { course: string; responses: number; working_percent: number; related_percent: number }[];
+  hidden_small_groups: number;
+  min_group: number;
+  skills_gaps: { text: string; count: number }[];
+  not_responded: { name: string; email: string; course: string; graduation_year: string }[];
+}
+
+export interface TracerAnswer {
+  employment_status: string;
+  employer_name: string;
+  sector: string;
+  job_title: string;
+  salary_band: string;
+  months_to_first_job: number | null;
+  related_to_course: string;
+  internship_rating: number | null;
+  skills_gaps: string;
+  comments: string;
+  submitted_at?: string;
+  updated_at?: string;
+}
+
+export interface MyTracerStudy {
+  id: string;
+  title: string;
+  description: string;
+  status: TracerStatus;
+  closes_at: string | null;
+  response: TracerAnswer | null;
+}
+
+export interface TracerStudyInput {
+  title: string;
+  description: string;
+  graduation_years: string[];
+  courses: string[];
+  closes_at: string | null;
+  open_now: boolean;
+}
+
+export const fetchTracerMeta = () => request<TracerMeta>("GET", "/tracer-studies/meta");
+export const fetchTracerStudies = () => request<TracerStudy[]>("GET", "/tracer-studies");
+export const createTracerStudy = (input: TracerStudyInput) => request<TracerStudy>("POST", "/tracer-studies", input);
+export const updateTracerStudy = (id: string, patch: Partial<Pick<TracerStudy, "title" | "description" | "closes_at">> & { status?: "open" | "closed" }) =>
+  request<TracerStudy>("PATCH", `/tracer-studies/${id}`, patch);
+export const remindTracerStudy = (id: string) => request<{ sent: number }>("POST", `/tracer-studies/${id}/remind`);
+export const fetchTracerResults = (id: string) => request<TracerResults>("GET", `/tracer-studies/${id}/results`);
+export const fetchMyTracerStudies = () => request<MyTracerStudy[]>("GET", "/tracer-studies/mine");
+export const answerTracerStudy = (id: string, answer: TracerAnswer) =>
+  request<TracerAnswer>("PUT", `/tracer-studies/${id}/response`, answer);
+
+export async function downloadTracerCsv(id: string): Promise<Blob> {
+  const token = getToken();
+  const res = await fetch(`${API_BASE}/tracer-studies/${id}/export`, {
+    headers: { Accept: "text/csv", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  if (!res.ok) throw new ApiError(res.status, "Could not export the answers");
+  return res.blob();
+}

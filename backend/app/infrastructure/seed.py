@@ -14,7 +14,7 @@ import os
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
-from app.infrastructure.orm import JobORM, OrganisationORM, PlacementORM, UserORM
+from app.infrastructure.orm import JobORM, OrganisationORM, PlacementORM, StudentProfileORM, UserORM
 
 # --- Non-sensitive demo data (safe for public repo) ---
 
@@ -72,6 +72,33 @@ DEMO_USERS: list[dict] = [
 ]
 
 
+# Graduates for tracer studies (demo only; created with a fresh database).
+# Brian (above) is also marked as a 2025 Computer Science graduate.
+DEMO_GRADUATES: list[dict] = [
+    {"email": "brian@example.com", "course": "Computer Science", "graduated_at": "2025-12-12"},
+    {"email": "grace.akello@example.com", "name": "Grace Akello", "course": "Statistics", "graduated_at": "2025-12-12"},
+    {"email": "david.okello@example.com", "name": "David Okello", "course": "Computer Science", "graduated_at": "2025-12-12"},
+    {"email": "ruth.namuli@example.com", "name": "Ruth Namuli", "course": "Economics", "graduated_at": "2024-12-13"},
+]
+
+
+def _seed_graduates(session: Session, today: str) -> None:
+    for g in DEMO_GRADUATES:
+        row = session.query(UserORM).filter_by(email=g["email"]).first()
+        if row is None:
+            row = UserORM(
+                id=uuid4().hex, email=g["email"], name=g["name"], role="jobseeker",
+                password_hash=hash_password(DEMO_PASSWORD), created_at=today,
+            )
+            session.add(row)
+            session.flush()
+        row.graduated = True
+        row.graduated_at = g["graduated_at"]
+        if session.get(StudentProfileORM, row.id) is None:
+            session.add(StudentProfileORM(user_id=row.id, course=g["course"], university="Makerere University"))
+    session.commit()
+
+
 def seed_partners_if_empty(session: Session) -> None:
     """The one default partner. After this, partners are managed by admins."""
     from app.infrastructure.orm import PartnerORM
@@ -123,6 +150,7 @@ def seed_if_empty(session: Session) -> None:
             ]
         )
         session.commit()
+        _seed_graduates(session, today)
     else:
         # Ensure admin user exists with correct role (handles pre-existing student accounts)
         admin_email = "akandwanahojonanrwangoga@gmail.com"
