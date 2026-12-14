@@ -111,6 +111,49 @@ class InterviewORM(Base):
     status: Mapped[str] = mapped_column(String, default="scheduled")
     notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[str] = mapped_column(String, default="")
+    # AI interviews (kind="ai"): the candidate answers in their dashboard.
+    # status: invited | in_progress | completed | cancelled | expired
+    kind: Mapped[str] = mapped_column(String, default="human")
+    deadline: Mapped[str | None] = mapped_column(String, nullable=True)
+    questions: Mapped[list] = mapped_column(JSON, default=list)
+    criteria: Mapped[list] = mapped_column(JSON, default=list)
+    answer_seconds: Mapped[int] = mapped_column(Integer, default=120)
+    report: Mapped[dict] = mapped_column(JSON, default=dict)
+    started_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    completed_at: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class InterviewAnswerORM(Base):
+    """One answer in an AI interview (a main question or its follow-up)."""
+
+    __tablename__ = "interview_answers"
+    __table_args__ = (UniqueConstraint("interview_id", "q_index", "is_follow_up", name="uq_interview_answer"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    interview_id: Mapped[str] = mapped_column(ForeignKey("interviews.id"), index=True, nullable=False)
+    q_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_follow_up: Mapped[bool] = mapped_column(Boolean, default=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, default="")
+    mode: Mapped[str] = mapped_column(String, default="typed")  # voice | typed
+    audio: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    audio_type: Mapped[str] = mapped_column(String, default="")
+    seconds: Mapped[int] = mapped_column(Integer, default=0)
+    signals: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Follow-up the AI asked after this (main) answer; "" when none.
+    follow_up_question: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class SpeechCacheORM(Base):
+    """Spoken audio for interview questions, so each text is voiced once."""
+
+    __tablename__ = "speech_cache"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)  # sha256(voice + text)
+    audio: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    content_type: Mapped[str] = mapped_column(String, default="audio/wav")
+    created_at: Mapped[str] = mapped_column(String, nullable=False)
 
 
 class SavedORM(Base):

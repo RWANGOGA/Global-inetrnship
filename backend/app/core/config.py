@@ -23,7 +23,11 @@ class Settings(BaseSettings):
     # never hardcoded). Empty by default so the API boots without an advisor.
     groq_api_key: str = ""
     groq_model: str = ""
-    # DeepL credentials for voice (TTS/STT). Empty by default so the API boots without voice.
+    # AI interviews: Groq speech-to-text (Whisper) and English voice (Orpheus).
+    groq_stt_model: str = "whisper-large-v3-turbo"
+    groq_tts_model: str = "canopylabs/orpheus-v1-english"
+    groq_tts_voice: str = "hannah"
+    # DeepL credentials for translation. Empty by default so the API boots without it.
     deepl_api_key: str = ""
     # Auth. The signing secret comes from the environment only; tokens are short
     # lived. In production a real secret is required (guarded at startup).

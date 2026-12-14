@@ -674,6 +674,9 @@ export interface InterviewDto {
   status: string;
   notes: string;
   created_at: string;
+  application_id?: string | null;
+  kind?: "human" | "ai";
+  deadline?: string | null;
 }
 
 export async function fetchOrgInterviews(): Promise<InterviewDto[]> {

@@ -360,6 +360,8 @@ def _interview_read(row: InterviewORM) -> InterviewRead:
             "status": row.status,
             "notes": row.notes,
             "created_at": row.created_at,
+            "kind": getattr(row, "kind", None) or "human",
+            "deadline": getattr(row, "deadline", None),
         }
     )
 
@@ -429,7 +431,7 @@ def create_interview(
             kind="interview",
             title=f"Interview scheduled: {title}",
             body=f"{payload.scheduled_at} · {payload.mode} · {payload.location}".strip(" ·"),
-            link="/#dashboard-student-applications",
+            link=f"#dashboard-{'jobseeker' if kind == 'job' else 'student'}-interviews",
             dedupe_key=f"interview:{interview.id}",
         )
     except Exception:

@@ -33,7 +33,7 @@ from app.core.security import decode_access_token
 from app.domain.entities import User
 from app.infrastructure.db import get_session, SessionLocal
 from app.infrastructure.groq import GroqClient
-from app.infrastructure.deepl import DeepLClient
+from app.infrastructure.groq_voice import GroqVoiceClient
 from app.infrastructure.ai_translation import AITranslationClient
 from app.infrastructure.translation import DeepLTranslationClient
 from app.infrastructure.payment_gateways.factory import get_gateway_factory
@@ -125,8 +125,8 @@ def get_llm_client() -> LLMClient:
 
 
 def get_voice_client() -> VoiceClient:
-    """Production binds DeepL; tests override this to a deterministic fake."""
-    return DeepLClient()
+    """Production binds Groq (Whisper + Orpheus); tests override this to a fake."""
+    return GroqVoiceClient()
 
 
 def get_translation_client() -> TranslationClient:

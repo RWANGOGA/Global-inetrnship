@@ -180,6 +180,19 @@ def ensure_schema() -> None:
         interview_columns = {c["name"] for c in inspector.get_columns("interviews")}
         if "application_id" not in interview_columns:
             statements.append("ALTER TABLE interviews ADD COLUMN application_id VARCHAR")
+        # AI interviews
+        for column, ddl in (
+            ("kind", "VARCHAR DEFAULT 'human'"),
+            ("deadline", "VARCHAR"),
+            ("questions", "JSON DEFAULT '[]'"),
+            ("criteria", "JSON DEFAULT '[]'"),
+            ("answer_seconds", "INTEGER DEFAULT 120"),
+            ("report", "JSON DEFAULT '{}'"),
+            ("started_at", "VARCHAR"),
+            ("completed_at", "VARCHAR"),
+        ):
+            if column not in interview_columns:
+                statements.append(f"ALTER TABLE interviews ADD COLUMN {column} {ddl}")
     if "student_profiles" in inspector.get_table_names():
         profile_columns = {c["name"] for c in inspector.get_columns("student_profiles")}
         if "skills_confidence" not in profile_columns:
