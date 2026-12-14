@@ -503,6 +503,20 @@ class StudentProfileUpdate(BaseModel):
     skills_confidence: Optional[dict[str, int]] = None
     skills_source: Optional[dict[str, str]] = None
 
+    @field_validator("course")
+    @classmethod
+    def clean_course(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        from app.domain.requirements import clean_course_name
+
+        return clean_course_name(v)[:80]
+
+    @field_validator("university", "year")
+    @classmethod
+    def clean_short_text(cls, v: Optional[str]) -> Optional[str]:
+        return None if v is None else " ".join(v.split())[:120]
+
     @field_validator("cgpa")
     @classmethod
     def validate_cgpa(cls, v: Optional[float]) -> Optional[float]:

@@ -427,6 +427,13 @@ def _education(lines: list[str]) -> list[ParsedEducation]:
 
 
 def _course_from(qualification: str) -> str:
+    from app.domain.requirements import clean_course_name
+
+    return clean_course_name(_course_from_raw(qualification))
+
+
+def _course_from_raw(qualification: str) -> str:
+    qualification = re.split(r"\s*[|•]\s*", qualification)[0]
     text = re.sub(r"\byear\s*\d\b|\b\d(?:st|nd|rd|th)\s*year\b", "", qualification, flags=re.I)
     m = re.search(r"\b(?:in|of)\s+([A-Z][A-Za-z&/ ]{2,60})$", text.strip(" ,"))
     if m:

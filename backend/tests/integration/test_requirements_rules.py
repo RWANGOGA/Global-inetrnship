@@ -149,3 +149,18 @@ def test_student_warning_clears_once_fixed(client, session):
     assert mine[app_id]["requirements_flag"] == ""
     session.expire_all()
     assert session.get(ApplicationORM, app_id).requirements_flag == ""
+
+
+def test_resume_style_course_names_are_cleaned_and_match(client, session):
+    from app.infrastructure.requirements_cleanup import clean_profile_courses
+    from app.infrastructure.orm import StudentProfileORM, UserORM
+
+    h = _login(client, STUDENT)
+    r = client.put("/profile", json={"course": "Computer Science (third year) | (expected graduation 2028", "cgpa": 3.4}, headers=h)
+    assert r.json()["course"] == "Computer Science"
+    uid = session.query(UserORM).filter_by(email=STUDENT).one().id
+    session.get(StudentProfileORM, uid).course = "Design (Year 3) | expected 2028"
+    session.commit()
+    assert clean_profile_courses(session) == 1
+    session.refresh(session.get(StudentProfileORM, uid))
+    assert session.get(StudentProfileORM, uid).course == "Design"

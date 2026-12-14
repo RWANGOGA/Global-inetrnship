@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademicDetails } from "./AcademicDetails";
 import React, { useState, useEffect } from "react";
 import { useApp } from "../../../context/AppContext";
 import { Icon } from "../../icons/Icons";
@@ -295,6 +296,8 @@ export function SkillProfile() {
           </span>
         </div>
       </div>
+
+      <AcademicDetails />
 
       <div
         style={{
