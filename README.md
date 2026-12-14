@@ -891,6 +891,25 @@ Settings: `ACCESS_TOKEN_TTL_MINUTES` (480), `REMEMBER_TOKEN_TTL_MINUTES` (10080)
 
 ---
 
+## AI interviews
+
+Employers interview applicants with AI inside BrighterWorks; the candidate takes the interview in their own dashboard. Groq does the work: it drafts questions, reads them aloud, turns spoken answers into text (Whisper), asks follow-ups and scores the answers.
+
+| Step | What happens |
+|---|---|
+| Set up (Employer → Applicants → View → **Interview**) | Groq drafts questions and weighted criteria (Must have / Important / Good to have) from the listing and the applicant; the employer edits them and sets the answer-by date and time per answer (1–5 min) |
+| Invite | The candidate is notified; the application moves to Screening (or Interview if already shortlisted) |
+| Take it (Candidate → **Interviews**) | Microphone check, then each question is read aloud and shown; the candidate answers by speaking or typing. One AI follow-up may be asked when an answer is thin. Each answer is saved straight away, so they can continue later before the deadline |
+| Signals | Leaving the tab, window losing focus and pasting are counted and shown to the employer — never used to reject automatically |
+| Report (Applicant → **Interviews** → View report) | Overall score (weighted), each criterion scored 1–10 with a quote as evidence, strengths, gaps, summary, recommendation, the full transcript and replayable recordings. "AI suggests — you decide" |
+| Without Groq | Questions are drafted from the listing, follow-ups use a simple rule, answers must be typed, and scoring waits until **Score now** works |
+
+The **Interviews** page also lists interviews with a person (date, mode, place, **Add to calendar**). Interviews are in English.
+
+Settings: `GROQ_API_KEY`, `GROQ_MODEL` (questions/scoring), `GROQ_STT_MODEL` (default `whisper-large-v3-turbo`), `GROQ_TTS_MODEL` (default `canopylabs/orpheus-v1-english`), `GROQ_TTS_VOICE` (default `hannah`). If Groq's voice isn't available, the browser's own voice reads the questions.
+
+Tables: new columns on `interviews`, plus `interview_answers` and `speech_cache` (SQL in `backend/sql/2026-12-14_ai_interviews.sql`).
+
 ## Career guidance
 
 Students and graduates open **Career guidance**: career paths for their course first, then the rest. Each guide shows:
@@ -1061,7 +1080,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 387 tests passing (unit + integration), incl. `test_career_paths.py`, `test_insights.py`, `test_polls.py`, `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 392 tests passing (unit + integration), incl. `test_ai_interviews.py`, `test_career_paths.py`, `test_insights.py`, `test_polls.py`, `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---
