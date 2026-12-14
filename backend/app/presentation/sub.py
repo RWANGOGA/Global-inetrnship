@@ -63,6 +63,7 @@ from app.presentation.routers import (
     tracer,
     notes,
     polls,
+    insights,
 )
 
 
@@ -135,6 +136,7 @@ def create_sub_app() -> FastAPI:
     sub.include_router(tracer.router)
     sub.include_router(notes.router)
     sub.include_router(polls.router)
+    sub.include_router(insights.router)
     return sub
 
 

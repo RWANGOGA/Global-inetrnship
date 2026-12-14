@@ -66,6 +66,7 @@ import { JobSeekerApps } from "./jobseeker/JobSeekerApps";
 import { GraduateSurvey } from "./jobseeker/GraduateSurvey";
 import { AdminTracer } from "./admin/AdminTracer";
 import { AdminPolls } from "./admin/AdminPolls";
+import { AdminRunAnalytics } from "./admin/AdminRunAnalytics";
 
 // Billing dashboards
 import { StudentBilling } from "./student/StudentBilling";
@@ -136,6 +137,7 @@ export function DashboardShell() {
     requirements: "Requirements",
     tracer: role === "admin" ? "Tracer studies" : "Graduate survey",
     polls: "Polls",
+    "run-analytics": "Run analytics",
     learning: "Learning resources",
     students: "Students",
     documents: "Documents",
@@ -213,6 +215,8 @@ export function DashboardShell() {
           return <AdminTracer />;
         case "polls":
           return <AdminPolls />;
+        case "run-analytics":
+          return <AdminRunAnalytics />;
         case "activity":
           return <AdminActivity />;
         case "billing":

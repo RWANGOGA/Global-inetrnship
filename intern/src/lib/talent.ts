@@ -881,3 +881,51 @@ export const updatePoll = (id: string, patch: { status?: "open" | "closed"; clos
 export const deletePoll = (id: string) => request<void>("DELETE", `/polls/${id}`);
 export const fetchMyPolls = () => request<MyPoll[]>("GET", "/polls/mine");
 export const votePoll = (id: string, optionId: string) => request<MyPoll>("POST", `/polls/${id}/vote`, { option_id: optionId });
+
+// ---- Run analytics -----------------------------------------------------------
+
+export interface InsightMeasure {
+  key: string;
+  label: string;
+  description: string;
+  unit: "count" | "percent" | "days";
+  groups: { key: string; label: string }[];
+  filters: string[];
+  note: string;
+}
+
+export interface InsightMeta {
+  measures: InsightMeasure[];
+  filter_labels: Record<string, string>;
+  courses: string[];
+  org_types: string[];
+  polls: { id: string; label: string }[];
+  studies: { id: string; label: string }[];
+}
+
+export interface InsightQuery {
+  measure: string;
+  group_by: string;
+  date_from?: string | null;
+  date_to?: string | null;
+  course?: string | null;
+  org_type?: string | null;
+  application_type?: string | null;
+  poll_id?: string | null;
+  study_id?: string | null;
+}
+
+export interface InsightResult {
+  measure: string;
+  label: string;
+  unit: "count" | "percent" | "days";
+  group_by: string;
+  group_label: string;
+  rows: { group: string; value: number | null; n: number }[];
+  total: { value: number | null; n: number };
+  records: number;
+  notes: string[];
+}
+
+export const fetchInsightMeta = () => request<InsightMeta>("GET", "/insights/meta");
+export const runInsight = (q: InsightQuery) => request<InsightResult>("POST", "/insights/run", q);
