@@ -13,7 +13,7 @@ const TEMPLATE = {
 };
 
 export function AdminRequirements() {
-  const { placements, getOrg, setPlacements, editRequirements, toast, openModal, closeModal } = useApp();
+  const { placements, getOrg, setPlacements, editRequirements, toast, openModal, closeModal, dashGo } = useApp();
   const [applying, setApplying] = useState(false);
   const [rows, setRows] = useState<Placement[] | null>(null);
 
@@ -135,7 +135,12 @@ export function AdminRequirements() {
                     <div className="org">{o?.name}</div>
                   </div>
                   <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end" }}>
-                    {p.reviewStatus === "pending_review" && <span className="tg gold">In review</span>}
+                    {p.reviewStatus === "pending_review" && (
+                      <button type="button" className="tg gold" style={{ cursor: "pointer", border: 0 }} onClick={() => dashGo("placements")}
+                        title="Approve or reject it in Placements">
+                        Waiting for approval →
+                      </button>
+                    )}
                     <span className={`tg${p.testimonial ? " gold" : ""}`}>
                       {p.testimonial ? "Testimonial" : "No testimonial"}
                     </span>

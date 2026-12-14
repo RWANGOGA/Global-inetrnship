@@ -1,5 +1,6 @@
 "use client";
 
+import { PostingReviewQueue } from "./PostingReviewQueue";
 import React from "react";
 import { useApp } from "../../../context/AppContext";
 import {
@@ -232,6 +233,8 @@ export function AdminPlacements() {
           </button>
         </div>
       </div>
+
+      <PostingReviewQueue onDecided={() => void loadPlacements()} />
 
       {showFilters && (
         <div className="panel" style={{ marginBottom: "16px" }}>

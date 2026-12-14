@@ -7,15 +7,17 @@ import { Icon } from "../../icons/Icons";
 import {
   ApiError,
   fetchOrganizationInternships,
+  fetchOrganizationJobs,
   fetchOrganizationApplicants,
   toggleInternshipApplicationShortlist,
   isApiEnabled,
 } from "../../../lib/api";
-import { Placement, ApplicationDto } from "../../../types";
+import { Placement, ApplicationDto, Job } from "../../../types";
 
 export function EmployerOverview() {
   const { session, dashGo, organizationPlacements, toast } = useApp();
   const [placements, setPlacements] = useState<Placement[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [applicants, setApplicants] = useState<ApplicationDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -31,8 +33,12 @@ export function EmployerOverview() {
   async function loadData() {
     setLoading(true);
     try {
-      const placementsRes = await fetchOrganizationInternships();
+      const [placementsRes, jobsRes] = await Promise.all([
+        fetchOrganizationInternships(),
+        fetchOrganizationJobs().catch(() => [] as Job[]),
+      ]);
       setPlacements(placementsRes);
+      setJobs(jobsRes);
       const results = await Promise.all(
         placementsRes.map((pl) =>
           fetchOrganizationApplicants(pl.id).catch(() => [] as ApplicationDto[])
@@ -60,12 +66,17 @@ export function EmployerOverview() {
     }
   };
 
+  // A post is only live once the placement office approves it.
+  const posts = [
+    ...placements.map((p) => ({ title: p.title, review: p.reviewStatus || "approved", status: p.status, reason: p.reviewReason || "" })),
+    ...jobs.map((j) => ({ title: j.title, review: j.reviewStatus || "approved", status: j.status, reason: j.reviewReason || "" })),
+  ];
+  const live = posts.filter((p) => p.review === "approved" && p.status !== "Closed").length;
+  const waiting = posts.filter((p) => p.review === "pending_review");
+  const rejected = posts.filter((p) => p.review === "rejected");
   const totalPlacements = placements.length;
   const totalApplicants = applicants.length;
   const shortlisted = applicants.filter((a) => a.status === "Accepted").length;
-  const pendingReview = applicants.filter((a) =>
-    ["Submitted", "In Review"].includes(a.status)
-  ).length;
 
   return (
     <>
@@ -73,7 +84,7 @@ export function EmployerOverview() {
         <div>
           <h2>{session?.name || "Your organisation"}</h2>
           <p>
-            {totalPlacements} placement{totalPlacements === 1 ? "" : "s"} listed ·{" "}
+            {totalPlacements} placement{totalPlacements === 1 ? "" : "s"} · {jobs.length} job{jobs.length === 1 ? "" : "s"} ·{" "}
             {totalApplicants} applicant{totalApplicants === 1 ? "" : "s"} ·{" "}
             {shortlisted} shortlisted
           </p>
@@ -87,10 +98,25 @@ export function EmployerOverview() {
         </button>
       </div>
       <PollsWidget />
+      {waiting.length > 0 && (
+        <div className="tnote warn" style={{ marginBottom: "14px" }}>
+          <b>{waiting.length} post{waiting.length === 1 ? " is" : "s are"} waiting for the placement office to approve:</b>{" "}
+          {waiting.map((w) => w.title).join(", ")}. Students and job seekers will see {waiting.length === 1 ? "it" : "them"} once approved — you'll get a notification.
+        </div>
+      )}
+      {rejected.length > 0 && (
+        <div className="tnote err" style={{ marginBottom: "14px" }}>
+          <b>Not approved:</b> {rejected.map((r) => `${r.title}${r.reason ? ` (${r.reason})` : ""}`).join("; ")}.
+        </div>
+      )}
       <div className="kpis">
         <div className="kpi">
-          <b>{totalPlacements}</b>
-          <span className="lbl">placements live</span>
+          <b>{live}</b>
+          <span className="lbl">posts live</span>
+        </div>
+        <div className={`kpi ${waiting.length ? "alert" : ""}`}>
+          <b>{waiting.length}</b>
+          <span className="lbl">waiting for approval</span>
         </div>
         <div className="kpi">
           <b>{totalApplicants}</b>
@@ -100,10 +126,7 @@ export function EmployerOverview() {
           <b>{shortlisted}</b>
           <span className="lbl">shortlisted</span>
         </div>
-        <div className="kpi">
-          <b>{pendingReview}</b>
-          <span className="lbl">pending review</span>
-        </div>
+
       </div>
 
       <div className="panel">

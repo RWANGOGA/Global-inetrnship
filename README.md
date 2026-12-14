@@ -950,6 +950,14 @@ The placement office asks one quick question (2–6 answers) from **Admin → Po
 
 Tables: `polls`, `poll_votes` (SQL in `backend/sql/2026-12-14_polls.sql`).
 
+## Approving new posts
+
+New placements and jobs are **not visible** to students or job seekers until the placement office approves them.
+
+- **Admin → Placements → Waiting for approval** lists every new placement *and* job with its details, and **Approve** / **Reject** (a reason is required and shown to the employer). The "posting(s) waiting for review" alert on System activity opens this page.
+- The employer gets a notification either way, and every decision is in Action Logs.
+- The employer's overview shows posts **live** and **waiting for approval** separately; My placements and My jobs label each post Live / Waiting for approval / Not approved (with the reason).
+
 ## Notes
 
 Private, dated notes on a person or an application — e.g. "called 12 Dec, now at MTN, will reply to the survey".
@@ -1080,7 +1088,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 392 tests passing (unit + integration), incl. `test_ai_interviews.py`, `test_career_paths.py`, `test_insights.py`, `test_polls.py`, `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 395 tests passing (unit + integration), incl. `test_posting_review.py`, `test_ai_interviews.py`, `test_career_paths.py`, `test_insights.py`, `test_polls.py`, `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

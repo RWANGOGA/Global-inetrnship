@@ -384,7 +384,7 @@ def overview(
     pending_postings = sum(1 for p in placements if p.review_status == "pending_review") + sum(1 for j in jobs if j.review_status == "pending_review")
     attention = []
     if pending_postings:
-        attention.append({"key": "postings", "label": f"{pending_postings} posting(s) waiting for review", "view": "requirements", "tone": "gold"})
+        attention.append({"key": "postings", "label": f"{pending_postings} posting(s) waiting for review", "view": "placements", "tone": "gold"})
     if docs.get("pending"):
         attention.append({"key": "documents", "label": f"{docs['pending']} document(s) waiting for verification", "view": "documents", "tone": "gold"})
     suspended_users = sum(1 for u in users if u.is_active is False and not u.deleted)

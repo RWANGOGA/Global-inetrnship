@@ -479,6 +479,16 @@ export interface JobPostingInput {
   requirements: string[];
 }
 
+export async function fetchJobReviewQueue(): Promise<Job[]> {
+  const data = await getJson<ApiListResponse<ApiJob>>("/admin/jobs/review");
+  return data.items.map(mapJob);
+}
+
+export async function reviewJob(jobId: string, decision: "approved" | "rejected", reason = ""): Promise<Job> {
+  const data = await patchJson<ApiJob>(`/admin/jobs/${jobId}/review`, { decision, reason });
+  return mapJob(data);
+}
+
 export async function fetchOrganizationJobs(): Promise<Job[]> {
   const data = await getJson<ApiListResponse<ApiJob>>("/organization/jobs");
   return data.items.map(mapJob);
