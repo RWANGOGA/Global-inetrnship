@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { NotesPanel } from "../NotesPanel";
 import { useApp } from "../../../context/AppContext";
 import { Icon } from "../../icons/Icons";
 import {
@@ -570,6 +571,9 @@ export function UserManagement() {
               </table>
             </div>
           </div>
+        </div>
+        <div style={{ marginTop: "18px" }}>
+          <NotesPanel subjectType="user" subjectId={u.id} audience="seen by the placement office only" />
         </div>
       </>
     );

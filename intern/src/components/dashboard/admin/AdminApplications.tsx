@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useApp } from "../../../context/AppContext";
+import { NotesPanel } from "../NotesPanel";
 import {
   ApiError,
   fetchAdminApplications,
@@ -49,7 +50,26 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 export function AdminApplications() {
-  const { toast, session } = useApp();
+  const { toast, session, openModal } = useApp();
+
+  // "View" used to only log to the console; it now shows the application
+  // and the placement office's private notes on it.
+  const openApplication = (app: ApplicationDto) => {
+    const isJob = app.type === "job";
+    openModal(
+      `${app.user_name || "Applicant"} · ${isJob ? app.job_title : app.placement_title}`,
+      <div style={{ display: "grid", gap: "14px", minWidth: "min(560px, 80vw)" }}>
+        <div style={{ border: "1px solid var(--rule)", borderRadius: "var(--r-md)" }}>
+          <div className="reqrow" style={{ padding: "9px 12px" }}><div className="k">Applicant</div><div>{app.user_name || app.user_id}{app.user_email ? ` · ${app.user_email}` : ""}</div></div>
+          <div className="reqrow" style={{ padding: "9px 12px" }}><div className="k">Type</div><div>{isJob ? "Job" : "Internship"}</div></div>
+          <div className="reqrow" style={{ padding: "9px 12px" }}><div className="k">Status</div><div><StatusBadge status={app.status} /></div></div>
+          <div className="reqrow" style={{ padding: "9px 12px", borderBottom: 0 }}><div className="k">Applied</div><div>{app.created_at.split("T")[0]}</div></div>
+        </div>
+        <NotesPanel bare subjectType={isJob ? "job_application" : "application"} subjectId={app.id} audience="seen by the placement office only" />
+      </div>,
+      null
+    );
+  };
   const [applications, setApplications] = React.useState<ApplicationDto[]>([]);
   const [total, setTotal] = React.useState(0);
   const [status, setStatus] = React.useState<"loading" | "ready" | "error">("loading");
@@ -222,7 +242,7 @@ export function AdminApplications() {
                         <button
                           type="button"
                           className="btn btn-sm btn-ghost"
-                          onClick={() => console.log("View details", app.id)}
+                          onClick={() => openApplication(app)}
                         >
                           <Icon name="eye" size={13} /> View
                         </button>

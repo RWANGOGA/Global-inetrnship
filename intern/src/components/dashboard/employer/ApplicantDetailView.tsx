@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { NotesPanel } from "../NotesPanel";
 import { useApp } from "../../../context/AppContext";
 import { downloadApplicantCv, fetchApplicantDetail, ApplicantDetail, createOrgInterview, interviewIcsUrl, fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
 import type { ApplicationTimelineDto } from "../../../types";
@@ -230,6 +231,11 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                 <b>Requirements changed after this person applied.</b> They no longer meet: {d.requirements_flag}. The application is still open — you decide.
               </div>
             ) : null}
+            <NotesPanel
+              subjectType={d.application_type === "job" ? "job_application" : "application"}
+              subjectId={d.application_id}
+              audience="seen by your organisation only"
+            />
             {/* Opportunity Info */}
             <div style={{ background: "var(--paper-2)", borderRadius: "var(--r-lg)", padding: "20px" }}>
               <SectionHeader title="Applied Opportunity" icon="brief" subtitle={`${(oppType || "opportunity").charAt(0).toUpperCase() + (oppType || "opportunity").slice(1)} • ${oppTitle}`} />

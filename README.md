@@ -891,6 +891,19 @@ Settings: `ACCESS_TOKEN_TTL_MINUTES` (480), `REMEMBER_TOKEN_TTL_MINUTES` (10080)
 
 ---
 
+## Notes
+
+Private, dated notes on a person or an application — e.g. "called 12 Dec, now at MTN, will reply to the survey".
+
+| Where | Who writes / reads |
+|---|---|
+| Admin → Users → a person | Placement office |
+| Admin → Applications → View | Placement office |
+| Admin → Tracer studies → results → Not answered yet → Notes | Placement office |
+| Employer → Applicants → View | That organisation (only on people who applied to them) |
+
+The person a note is about never sees it. Office notes and employer notes are kept apart. Only the author can edit a note; anyone in the same group can pin it, and the author or an admin can delete it. Table: `notes` (SQL in `backend/sql/2026-12-14_notes.sql`).
+
 ## Tracer studies
 
 The placement office surveys graduates on where they are now (**Tracer studies** in the admin dashboard; graduates answer under **Graduate survey**).
@@ -1008,7 +1021,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 364 tests passing (unit + integration), incl. `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 369 tests passing (unit + integration), incl. `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

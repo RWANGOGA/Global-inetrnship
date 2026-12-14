@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useApp } from "../../../context/AppContext";
 import { Icon } from "../../icons/Icons";
+import { NotesPanel } from "../NotesPanel";
 import { isApiEnabled } from "../../../lib/api";
 import {
   createTracerStudy,
@@ -326,6 +327,12 @@ export function AdminTracer() {
                           <td className="who"><b>{p.name}</b><span>{p.email}</span></td>
                           <td>{p.course || "—"}</td>
                           <td>{p.graduation_year}</td>
+                          <td style={{ textAlign: "right" }}>
+                            <button type="button" className="btn btn-sm btn-ghost"
+                              onClick={() => openModal(`Notes · ${p.name}`, <NotesPanel bare subjectType="user" subjectId={p.user_id} audience="seen by the placement office only" />, null)}>
+                              Notes
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
