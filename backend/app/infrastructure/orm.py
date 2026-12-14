@@ -865,3 +865,50 @@ class PasswordResetORM(Base):
     created_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
     expires_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
     used_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class TracerStudyORM(Base):
+    """A graduate tracer survey run by the placement office.
+
+    Targets graduates by graduation year and course (empty list = all). The
+    question set is fixed so results compare across studies and years.
+    """
+
+    __tablename__ = "tracer_studies"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    graduation_years: Mapped[list] = mapped_column(JSON, default=list)
+    courses: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String, default="draft")  # draft | open | closed
+    closes_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_by: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[str] = mapped_column(String, nullable=False)
+    opened_at: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class TracerResponseORM(Base):
+    """One graduate's answers to one tracer study (editable while it is open)."""
+
+    __tablename__ = "tracer_responses"
+    __table_args__ = (UniqueConstraint("study_id", "user_id", name="uq_tracer_response"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    study_id: Mapped[str] = mapped_column(ForeignKey("tracer_studies.id"), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    # Snapshot at answer time so results stay stable if the profile changes
+    course: Mapped[str] = mapped_column(String, default="")
+    graduation_year: Mapped[str] = mapped_column(String, default="")
+    employment_status: Mapped[str] = mapped_column(String, nullable=False)
+    employer_name: Mapped[str] = mapped_column(String, default="")
+    sector: Mapped[str] = mapped_column(String, default="")
+    job_title: Mapped[str] = mapped_column(String, default="")
+    salary_band: Mapped[str] = mapped_column(String, default="")
+    months_to_first_job: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    related_to_course: Mapped[str] = mapped_column(String, default="")
+    internship_rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    skills_gaps: Mapped[str] = mapped_column(Text, default="")
+    comments: Mapped[str] = mapped_column(Text, default="")
+    submitted_at: Mapped[str] = mapped_column(String, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)

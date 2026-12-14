@@ -622,6 +622,13 @@ erDiagram
 | GET | `/api/auth/reset-password/{token}` | Check a reset link |
 | POST | `/api/auth/reset-password` | Set a new password with a one-time link |
 | POST | `/api/admin/users/{id}/reset-link` | Admin: create a one-time reset link for a user |
+| GET/POST | `/api/tracer-studies` | Admin: list / create tracer studies |
+| PATCH | `/api/tracer-studies/{id}` | Admin: edit, open (notifies graduates) or close |
+| GET | `/api/tracer-studies/{id}/results` | Admin: aggregated results and who has not answered |
+| GET | `/api/tracer-studies/{id}/export` | Admin: anonymous CSV |
+| POST | `/api/tracer-studies/{id}/remind` | Admin: remind graduates who have not answered |
+| GET | `/api/tracer-studies/mine` | Graduate: surveys for me and my answers |
+| PUT | `/api/tracer-studies/{id}/response` | Graduate: submit or update answers |
 
 ### Public Internships
 | Method | Endpoint | Description |
@@ -884,6 +891,23 @@ Settings: `ACCESS_TOKEN_TTL_MINUTES` (480), `REMEMBER_TOKEN_TTL_MINUTES` (10080)
 
 ---
 
+## Tracer studies
+
+The placement office surveys graduates on where they are now (**Tracer studies** in the admin dashboard; graduates answer under **Graduate survey**).
+
+| Step | What happens |
+|---|---|
+| Create | Title, message, optional closing date, graduation years and courses (none ticked = all). Save as a draft or open straight away |
+| Open | Every graduate in that group (accounts converted on graduation, or alumni) gets a notification |
+| Answer | Current situation, job title, employer, sector, monthly pay band, whether the job relates to the course, months to first job, how much the internship helped (1–5), skills they wish they had learned. Editable until the study closes |
+| Results | Response rate, % working, % in jobs related to their course, median months to first job, bars per answer, a table by course, grouped skill gaps |
+| Follow-up | List of graduates who have not answered and a **Remind** button (notifies only them, once a day) |
+| Export | CSV of answers without names, emails or employer names |
+
+Privacy: answers are never shown next to a name, and course groups with fewer than 3 answers are hidden from the breakdown.
+
+Tables: `tracer_studies`, `tracer_responses` (created automatically on start; `backend/sql/2026-12-14_tracer_studies.sql` creates them by hand).
+
 ## Placement requirements
 
 Set by the employer when posting, and by the placement office on **Requirements** (approved listings and those still in review). One set of rules in `app/domain/requirements.py` is used by the forms, the apply check, matching and the startup clean-up.
@@ -984,7 +1008,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 354 tests passing (unit + integration), incl. `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 364 tests passing (unit + integration), incl. `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

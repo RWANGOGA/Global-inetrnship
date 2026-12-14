@@ -63,6 +63,8 @@ import { AdminActivity } from "./admin/AdminActivity";
 import { JobSeekerOverview } from "./jobseeker/JobSeekerOverview";
 import { JobSeekerRoles } from "./jobseeker/JobSeekerRoles";
 import { JobSeekerApps } from "./jobseeker/JobSeekerApps";
+import { GraduateSurvey } from "./jobseeker/GraduateSurvey";
+import { AdminTracer } from "./admin/AdminTracer";
 
 // Billing dashboards
 import { StudentBilling } from "./student/StudentBilling";
@@ -131,6 +133,7 @@ export function DashboardShell() {
     placements: "Placements",
     applications: "Applications",
     requirements: "Requirements",
+    tracer: role === "admin" ? "Tracer studies" : "Graduate survey",
     learning: "Learning resources",
     students: "Students",
     documents: "Documents",
@@ -204,6 +207,8 @@ export function DashboardShell() {
           return <AdminAnalytics />;
         case "partners":
           return <AdminPartners />;
+        case "tracer":
+          return <AdminTracer />;
         case "activity":
           return <AdminActivity />;
         case "billing":
@@ -290,6 +295,8 @@ export function DashboardShell() {
           return <JobSeekerRoles />;
         case "apps":
           return <JobSeekerApps />;
+        case "tracer":
+          return <GraduateSurvey />;
         case "billing":
           // Job seekers share the candidate allowance and Plus plan.
           return <StudentBilling />;
