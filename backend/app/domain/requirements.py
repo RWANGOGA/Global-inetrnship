@@ -91,9 +91,20 @@ _DEGREE_PREFIX = re.compile(
 )
 
 
+def clean_course_name(value: str) -> str:
+    """A course name as a person would write it: drops notes such as
+    "(third year)", "| expected graduation 2028" or "- Year 3" that resume
+    text often carries."""
+    text = str(value or "")
+    text = re.split(r"\s*[|•·;]\s*|\s+[-–—]\s+", text)[0]
+    text = re.sub(r"\(.*?(\)|$)", " ", text)
+    text = re.sub(r"\b(?:year\s*\d|\d(?:st|nd|rd|th)\s*year|(?:first|second|third|fourth|final)\s+year|expected.*|graduat.*|\d{4})\b", " ", text, flags=re.I)
+    return re.sub(r"\s+", " ", text).strip(" ,.-()")
+
+
 def normalize_course(value: str) -> str:
     """Course name reduced for comparison: case, punctuation, '&', degree prefix."""
-    text = (value or "").lower().replace("&", " and ")
+    text = clean_course_name(value).lower().replace("&", " and ")
     text = re.sub(r"[.\-,/()]+", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     text = re.sub(r"^([bm])\s(sc|a|com|ed)\b", r"\1\2", text)

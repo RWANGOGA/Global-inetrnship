@@ -245,6 +245,7 @@ interface AppContextType {
   setSkillConfidence: (name: string, level: number) => void;
   // Replace the student record with a profile the server just saved (resume
   // import), so the autosave effect does not write stale values back.
+  updateAcademics: (patch: { course?: string; year?: string; cgpa?: number; uni?: string }) => void;
   applyServerProfile: (profile: {
     course: string;
     year: string;
@@ -2100,6 +2101,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  // Course, year, university and CGPA, edited by the student. The profile
+  // auto-save effect sends the change to the server.
+  const updateAcademics = useCallback((patch: { course?: string; year?: string; cgpa?: number; uni?: string }) => {
+    setStudent((prev) => ({ ...prev, ...patch }));
+  }, []);
+
   const applyServerProfile = useCallback<AppContextType["applyServerProfile"]>((profile) => {
     setStudent((prev) => ({
       ...prev,
@@ -2453,6 +2460,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toggleSkill,
         setSkills,
         applyServerProfile,
+        updateAcademics,
         setSkillConfidence,
 
         go,

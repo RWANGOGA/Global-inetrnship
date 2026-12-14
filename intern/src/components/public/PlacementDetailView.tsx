@@ -506,11 +506,18 @@ export function PlacementDetailView() {
                   );
                 })}
                 {issues.length > 0 && (
-                  <ul style={{ margin: "10px 0 0", paddingLeft: "18px", fontSize: "12px", color: "var(--ink-2)" }}>
-                    {issues.map((i) => (
-                      <li key={i}>{i}</li>
-                    ))}
-                  </ul>
+                  <>
+                    <ul style={{ margin: "10px 0 0", paddingLeft: "18px", fontSize: "12px", color: "var(--ink-2)" }}>
+                      {issues.map((i) => (
+                        <li key={i}>{i}</li>
+                      ))}
+                    </ul>
+                    {issues.some((i) => /course|CGPA/i.test(i)) && (
+                      <a className="btn btn-sm btn-block" style={{ marginTop: "10px" }} href="#dashboard-student-skills">
+                        Update course and CGPA
+                      </a>
+                    )}
+                  </>
                 )}
                 <button
                   type="button"

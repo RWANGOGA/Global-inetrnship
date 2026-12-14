@@ -4,8 +4,16 @@
 const DEGREE_PREFIX =
   /^(?:(?:bachelor|bachelors|master|masters|diploma|certificate|degree)s?(?:\s+of\s+(?:science|arts))?(?:\s+(?:in|of))?\s+|(?:bsc|bs|ba|bed|bcom|bba|bit|bse|msc|ma|mba)\s+(?:in\s+)?)/;
 
+/** Drops resume notes like "(third year)" or "| expected graduation 2028". */
+export function cleanCourseName(value: string): string {
+  let text = (value || "").split(/\s*[|•·;]\s*|\s+[-–—]\s+/)[0];
+  text = text.replace(/\(.*?(\)|$)/g, " ");
+  text = text.replace(/\b(?:year\s*\d|\d(?:st|nd|rd|th)\s*year|(?:first|second|third|fourth|final)\s+year|expected.*|graduat.*|\d{4})\b/gi, " ");
+  return text.replace(/\s+/g, " ").replace(/^[\s,.\-()]+|[\s,.\-()]+$/g, "");
+}
+
 export function normalizeCourse(value: string): string {
-  let text = (value || "").toLowerCase().replace(/&/g, " and ");
+  let text = cleanCourseName(value).toLowerCase().replace(/&/g, " and ");
   text = text.replace(/[.\-,/()]+/g, " ").replace(/\s+/g, " ").trim();
   text = text.replace(/^([bm])\s(sc|a|com|ed)\b/, "$1$2");
   let previous = "";

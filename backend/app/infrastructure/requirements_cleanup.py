@@ -74,3 +74,19 @@ def normalize_placement_requirements(session: Session) -> int:
         )
         session.commit()
     return len(changes)
+
+
+def clean_profile_courses(session: Session) -> int:
+    """Fix course names saved with resume notes ("Computer Science (third year) | ...")."""
+    from app.domain.requirements import clean_course_name
+    from app.infrastructure.orm import StudentProfileORM
+
+    fixed = 0
+    for prof in session.query(StudentProfileORM).all():
+        cleaned = clean_course_name(prof.course or "")
+        if prof.course and cleaned != prof.course:
+            prof.course = cleaned
+            fixed += 1
+    if fixed:
+        session.commit()
+    return fixed

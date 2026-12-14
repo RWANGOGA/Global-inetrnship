@@ -343,9 +343,32 @@ export function ApplicationForm({ placementId, onClose, onSubmit, onResolveLimit
             gap: "10px",
           }}
         >
-          <span style={{ fontSize: "12.5px", lineHeight: 1.6, color: "var(--ink)" }}>
-            {failure.message}
-          </span>
+          {/not accepted|CGPA|missing required documents/i.test(failure.message) ? (
+            <div style={{ fontSize: "12.5px", lineHeight: 1.6, color: "var(--ink)" }}>
+              <b>You can't apply yet. Fix these first (nothing you typed is lost):</b>
+              <ul style={{ margin: "6px 0 0", paddingLeft: "18px", listStyle: "disc" }}>
+                {failure.message.replace(/^.*?:\s*(?=course|CGPA|add|missing)/i, "").split(/;\s*/).filter(Boolean).map((r) => (
+                  <li key={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</li>
+                ))}
+              </ul>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "10px" }}>
+                {/course|CGPA/i.test(failure.message) && (
+                  <button type="button" className="btn btn-sm" onClick={() => { onClose(); window.location.hash = "#dashboard-student-skills"; }}>
+                    Update course and CGPA
+                  </button>
+                )}
+                {/documents/i.test(failure.message) && (
+                  <button type="button" className="btn btn-sm" onClick={() => { onClose(); window.location.hash = "#dashboard-student-documents"; }}>
+                    Go to my documents
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <span style={{ fontSize: "12.5px", lineHeight: 1.6, color: "var(--ink)" }}>
+              {failure.message}
+            </span>
+          )}
           {failure.code === "application_limit_exceeded" && onResolveLimit && (
             <button
               type="button"
