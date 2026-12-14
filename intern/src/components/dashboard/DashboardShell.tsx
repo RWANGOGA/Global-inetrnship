@@ -67,6 +67,8 @@ import { GraduateSurvey } from "./jobseeker/GraduateSurvey";
 import { AdminTracer } from "./admin/AdminTracer";
 import { AdminPolls } from "./admin/AdminPolls";
 import { AdminRunAnalytics } from "./admin/AdminRunAnalytics";
+import { AdminCareerGuides } from "./admin/AdminCareerGuides";
+import { CareerGuidance } from "./shared/CareerGuidance";
 
 // Billing dashboards
 import { StudentBilling } from "./student/StudentBilling";
@@ -138,6 +140,8 @@ export function DashboardShell() {
     tracer: role === "admin" ? "Tracer studies" : "Graduate survey",
     polls: "Polls",
     "run-analytics": "Run analytics",
+    "career-guides": "Career guides",
+    careers: "Career guidance",
     learning: "Learning resources",
     students: "Students",
     documents: "Documents",
@@ -180,6 +184,7 @@ export function DashboardShell() {
     if (dash === "saved-searches") return <SavedSearchesView />;
     if (dash === "assessments" && role !== "employer" && role !== "admin") return <AssessmentsView />;
     if (dash === "offers" && role !== "employer" && role !== "admin") return <OffersView />;
+    if (dash === "careers" && role !== "employer" && role !== "admin") return <CareerGuidance />;
 
     if (role === "admin") {
       switch (dash) {
@@ -217,6 +222,8 @@ export function DashboardShell() {
           return <AdminPolls />;
         case "run-analytics":
           return <AdminRunAnalytics />;
+        case "career-guides":
+          return <AdminCareerGuides />;
         case "activity":
           return <AdminActivity />;
         case "billing":

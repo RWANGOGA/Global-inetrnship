@@ -929,3 +929,37 @@ export interface InsightResult {
 
 export const fetchInsightMeta = () => request<InsightMeta>("GET", "/insights/meta");
 export const runInsight = (q: InsightQuery) => request<InsightResult>("POST", "/insights/run", q);
+
+// ---- Career guidance -----------------------------------------------------------
+
+export interface CareerPath {
+  id: string;
+  title: string;
+  summary: string;
+  courses: string[];
+  skills: string[];
+  roles: string[];
+  sectors: string[];
+  steps: string[];
+  published: boolean;
+  for_you: boolean;
+}
+
+export interface CareerPathDetail extends CareerPath {
+  my_course: string;
+  skills_have: string[];
+  skills_missing: string[];
+  placements: { id: string; title: string; organisation: string; closes_at: string }[];
+  jobs: { id: string; title: string; organisation: string; closes_at: string }[];
+  learning: { id: string; title: string; url: string; provider: string; skill: string; duration: string }[];
+  graduate_insight: { responses: number; working_percent: number; top_sectors: string[] } | null;
+}
+
+export type CareerPathInput = Omit<CareerPath, "id" | "for_you">;
+
+export const fetchCareerPaths = () => request<CareerPath[]>("GET", "/career-paths");
+export const fetchCareerPath = (id: string) => request<CareerPathDetail>("GET", `/career-paths/${id}`);
+export const fetchAdminCareerPaths = () => request<CareerPath[]>("GET", "/career-paths/admin");
+export const createCareerPath = (input: CareerPathInput) => request<CareerPath>("POST", "/career-paths", input);
+export const updateCareerPath = (id: string, patch: Partial<CareerPathInput>) => request<CareerPath>("PATCH", `/career-paths/${id}`, patch);
+export const deleteCareerPath = (id: string) => request<void>("DELETE", `/career-paths/${id}`);

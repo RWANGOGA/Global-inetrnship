@@ -118,6 +118,9 @@ def seed_if_empty(session: Session) -> None:
     # stay empty and are handled as live catalogue entries.
     seed_published_at = (date.today() - timedelta(days=45)).isoformat()
     seed_partners_if_empty(session)
+    from app.infrastructure.career_paths_seed import seed_career_paths_if_empty
+
+    seed_career_paths_if_empty(session)
     if session.query(OrganisationORM).count() == 0:
         session.add_all([OrganisationORM(**org) for org in ORGS])
         session.add_all(

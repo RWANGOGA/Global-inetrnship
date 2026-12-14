@@ -64,6 +64,7 @@ from app.presentation.routers import (
     notes,
     polls,
     insights,
+    career_paths,
 )
 
 
@@ -137,6 +138,7 @@ def create_sub_app() -> FastAPI:
     sub.include_router(notes.router)
     sub.include_router(polls.router)
     sub.include_router(insights.router)
+    sub.include_router(career_paths.router)
     return sub
 
 

@@ -21,6 +21,7 @@ from app.infrastructure.orm import (  # noqa: F401 (register tables)
     StudentDocumentORM,
     UserORM,
 )
+from app.infrastructure.career_paths_seed import seed_career_paths_if_empty
 from app.infrastructure.requirements_cleanup import normalize_placement_requirements
 from app.infrastructure.seed import seed_if_empty
 from app.presentation.sub import create_sub_app
@@ -34,6 +35,8 @@ def _init_db() -> None:
             seed_if_empty(session)
     with SessionLocal() as session:
         normalize_placement_requirements(session)
+        # Starter career guides (only when the table is empty; the office edits them).
+        seed_career_paths_if_empty(session)
 
 
 @asynccontextmanager
