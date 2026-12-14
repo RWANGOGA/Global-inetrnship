@@ -891,6 +891,18 @@ Settings: `ACCESS_TOKEN_TTL_MINUTES` (480), `REMEMBER_TOKEN_TTL_MINUTES` (10080)
 
 ---
 
+## Career guidance
+
+Students and graduates open **Career guidance**: career paths for their course first, then the rest. Each guide shows:
+
+- the skills the path needs, which ones they already have, and how much is covered
+- typical first jobs, sectors, and step-by-step advice from first year to after graduating
+- open placements (and, for graduates, jobs) that use those skills or accept those courses
+- learning resources for the skills they are missing
+- from tracer studies, when at least 3 graduates of those courses answered: % working and the main sectors
+
+The placement office edits guides under **Admin → Career guides** (add, edit, hide, delete; lists are one item per line). Ten starter guides are added once when the table is empty. Table: `career_paths` (SQL in `backend/sql/2026-12-14_career_paths.sql`).
+
 ## Run analytics
 
 **Admin → Run analytics**: pick a measure, how to break it down and filters (dates, course, organisation type, internship/job, tracer study, poll), run it, and download the table as CSV.
@@ -1049,7 +1061,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 382 tests passing (unit + integration), incl. `test_insights.py`, `test_polls.py`, `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 387 tests passing (unit + integration), incl. `test_career_paths.py`, `test_insights.py`, `test_polls.py`, `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---
