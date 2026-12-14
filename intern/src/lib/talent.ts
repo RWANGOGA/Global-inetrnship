@@ -963,3 +963,154 @@ export const fetchAdminCareerPaths = () => request<CareerPath[]>("GET", "/career
 export const createCareerPath = (input: CareerPathInput) => request<CareerPath>("POST", "/career-paths", input);
 export const updateCareerPath = (id: string, patch: Partial<CareerPathInput>) => request<CareerPath>("PATCH", `/career-paths/${id}`, patch);
 export const deleteCareerPath = (id: string) => request<void>("DELETE", `/career-paths/${id}`);
+
+// ---- AI interviews -----------------------------------------------------------
+
+export type CriterionWeight = "must" | "important" | "nice";
+export interface InterviewCriterion {
+  name: string;
+  weight: CriterionWeight;
+  description: string;
+  weight_label?: string;
+}
+
+export interface AiReportCriterion {
+  name: string;
+  weight: CriterionWeight;
+  score: number;
+  evidence: string;
+  comment: string;
+}
+
+export interface AiReport {
+  status?: "ready" | "pending";
+  reason?: string;
+  overall?: number;
+  criteria?: AiReportCriterion[];
+  strengths?: string[];
+  gaps?: string[];
+  summary?: string;
+  recommendation?: "advance" | "maybe" | "not_now";
+  scored_at?: string;
+}
+
+export interface AiInterviewAnswer {
+  id: string;
+  q_index: number;
+  is_follow_up: boolean;
+  question: string;
+  answer: string;
+  mode: "voice" | "typed";
+  seconds: number;
+  has_audio: boolean;
+  signals: Record<string, number>;
+  created_at: string;
+}
+
+export interface AiInterview {
+  id: string;
+  application_id: string;
+  title: string;
+  status: "invited" | "in_progress" | "completed" | "cancelled" | "expired";
+  deadline: string | null;
+  questions: string[];
+  criteria: InterviewCriterion[];
+  answer_seconds: number;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  answered: number;
+  report: AiReport;
+  signals: { tab_hidden: number; window_blur: number; pasted: number };
+  answers?: AiInterviewAnswer[];
+}
+
+export interface AiInterviewDraft {
+  questions: string[];
+  criteria: InterviewCriterion[];
+  source: "ai" | "template";
+}
+
+export interface CurrentPrompt {
+  q_index: number;
+  is_follow_up: boolean;
+  text: string;
+}
+
+export interface InterviewSession {
+  id: string;
+  kind?: "ai";
+  title: string;
+  organisation: string;
+  status: AiInterview["status"];
+  deadline: string | null;
+  message: string;
+  answer_seconds: number;
+  total_questions: number;
+  answered: number;
+  current: CurrentPrompt | null;
+}
+
+export interface PersonInterview {
+  id: string;
+  kind: "human";
+  title: string;
+  organisation: string;
+  status: string;
+  scheduled_at: string;
+  duration_minutes: number;
+  mode: string;
+  location: string;
+  message: string;
+}
+
+export type MyInterview = (InterviewSession & { kind: "ai" }) | PersonInterview;
+
+export const draftAiInterview = (applicationId: string) =>
+  request<AiInterviewDraft>("POST", "/ai-interviews/draft", { application_id: applicationId });
+export const sendAiInterview = (input: {
+  application_id: string;
+  questions: string[];
+  criteria: { name: string; weight: CriterionWeight; description: string }[];
+  deadline: string;
+  answer_seconds: number;
+  message: string;
+}) => request<AiInterview>("POST", "/ai-interviews", input);
+export const fetchAiInterviews = (applicationId: string) =>
+  request<AiInterview[]>("GET", `/ai-interviews?application_id=${encodeURIComponent(applicationId)}`);
+export const fetchAiInterviewReport = (id: string) => request<AiInterview>("GET", `/ai-interviews/${id}/report`);
+export const rescoreAiInterview = (id: string) => request<AiInterview>("POST", `/ai-interviews/${id}/rescore`);
+export const cancelAiInterview = (id: string) => request<AiInterview>("POST", `/ai-interviews/${id}/cancel`);
+
+export const fetchMyInterviews = () => request<MyInterview[]>("GET", "/my-interviews");
+export const fetchInterviewSession = (id: string) => request<InterviewSession>("GET", `/ai-interviews/${id}/session`);
+export const startAiInterview = (id: string) => request<InterviewSession>("POST", `/ai-interviews/${id}/start`);
+
+export function submitInterviewAnswer(
+  id: string,
+  prompt: CurrentPrompt,
+  answer: { text?: string; audio?: Blob; seconds: number; signals: Record<string, number> }
+): Promise<InterviewSession> {
+  const form = new FormData();
+  form.append("q_index", String(prompt.q_index));
+  form.append("is_follow_up", prompt.is_follow_up ? "true" : "false");
+  form.append("seconds", String(Math.round(answer.seconds)));
+  form.append("signals", JSON.stringify(answer.signals));
+  if (answer.text) form.append("text", answer.text);
+  if (answer.audio) form.append("audio", answer.audio, `answer.${answer.audio.type.includes("ogg") ? "ogg" : answer.audio.type.includes("mp4") ? "m4a" : "webm"}`);
+  return request<InterviewSession>("POST", `/ai-interviews/${id}/answer`, form);
+}
+
+export function micCheck(audio: Blob): Promise<{ text: string }> {
+  const form = new FormData();
+  form.append("audio", audio, "check.webm");
+  return request<{ text: string }>("POST", "/ai-interviews/mic-check", form);
+}
+
+/** Fetch protected audio (question voice or a recorded answer) as an object URL. */
+export async function fetchAudioUrl(path: string): Promise<string> {
+  const token = getToken();
+  const res = await fetch(`${API_BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new ApiError(res.status, "Audio is not available");
+  return URL.createObjectURL(await res.blob());
+}

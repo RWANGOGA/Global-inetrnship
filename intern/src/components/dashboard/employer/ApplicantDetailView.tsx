@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { NotesPanel } from "../NotesPanel";
+import { ApplicantInterviews } from "./ApplicantInterviews";
 import { useApp } from "../../../context/AppContext";
 import { downloadApplicantCv, fetchApplicantDetail, ApplicantDetail, createOrgInterview, interviewIcsUrl, fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
 import type { ApplicationTimelineDto } from "../../../types";
@@ -75,7 +76,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
   const [detail, setDetail] = useState<ApplicantDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "evaluation" | "documents" | "match" | "references">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "evaluation" | "interviews" | "documents" | "match" | "references">("overview");
   const [interviewOpen, setInterviewOpen] = useState(false);
   const [interviewWhen, setInterviewWhen] = useState("");
   const [interviewDuration, setInterviewDuration] = useState(30);
@@ -84,6 +85,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
   const [interviewNotes, setInterviewNotes] = useState("");
   const [interviewBusy, setInterviewBusy] = useState(false);
   const [lastInterviewId, setLastInterviewId] = useState<string | null>(null);
+  const [interviewsVersion, setInterviewsVersion] = useState(0);
   const [timeline, setTimeline] = useState<ApplicationTimelineDto | null>(null);
   const [timelineBusy, setTimelineBusy] = useState(false);
 
@@ -181,6 +183,9 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
           >
             <Icon name="send" size={14} /> Message
           </button>
+          <button type="button" className="btn" onClick={() => setActiveTab("interviews")}>
+            <Icon name="mic" size={14} /> Interview
+          </button>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             <Icon name="x" size={14} /> Close
           </button>
@@ -195,6 +200,9 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
         </button>
         <button type="button" className={`btn btn-sm ${activeTab === "evaluation" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("evaluation")}>
           <Icon name="shield-check" size={14} /> Evaluation &amp; offer
+        </button>
+        <button type="button" className={`btn btn-sm ${activeTab === "interviews" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("interviews")}>
+          <Icon name="mic" size={14} /> Interviews
         </button>
         <button type="button" className={`btn btn-sm ${activeTab === "documents" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("documents")}>
           <Icon name="doc" size={14} /> Documents ({d.documents.length})
@@ -221,8 +229,22 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
         />
       )}
 
+      {activeTab === "interviews" && (
+        <div style={{ background: "var(--white)", border: "1px solid var(--rule)", borderRadius: "var(--r-xl)", padding: "28px" }}>
+          <ApplicantInterviews
+            key={interviewsVersion}
+            applicationId={d.application_id}
+            candidateName={d.student_name}
+            onSchedulePerson={() => setInterviewOpen(true)}
+            onChanged={() => {
+              fetchApplicationTimeline(d.application_id).then(setTimeline).catch(() => undefined);
+            }}
+          />
+        </div>
+      )}
+
       {/* Tab Content */}
-      {activeTab !== "evaluation" && (
+      {activeTab !== "evaluation" && activeTab !== "interviews" && (
       <div style={{ background: "var(--white)", border: "1px solid var(--rule)", borderRadius: "var(--r-xl)", padding: "28px" }}>
         {activeTab === "overview" && (
           <div style={{ display: "grid", gap: "24px" }}>
@@ -561,7 +583,13 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
             style={{ background: "var(--white)", borderRadius: "var(--r-xl)", padding: "24px", width: "100%", maxWidth: "480px", boxShadow: "var(--shadow)" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ margin: "0 0 16px", fontSize: "18px", fontWeight: 700 }}>Schedule interview</h3>
+            <h3 style={{ margin: "0 0 6px", fontSize: "18px", fontWeight: 700 }}>Interview with a person</h3>
+            <p style={{ margin: "0 0 16px", fontSize: "12px", color: "var(--muted)" }}>
+              Prefer the AI to run a first round?{" "}
+              <button type="button" className="linklike" onClick={() => { setInterviewOpen(false); setActiveTab("interviews"); }}>
+                Set up an AI interview
+              </button>
+            </p>
             <div className="field" style={{ marginBottom: "12px" }}>
               <label>Date & time</label>
               <input type="datetime-local" value={interviewWhen} onChange={(e) => setInterviewWhen(e.target.value)} />
@@ -604,6 +632,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                       notes: interviewNotes,
                     });
                     setLastInterviewId(iv.id);
+                    setInterviewsVersion((v) => v + 1);
                     toast("Interview scheduled");
                     setInterviewOpen(false);
                   } catch (e) {

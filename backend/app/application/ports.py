@@ -84,7 +84,7 @@ class LLMClient(ABC):
 class VoiceClient(ABC):
     """Port for the voice service (TTS/STT) behind the voice features.
 
-    The voice features depend on this abstraction, so production can talk to DeepL
+    The voice features depend on this abstraction, so production can talk to Groq
     while tests inject a deterministic fake — no network, no API key, fully
     offline. (SOLID: DIP.)
     """

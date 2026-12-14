@@ -154,3 +154,5 @@ class InterviewRead(BaseModel):
     notes: str = ""
     created_at: str = ""
     application_id: str | None = None
+    kind: str = "human"
+    deadline: str | None = None
