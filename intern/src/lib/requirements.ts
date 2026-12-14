@@ -20,3 +20,55 @@ export function courseMatches(studentCourse: string, accepted: string[]): boolea
   const mine = normalizeCourse(studentCourse);
   return !!mine && accepted.some((c) => c && normalizeCourse(c) === mine);
 }
+
+// Document labels <-> upload types, same table as the backend.
+export const DOC_LABELS: Record<string, string> = {
+  transcript: "Transcript",
+  student_id: "Student ID",
+  national_id: "National ID",
+  recommendation: "Recommendation letter",
+  portfolio: "Portfolio",
+  testimonial: "Testimonial",
+  cv: "CV",
+  writing_sample: "Writing sample",
+};
+
+const DOC_ALIASES: Record<string, string> = {
+  recommendation_letter: "recommendation",
+  reference_letter: "recommendation",
+  letter_of_recommendation: "recommendation",
+  resume: "cv",
+  curriculum_vitae: "cv",
+  cv_resume: "cv",
+  academic_transcript: "transcript",
+  transcripts: "transcript",
+  student_id_card: "student_id",
+  national_id_card: "national_id",
+  nin: "national_id",
+};
+
+export function docKey(label: string): string | null {
+  const slug = (label || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  if (slug in DOC_LABELS) return slug;
+  return DOC_ALIASES[slug] ?? null;
+}
+
+/** Upload types a placement needs (its documents plus the testimonial rule). */
+export function requiredDocKeys(p: { docs: string[]; testimonial: boolean }): string[] {
+  const keys: string[] = [];
+  for (const d of p.docs || []) {
+    const k = docKey(d);
+    if (k && !keys.includes(k)) keys.push(k);
+  }
+  if (p.testimonial && !keys.includes("testimonial")) keys.push("testimonial");
+  return keys;
+}
+
+export type DocState = "ok" | "rejected" | "missing";
+
+/** Same rule as the server: an upload counts unless it was rejected. */
+export function docState(key: string, uploads: { name: string; status: string }[]): DocState {
+  const mine = uploads.filter((u) => docKey(u.name) === key && u.status !== "missing");
+  if (mine.some((u) => u.status !== "rejected")) return "ok";
+  return mine.length ? "rejected" : "missing";
+}

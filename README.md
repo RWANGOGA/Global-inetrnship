@@ -898,6 +898,7 @@ Set by the employer when posting, and by the placement office on **Requirements*
 | Employer edits an approved listing | It goes back to **in review** and leaves the public list until approved again |
 | Audit | Every change is in **Action Logs** (`placement_requirements_updated`) with before/after values |
 | Applicants after a change | Open applications are re-checked. Anyone who no longer qualifies is flagged on the employer's applicant page and notified; nobody is rejected automatically. The flag clears when they qualify again |
+| What students see | The placement page says "You qualify" only when the server would accept the application: same course, grade and document checks, with a list of what is missing and a link to Documents. Their application shows a warning if the requirements changed, which clears once they fix it |
 | Older data | On start-up, stored grades and documents are converted to the standard values once and logged as `requirements_cleanup` |
 
 ## Account security
@@ -983,7 +984,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 353 tests passing (unit + integration), incl. `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 354 tests passing (unit + integration), incl. `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

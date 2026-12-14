@@ -239,6 +239,12 @@ export function StudentApplications() {
                     </span>
                   </span>
                 </button>
+                {application.requirements_flag ? (
+                  <div className="tnote warn" role="status" style={{ margin: "0 16px 12px" }}>
+                    <b>The requirements changed after you applied.</b> Your application is still open, but you no longer meet: {application.requirements_flag}.
+                    Fix it from <a href="#dashboard-student-documents">Documents</a> or your profile.
+                  </div>
+                ) : null}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", borderTop: "1px solid var(--rule)", background: "var(--paper-2)" }}>
                   <span style={{ fontSize: "var(--fs-xs)", color: "var(--muted)" }}>
                     {application.updated_at && application.updated_at !== application.created_at

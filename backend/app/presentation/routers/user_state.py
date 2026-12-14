@@ -215,11 +215,30 @@ def apply_to_placement(
 def list_my_applications(
     current_user: User = Depends(require_roles("student")),
     service: ApplicationService = Depends(get_application_service),
+    session: Session = Depends(get_session),
 ) -> ApplicationsResponse:
+    from dataclasses import replace
+    from app.infrastructure.repositories.placements import SqlAlchemyPlacementRepository
+
     apps = service.list_for_user(current_user.id)
+    # A "requirements changed" warning is re-checked live, so it disappears
+    # as soon as the student uploads the document or updates the profile.
+    placements = SqlAlchemyPlacementRepository(session)
+    refreshed = []
+    for a in apps:
+        if a.requirements_flag:
+            placement = placements.get(a.placement_id)
+            flag = service.eligibility_problems(current_user.id, placement) if placement else ""
+            if flag != a.requirements_flag:
+                row = session.get(ApplicationORM, a.id)
+                if row is not None:
+                    row.requirements_flag = flag
+                a = replace(a, requirements_flag=flag)
+        refreshed.append(a)
+    session.commit()
     return ApplicationsResponse(
-        total=len(apps),
-        items=[ApplicationRead.model_validate(a, from_attributes=True) for a in apps]
+        total=len(refreshed),
+        items=[ApplicationRead.model_validate(a, from_attributes=True) for a in refreshed]
     )
 
 @router.post("/applications/{application_id}/withdraw", response_model=ApplicationRead)

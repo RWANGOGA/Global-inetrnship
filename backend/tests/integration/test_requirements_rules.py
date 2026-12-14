@@ -136,3 +136,16 @@ def test_startup_cleanup_converts_legacy_values_once(session):
     log = session.query(AdminActionLogORM).filter_by(action="requirements_cleanup").one()
     assert "Immunisation card" in log.details
     assert normalize_placement_requirements(session) == 0
+
+
+def test_student_warning_clears_once_fixed(client, session):
+    st = _student(client, docs=("portfolio", "cv"))
+    app_id = client.post("/applications", json={"placement_id": "p11"}, headers=st).json()["id"]
+    client.patch("/placements/p11/requirements", json={"docs": ["Portfolio", "CV", "Transcript"]}, headers=_login(client, ADMIN))
+    mine = {a["id"]: a for a in client.get("/applications", headers=st).json()["items"]}
+    assert "Transcript" in mine[app_id]["requirements_flag"]
+    _student(client, docs=("transcript",))
+    mine = {a["id"]: a for a in client.get("/applications", headers=st).json()["items"]}
+    assert mine[app_id]["requirements_flag"] == ""
+    session.expire_all()
+    assert session.get(ApplicationORM, app_id).requirements_flag == ""

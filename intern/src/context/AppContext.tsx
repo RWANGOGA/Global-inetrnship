@@ -8,7 +8,7 @@ import React, {
   useCallback,
   ReactNode,
 } from "react";
-import { courseMatches } from "../lib/requirements";
+import { courseMatches, DOC_LABELS, docState, requiredDocKeys } from "../lib/requirements";
 import {
   Org,
   Placement,
@@ -340,6 +340,7 @@ interface AppContextType {
   getOrg: (id: string) => Org | undefined;
   getPlacement: (id: string) => Placement | undefined;
   isEligible: (p: Placement) => boolean;
+  eligibilityIssues: (p: Placement) => string[];
   gradeRank: (g: string) => number;
 }
 
@@ -465,15 +466,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [meta]
   );
 
-  const isEligible = useCallback(
-    (p: Placement) => {
-      return (
-        courseMatches(student.course, p.courses) &&
-        student.cgpa >= (meta.gradeRules[p.grade] || 0)
-      );
+  // Mirrors the server's apply check so "You qualify" never ends in a 403.
+  const eligibilityIssues = useCallback(
+    (p: Placement): string[] => {
+      const issues: string[] = [];
+      if (p.courses.length && !courseMatches(student.course, p.courses)) {
+        issues.push(student.course ? `Your course (${student.course}) is not on the list` : "Add your course to your profile");
+      }
+      const threshold = meta.gradeRules[p.grade] || 0;
+      if (threshold && !(student.cgpa >= threshold)) {
+        issues.push(student.cgpa ? `Needs ${p.grade} — your CGPA is ${student.cgpa}` : "Add your CGPA to your profile");
+      }
+      for (const key of requiredDocKeys(p)) {
+        const state = docState(key, docs);
+        if (state === "missing") issues.push(`Upload your ${DOC_LABELS[key]}`);
+        if (state === "rejected") issues.push(`Your ${DOC_LABELS[key]} was rejected — upload a new one`);
+      }
+      return issues;
     },
-    [student, meta]
+    [student, meta, docs]
   );
+
+  const isEligible = useCallback((p: Placement) => eligibilityIssues(p).length === 0, [eligibilityIssues]);
 
   const toast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -1164,12 +1178,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const targetP = found;
         if (!targetP) return { reply: `Catalog not loaded yet. Open Placements and ask again once the live list appears.`, actions: [] };
         const ok = isEligible(targetP);
-        const courseOk = targetP.courses.includes(student.course);
+        const courseOk = !targetP.courses.length || courseMatches(student.course, targetP.courses);
         const targetOrg = getOrg(targetP.orgId);
         const orgName = targetOrg ? targetOrg.name : "the organisation";
         return ok
-          ? { reply: `**Yes** — you're eligible for **${targetP.title} at ${orgName}**. Your course (${student.course}) and CGPA (${student.cgpa}) check out. You need ${targetP.docs.filter((d) => { const h = docs.find((x) => x.name === d); return !h || h.status === "missing"; }).length} document(s) uploaded. Deadline: ${targetP.deadline}.`, actions: [] }
-          : { reply: `**Not on paper** for **${targetP.title}** — it needs ${targetP.grade} and courses ${targetP.courses.join(", ")}. You've got ${student.course} at ${student.cgpa}${courseOk ? "" : " (course not listed)"}. Your uni can request an exception through the placement office.`, actions: [] };
+          ? { reply: `**Yes** — you're eligible for **${targetP.title} at ${orgName}**. Your course (${student.course}) and CGPA (${student.cgpa}) check out. Your documents are in place. Deadline: ${targetP.deadline}.`, actions: [] }
+          : { reply: `**Not yet** for **${targetP.title}**${courseOk ? "" : " (your course isn't listed)"}: ${eligibilityIssues(targetP).join("; ")}. Your uni can request an exception through the placement office.`, actions: [] };
       }
 
       // Document questions
@@ -1237,7 +1251,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // General fallback
       return { reply: `I'm here to help with placement matching, eligibility, skill gaps, documents, deadlines, applications — whatever you need. What's on your mind?`, actions: [] };
     },
-    [placements, pid, getPlacement, isEligible, student, getOrg, docs, role, handoffState]
+    [placements, pid, getPlacement, isEligible, eligibilityIssues, student, getOrg, docs, role, handoffState]
   );
 
   const sendChat = useCallback(
@@ -2500,6 +2514,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         getOrg,
         getPlacement,
         isEligible,
+        eligibilityIssues,
         gradeRank,
       }}
     >
