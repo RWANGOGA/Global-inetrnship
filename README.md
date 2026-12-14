@@ -891,6 +891,17 @@ Settings: `ACCESS_TOKEN_TTL_MINUTES` (480), `REMEMBER_TOKEN_TTL_MINUTES` (10080)
 
 ---
 
+## Polls
+
+The placement office asks one quick question (2–6 answers) from **Admin → Polls**.
+
+- **Audience**: students, graduates and job seekers, employers — any mix — optionally only some courses (for students and graduates)
+- **Voting**: the poll appears at the top of each person's dashboard overview (and as a notification if chosen); one vote each, final
+- **Results**: live bars, votes per group and turnout for the office; voters see results after voting unless the office hides them
+- **Closing**: close or reopen any time, or set a closing date; a poll can be deleted only before anyone votes
+
+Tables: `polls`, `poll_votes` (SQL in `backend/sql/2026-12-14_polls.sql`).
+
 ## Notes
 
 Private, dated notes on a person or an application — e.g. "called 12 Dec, now at MTN, will reply to the survey".
@@ -1021,7 +1032,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 369 tests passing (unit + integration), incl. `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 375 tests passing (unit + integration), incl. `test_polls.py`, `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

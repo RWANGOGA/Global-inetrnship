@@ -819,3 +819,65 @@ export const addNote = (type: NoteSubject, id: string, body: string) =>
 export const editNote = (noteId: string, patch: { body?: string; pinned?: boolean }) =>
   request<Note>("PATCH", `/notes/${noteId}`, patch);
 export const deleteNote = (noteId: string) => request<void>("DELETE", `/notes/${noteId}`);
+
+// ---- Polls -----------------------------------------------------------------
+
+export type PollAudience = "student" | "jobseeker" | "employer";
+
+export interface PollOption {
+  id: string;
+  text: string;
+}
+
+export interface PollResult extends PollOption {
+  votes: number;
+  percent: number;
+}
+
+export interface AdminPoll {
+  id: string;
+  question: string;
+  options: PollOption[];
+  audience_roles: PollAudience[];
+  audience_label: string;
+  courses: string[];
+  status: "open" | "closed";
+  closes_at: string | null;
+  results_to_voters: boolean;
+  created_at: string;
+  total_votes: number;
+  audience_size: number;
+  turnout: number;
+  results: PollResult[];
+  by_role: { role: string; votes: number; results: { id: string; votes: number }[] }[];
+}
+
+export interface MyPoll {
+  id: string;
+  question: string;
+  options: PollOption[];
+  status: "open" | "closed";
+  closes_at: string | null;
+  my_vote: string | null;
+  results: PollResult[] | null;
+  total_votes: number | null;
+}
+
+export interface PollInput {
+  question: string;
+  options: string[];
+  audience_roles: PollAudience[];
+  courses: string[];
+  closes_at: string | null;
+  results_to_voters: boolean;
+  notify: boolean;
+}
+
+export const fetchPollMeta = () => request<{ audiences: Record<PollAudience, string>; courses: string[] }>("GET", "/polls/meta");
+export const fetchAdminPolls = () => request<AdminPoll[]>("GET", "/polls");
+export const createPoll = (input: PollInput) => request<AdminPoll>("POST", "/polls", input);
+export const updatePoll = (id: string, patch: { status?: "open" | "closed"; closes_at?: string | null }) =>
+  request<AdminPoll>("PATCH", `/polls/${id}`, patch);
+export const deletePoll = (id: string) => request<void>("DELETE", `/polls/${id}`);
+export const fetchMyPolls = () => request<MyPoll[]>("GET", "/polls/mine");
+export const votePoll = (id: string, optionId: string) => request<MyPoll>("POST", `/polls/${id}/vote`, { option_id: optionId });

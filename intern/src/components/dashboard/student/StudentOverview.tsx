@@ -1,5 +1,6 @@
 "use client";
 
+import { PollsWidget } from "../PollsWidget";
 import React, { useEffect, useState } from "react";
 import { useApp } from "../../../context/AppContext";
 import { fetchStudentUsage, isApiEnabled } from "../../../lib/api";
@@ -152,6 +153,7 @@ export function StudentOverview() {
         </div>
       </div>
 
+      <PollsWidget />
       <div className="dsplit">
         <div style={{ display: "grid", gap: "14px" }}>
           <div className="ticket" style={{ padding: "18px" }}>

@@ -934,3 +934,35 @@ class NoteORM(Base):
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[str] = mapped_column(String, nullable=False)
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class PollORM(Base):
+    """A quick one-question poll from the placement office to chosen groups."""
+
+    __tablename__ = "polls"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    question: Mapped[str] = mapped_column(String, nullable=False)
+    options: Mapped[list] = mapped_column(JSON, default=list)  # [{"id": "a", "text": "..."}]
+    audience_roles: Mapped[list] = mapped_column(JSON, default=list)  # student | jobseeker | employer
+    courses: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String, default="open")  # open | closed
+    closes_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    results_to_voters: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class PollVoteORM(Base):
+    """One vote per person per poll."""
+
+    __tablename__ = "poll_votes"
+    __table_args__ = (UniqueConstraint("poll_id", "user_id", name="uq_poll_vote"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    poll_id: Mapped[str] = mapped_column(ForeignKey("polls.id"), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    option_id: Mapped[str] = mapped_column(String, nullable=False)
+    role: Mapped[str] = mapped_column(String, default="")
+    course: Mapped[str] = mapped_column(String, default="")
+    created_at: Mapped[str] = mapped_column(String, nullable=False)

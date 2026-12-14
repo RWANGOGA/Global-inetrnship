@@ -1,5 +1,6 @@
 "use client";
 
+import { PollsWidget } from "../PollsWidget";
 import React, { useEffect, useState } from "react";
 import { useApp } from "../../../context/AppContext";
 import { Icon } from "../../icons/Icons";
@@ -85,6 +86,7 @@ export function EmployerOverview() {
           <Icon name="plus" size={12} /> New internship
         </button>
       </div>
+      <PollsWidget />
       <div className="kpis">
         <div className="kpi">
           <b>{totalPlacements}</b>
