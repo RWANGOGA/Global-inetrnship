@@ -3135,7 +3135,7 @@ export interface ApplicantRow {
   has_cv: boolean;
   fit: number | null;
   requirements_flag: string;
-  ai_interview: { status: string; score: number | null; recommendation: string | null } | null;
+  ai_interview: { status: string; score: number | null; recommendation: string | null; decision?: string } | null;
 }
 export async function fetchEmployerPostings(): Promise<EmployerPosting[]> {
   return getJson<EmployerPosting[]>("/organization/postings");

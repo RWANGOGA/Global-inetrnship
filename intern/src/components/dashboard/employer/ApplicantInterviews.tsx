@@ -17,8 +17,10 @@ import {
   fetchAudioUrl,
   rescoreAiInterview,
   sendAiInterview,
+  decideAiInterview,
   type AiInterview,
   type CriterionWeight,
+  type InterviewDecision,
   type InterviewCriterion,
 } from "../../../lib/talent";
 
@@ -40,6 +42,7 @@ const RECOMMEND: Record<string, [string, string]> = {
   not_now: ["AI suggests: not now", "red"],
 };
 
+
 function inDays(n: number): string {
   const d = new Date();
   d.setDate(d.getDate() + n);
@@ -59,42 +62,143 @@ function AnswerAudio({ interviewId, answerId }: { interviewId: string; answerId:
   );
 }
 
-function Report({ iv, onRescore }: { iv: AiInterview; onRescore: () => void }) {
+const DECISIONS: { key: InterviewDecision; label: string; tone: string; hint: string }[] = [
+  { key: "advance", label: "Move forward", tone: "green", hint: "Next stage" },
+  { key: "hold", label: "On hold", tone: "gold", hint: "Decide later" },
+  { key: "reject", label: "Not selected", tone: "red", hint: "Close application" },
+];
+
+function ScoreRing({ value, max = 10, size = 92 }: { value: number | null; max?: number; size?: number }) {
+  const r = size / 2 - 7;
+  const c = 2 * Math.PI * r;
+  const pct = value === null ? 0 : Math.max(0, Math.min(1, value / max));
+  const color = pct >= 0.7 ? "var(--green)" : pct >= 0.5 ? "var(--gold)" : "var(--red)";
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-label={value === null ? "Not scored" : `${value} out of ${max}`}>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--rule)" strokeWidth="7" />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="7" strokeLinecap="round"
+        strokeDasharray={`${c * pct} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      <text x="50%" y="50%" textAnchor="middle" dominantBaseline="central" style={{ fontWeight: 800, fontSize: size * 0.26, fill: "var(--ink)" }}>
+        {value === null ? "—" : value}
+      </text>
+    </svg>
+  );
+}
+
+function DecisionPanel({ iv, onSaved }: { iv: AiInterview; onSaved: (next: AiInterview) => void }) {
+  const { toast } = useApp();
+  const [choice, setChoice] = useState<InterviewDecision | "">(iv.decision || "");
+  const [note, setNote] = useState(iv.decision_note || "");
+  const [move, setMove] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const finished = iv.status === "completed";
+  const changed = choice !== (iv.decision || "") || note.trim() !== (iv.decision_note || "");
+
+  async function save() {
+    if (!choice) return;
+    setBusy(true);
+    try {
+      const next = await decideAiInterview(iv.id, { decision: choice, note: note.trim(), update_stage: move && choice !== "hold" });
+      onSaved(next);
+      toast(next.moved_to ? `Decision saved · application moved to ${next.moved_to}` : "Decision saved");
+    } catch (e) {
+      toast(errorText(e, "Could not save the decision."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="panel ivd">
+      <div className="ph"><span className="lbl ink">Your decision</span>{iv.decision && <span className={`tg ${DECISIONS.find((d) => d.key === iv.decision)?.tone}`}>{iv.decision_label}</span>}</div>
+      <div className="pb">
+        {!finished ? (
+          <p className="tsub" style={{ margin: 0 }}>You can decide once the candidate has finished the interview.</p>
+        ) : (
+          <>
+            <div className="ivd-opts">
+              {DECISIONS.map((d) => (
+                <button key={d.key} type="button" className={`ivd-opt ${d.tone} ${choice === d.key ? "on" : ""}`} onClick={() => setChoice(d.key)}>
+                  <b>{d.label}</b><span>{d.hint}</span>
+                </button>
+              ))}
+            </div>
+            <textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder="Why? (optional — this also teaches the AI your bar)" className="ivd-note" />
+            <div className="ivd-foot">
+              {choice && choice !== "hold" ? (
+                <label className="ivr-toggle"><input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} />
+                  {choice === "reject" ? "Also mark the application as not selected" : "Also move the application to the next stage"}
+                </label>
+              ) : <span />}
+              <button type="button" className="btn btn-sm btn-blue" disabled={!choice || busy || !changed} onClick={save}>
+                {busy ? "Saving…" : iv.decision ? "Update decision" : "Save decision"}
+              </button>
+            </div>
+            {iv.decided_at && <p className="tsub" style={{ margin: "8px 0 0", fontSize: "var(--fs-xs)" }}>Decided {iv.decided_at.slice(0, 10)}</p>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Report({ iv, onRescore, onSaved }: { iv: AiInterview; onRescore: () => void; onSaved: (next: AiInterview) => void }) {
   const r = iv.report || {};
   const rec = r.recommendation ? RECOMMEND[r.recommendation] : null;
   const flagged = iv.signals.tab_hidden + iv.signals.window_blur + iv.signals.pasted;
+  const agrees = iv.decision && r.recommendation
+    ? (iv.decision === "advance" && r.recommendation === "advance") || (iv.decision === "reject" && r.recommendation === "not_now") || (iv.decision === "hold" && r.recommendation === "maybe")
+    : null;
   return (
     <div style={{ display: "grid", gap: "16px" }}>
-      {r.status === "ready" ? (
-        <>
-          <div className="kpis" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginBottom: 0 }}>
-            <div className="kpi"><b>{r.overall}</b><span className="lbl">Overall score / 10</span></div>
-            <div className="kpi"><b>{iv.answered}/{iv.questions.length}</b><span className="lbl">Questions answered</span></div>
-            <div className="kpi"><b style={{ fontSize: "20px" }}>{rec ? <span className={`tg ${rec[1]}`}>{rec[0]}</span> : "—"}</b><span className="lbl">You make the decision</span></div>
-          </div>
-          {r.summary && <p style={{ margin: 0, fontSize: "var(--fs-sm)" }}>{r.summary}</p>}
-          <div style={{ display: "grid", gap: "10px" }}>
-            {(r.criteria || []).map((c) => (
-              <div key={c.name} style={{ border: "1px solid var(--rule)", borderRadius: "var(--r-md)", padding: "10px 12px" }}>
-                <div className="bar-row" style={{ gridTemplateColumns: "minmax(140px, 220px) 1fr 50px" }}>
-                  <span><b>{c.name}</b> <span className="tsub" style={{ fontSize: "var(--fs-xs)" }}>· {WEIGHTS.find((w) => w.key === c.weight)?.label}</span></span>
-                  <div className="bar-track"><div className="bar-fill" style={{ width: `${c.score * 10}%` }} /></div>
-                  <span style={{ textAlign: "right" }}><b>{c.score}</b>/10</span>
+      <div className="ivd-top">
+        <div className="panel">
+          <div className="ph"><span className="lbl ink">AI suggestion</span><span className="lbl">A starting point — not the decision</span></div>
+          <div className="pb">
+            {r.status === "ready" ? (
+              <div className="ivd-ai">
+                <ScoreRing value={r.overall ?? null} />
+                <div>
+                  {rec && <span className={`tg ${rec[1]}`}>{rec[0]}</span>}
+                  {r.summary && <p style={{ margin: "8px 0 0" }}>{r.summary}</p>}
+                  <p className="tsub" style={{ margin: "6px 0 0", fontSize: "var(--fs-xs)" }}>
+                    {iv.answered}/{iv.questions.length} questions answered{agrees !== null ? (agrees ? " · your decision matches the AI" : " · you decided differently from the AI") : ""}
+                  </p>
                 </div>
-                {c.evidence && <p style={{ margin: "8px 0 0", fontSize: "var(--fs-sm)", fontStyle: "italic" }}>“{c.evidence}”</p>}
-                {c.comment && <p className="tsub" style={{ margin: "4px 0 0", fontSize: "var(--fs-xs)" }}>{c.comment}</p>}
+              </div>
+            ) : (
+              <div className="tnote warn">
+                {r.reason || "The AI score isn't ready yet."}{" "}
+                {iv.status === "completed" && <button type="button" className="linklike" onClick={onRescore}>Score now</button>}
+              </div>
+            )}
+          </div>
+        </div>
+        <DecisionPanel iv={iv} onSaved={onSaved} />
+      </div>
+
+      {r.status === "ready" && (
+        <div className="panel">
+          <div className="ph"><span className="lbl ink">Scores by criterion</span><span className="lbl">with what they said</span></div>
+          <div className="pb" style={{ display: "grid", gap: 12 }}>
+            {(r.criteria || []).map((c) => (
+              <div key={c.name} className="ivd-crit">
+                <div className="ivd-crit-h">
+                  <b>{c.name}</b>
+                  <span className="tsub">{WEIGHTS.find((w) => w.key === c.weight)?.label}</span>
+                  <span className="ivd-bar"><i style={{ width: `${c.score * 10}%` }} /></span>
+                  <b>{c.score}<span className="tsub">/10</span></b>
+                </div>
+                {c.evidence && <p className="ivd-quote">“{c.evidence}”</p>}
+                {c.comment && <p className="tsub" style={{ margin: "2px 0 0", fontSize: "var(--fs-xs)" }}>{c.comment}</p>}
               </div>
             ))}
+            <div className="dgrid2" style={{ marginTop: 4 }}>
+              <div><span className="lbl">Strengths</span><ul className="ivd-ul">{(r.strengths || []).map((x) => <li key={x}>{x}</li>)}</ul></div>
+              <div><span className="lbl">Gaps</span><ul className="ivd-ul">{(r.gaps || []).map((x) => <li key={x}>{x}</li>)}</ul></div>
+            </div>
           </div>
-          <div className="dgrid2">
-            <div><span className="lbl">Strengths</span><ul style={{ margin: "6px 0 0", paddingLeft: "18px", listStyle: "disc", fontSize: "var(--fs-sm)" }}>{(r.strengths || []).map((s) => <li key={s}>{s}</li>)}</ul></div>
-            <div><span className="lbl">Gaps</span><ul style={{ margin: "6px 0 0", paddingLeft: "18px", listStyle: "disc", fontSize: "var(--fs-sm)" }}>{(r.gaps || []).map((s) => <li key={s}>{s}</li>)}</ul></div>
-          </div>
-        </>
-      ) : (
-        <div className="tnote warn">
-          {r.reason || "The AI score isn't ready yet."}{" "}
-          <button type="button" className="linklike" onClick={onRescore}>Score now</button>
         </div>
       )}
 
@@ -103,20 +207,22 @@ function Report({ iv, onRescore }: { iv: AiInterview; onRescore: () => void }) {
         {" "}These are signals to look into, not proof of cheating.
       </div>
 
-      <div>
-        <span className="lbl">Questions and answers</span>
-        <ol style={{ margin: "8px 0 0", padding: 0, listStyle: "none", display: "grid", gap: "10px" }}>
+      <div className="panel">
+        <div className="ph"><span className="lbl ink">The conversation</span><span className="lbl">{(iv.answers || []).length} answers</span></div>
+        <div className="pb ivd-chat">
           {(iv.answers || []).map((a) => (
-            <li key={a.id} style={{ border: "1px solid var(--rule)", borderRadius: "var(--r-md)", padding: "10px 12px", marginLeft: a.is_follow_up ? "24px" : 0 }}>
-              <div style={{ fontSize: "var(--fs-xs)", color: "var(--muted)" }}>
-                {a.is_follow_up ? "AI follow-up" : `Question ${a.q_index + 1}`} · {a.mode === "voice" ? "spoken" : "typed"} · {a.seconds}s
+            <React.Fragment key={a.id}>
+              <div className="ivr-b ai"><em>{a.is_follow_up ? "Follow-up" : `Question ${a.q_index + 1}`} · </em>{a.question}</div>
+              <div className="ivr-b me">
+                {a.answer}
+                <em> · {a.mode === "voice" ? "spoken" : "typed"} · {a.seconds}s</em>
+                {a.has_audio && <div style={{ marginTop: 6 }}><AnswerAudio interviewId={iv.id} answerId={a.id} /></div>}
               </div>
-              <p style={{ margin: "4px 0", fontWeight: 600, fontSize: "var(--fs-sm)" }}>{a.question}</p>
-              <p style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: "var(--fs-sm)" }}>{a.answer}</p>
-              {a.has_audio && <div style={{ marginTop: "6px" }}><AnswerAudio interviewId={iv.id} answerId={a.id} /></div>}
-            </li>
+              {a.reaction && <div className="ivr-b ai soft">{a.reaction}</div>}
+            </React.Fragment>
           ))}
-        </ol>
+          {!(iv.answers || []).length && <span className="tsub">No answers yet.</span>}
+        </div>
       </div>
     </div>
   );
@@ -224,7 +330,7 @@ export function ApplicantInterviews({ applicationId, candidateName, onSchedulePe
           </div>
           <button type="button" className="btn btn-sm" onClick={() => setOpen(null)}><Icon name="chevron-left" size={12} /> All interviews</button>
         </div>
-        <Report iv={open} onRescore={async () => {
+        <Report iv={open} onSaved={(next) => { setOpen(next); void load(); onChanged(); }} onRescore={async () => {
           try {
             setOpen(await rescoreAiInterview(open.id));
           } catch (e) {
@@ -339,26 +445,44 @@ export function ApplicantInterviews({ applicationId, candidateName, onSchedulePe
       ) : (
         <>
           {items.length > 0 && (
-            <div className="panel">
-              <div className="ph"><span className="lbl">AI interviews</span><span className="lbl">{items.length}</span></div>
-              <table className="dtable">
-                <tbody>
-                  {items.map((iv) => (
-                    <tr key={iv.id}>
-                      <td className="who">
-                        <b>{iv.questions.length} questions · {Math.round(iv.answer_seconds / 60)} min per answer</b>
-                        <span>Sent {iv.created_at.slice(0, 10)}{iv.deadline ? ` · answer by ${iv.deadline}` : ""}</span>
-                      </td>
-                      <td><span className={`tg ${STATUS[iv.status][1]}`}>{STATUS[iv.status][0]}</span></td>
-                      <td>{iv.status === "completed" ? (iv.report.status === "ready" ? <b>{iv.report.overall}/10</b> : "Score pending") : `${iv.answered}/${iv.questions.length} answered`}</td>
-                      <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                        {(iv.status === "completed" || iv.answered > 0) && <button type="button" className="btn btn-sm btn-ghost" onClick={() => view(iv.id)}>View report</button>}
+            <div className="ivl-grid">
+              {items.map((iv) => {
+                const ready = iv.report?.status === "ready";
+                const rec = ready && iv.report.recommendation ? RECOMMEND[iv.report.recommendation] : null;
+                return (
+                  <div key={iv.id} className="ivl-card col">
+                    <div className="ivl-card-top">
+                      <span className="ivl-ico"><Icon name="mic" size={16} /></span>
+                      <span className={`tg ${STATUS[iv.status][1]}`}>{STATUS[iv.status][0]}</span>
+                    </div>
+                    <div className="ivd-row">
+                      {iv.status === "completed" && <ScoreRing value={ready ? iv.report.overall ?? null : null} size={64} />}
+                      <div style={{ minWidth: 0 }}>
+                        <b className="ivl-title">AI interview · {iv.questions.length} questions</b>
+                        <span className="ivl-sub">Sent {iv.created_at.slice(0, 10)}{iv.deadline ? ` · answer by ${iv.deadline}` : ""}</span>
+                        <span className="ivl-sub">
+                          {iv.status === "completed" ? (ready ? (rec ? rec[0] : "Scored") : "Score pending") : `${iv.answered}/${iv.questions.length} answered`}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="ivl-foot">
+                      {iv.decision ? (
+                        <span className={`tg ${DECISIONS.find((d) => d.key === iv.decision)?.tone}`}>You: {iv.decision_label}</span>
+                      ) : iv.status === "completed" ? (
+                        <span className="tg gold">Needs your decision</span>
+                      ) : <span />}
+                      <span style={{ display: "flex", gap: 6 }}>
                         {(iv.status === "invited" || iv.status === "in_progress") && <button type="button" className="btn btn-sm btn-ghost" onClick={() => cancel(iv)}>Cancel</button>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        {(iv.status === "completed" || iv.answered > 0) && (
+                          <button type="button" className="btn btn-sm btn-blue" onClick={() => view(iv.id)}>
+                            {iv.status === "completed" && !iv.decision ? "Review & decide" : "Open report"} <Icon name="arrow" size={12} />
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
           {people.length > 0 && (

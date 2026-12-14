@@ -190,9 +190,19 @@ def ensure_schema() -> None:
             ("report", "JSON DEFAULT '{}'"),
             ("started_at", "VARCHAR"),
             ("completed_at", "VARCHAR"),
+            # Human final decision + live conversation state
+            ("decision", "VARCHAR DEFAULT ''"),
+            ("decision_note", "TEXT DEFAULT ''"),
+            ("decided_by", "VARCHAR"),
+            ("decided_at", "VARCHAR"),
+            ("live", "JSON DEFAULT '{}'"),
         ):
             if column not in interview_columns:
                 statements.append(f"ALTER TABLE interviews ADD COLUMN {column} {ddl}")
+    if "interview_answers" in inspector.get_table_names():
+        answer_columns = {c["name"] for c in inspector.get_columns("interview_answers")}
+        if "reaction" not in answer_columns:
+            statements.append("ALTER TABLE interview_answers ADD COLUMN reaction TEXT DEFAULT ''")
     if "student_profiles" in inspector.get_table_names():
         profile_columns = {c["name"] for c in inspector.get_columns("student_profiles")}
         if "skills_confidence" not in profile_columns:

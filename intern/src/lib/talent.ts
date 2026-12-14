@@ -1004,8 +1004,12 @@ export interface AiInterviewAnswer {
   seconds: number;
   has_audio: boolean;
   signals: Record<string, number>;
+  /** What the interviewer said back after this answer. */
+  reaction?: string;
   created_at: string;
 }
+
+export type InterviewDecision = "advance" | "hold" | "reject";
 
 export interface AiInterview {
   id: string;
@@ -1023,6 +1027,11 @@ export interface AiInterview {
   report: AiReport;
   signals: { tab_hidden: number; window_blur: number; pasted: number };
   answers?: AiInterviewAnswer[];
+  decision: InterviewDecision | "";
+  decision_label: string;
+  decision_note: string;
+  decided_at: string | null;
+  moved_to?: string;
 }
 
 export interface AiInterviewDraft {
@@ -1049,6 +1058,10 @@ export interface InterviewSession {
   total_questions: number;
   answered: number;
   current: CurrentPrompt | null;
+  /** What the interviewer says before the current question (a reaction, or a clarification). */
+  lead_in?: string;
+  clarifying?: boolean;
+  history?: { question: string; answer: string; reaction: string; is_follow_up: boolean; mode: string }[];
 }
 
 export interface PersonInterview {
@@ -1082,6 +1095,9 @@ export const fetchAiInterviewReport = (id: string) => request<AiInterview>("GET"
 export const rescoreAiInterview = (id: string) => request<AiInterview>("POST", `/ai-interviews/${id}/rescore`);
 export const cancelAiInterview = (id: string) => request<AiInterview>("POST", `/ai-interviews/${id}/cancel`);
 
+export const clarifyInterviewQuestion = (id: string) => request<InterviewSession>("POST", `/ai-interviews/${id}/clarify`);
+export const decideAiInterview = (id: string, input: { decision: InterviewDecision; note: string; update_stage: boolean }) =>
+  request<AiInterview>("POST", `/ai-interviews/${id}/decision`, input);
 export const fetchMyInterviews = () => request<MyInterview[]>("GET", "/my-interviews");
 export const fetchInterviewSession = (id: string) => request<InterviewSession>("GET", `/ai-interviews/${id}/session`);
 export const startAiInterview = (id: string) => request<InterviewSession>("POST", `/ai-interviews/${id}/start`);

@@ -41,6 +41,7 @@ from app.infrastructure.orm import (
     PlacementORM,
     SpeechCacheORM,
     StudentProfileORM,
+    UserORM,
 )
 from app.presentation.deps import get_current_user
 from app.presentation.routers.marketplace import _application, _can_manage, _owner_org, _title
@@ -51,6 +52,8 @@ MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MAX_ANSWER_CHARS = 4000
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav", "video/webm"}
 CANDIDATE_ROLES = {"student", "jobseeker", "alumni", "employee"}
+MAX_CLARIFICATIONS = 2  # per question; after that the reply is taken as the answer
+DECISIONS = {"advance": "Move forward", "hold": "On hold", "reject": "Not selected"}
 
 
 def _now() -> str:
@@ -142,8 +145,42 @@ def _signals_total(answers: list[InterviewAnswerORM]) -> dict:
 def _score(session: Session, iv: InterviewORM, brain: InterviewBrain) -> None:
     answers = _answers(session, iv)
     title, _, _ = _listing_of(session, iv)
-    iv.report = brain.score(role=title, criteria=iv.criteria or [], transcript=_transcript(answers))
+    iv.report = brain.score(role=title, criteria=iv.criteria or [], transcript=_transcript(answers),
+                            calibration=_calibration(session, iv.org_id, exclude=iv.id))
     iv.report["scored_at"] = _now()
+
+
+def _calibration(session: Session, org_id: str, exclude: str = "") -> list[dict]:
+    """This employer's recent final decisions next to what the AI suggested."""
+    rows = (
+        session.query(InterviewORM)
+        .filter(InterviewORM.org_id == org_id, InterviewORM.kind == "ai", InterviewORM.decision != "",
+                InterviewORM.decision.isnot(None), InterviewORM.id != exclude)
+        .order_by(InterviewORM.decided_at.desc())
+        .limit(6)
+        .all()
+    )
+    out = []
+    for r in rows:
+        rep = r.report or {}
+        if rep.get("status") != "ready":
+            continue
+        out.append({"recommendation": rep.get("recommendation"), "overall": rep.get("overall"),
+                    "decision": r.decision, "note": r.decision_note or ""})
+    return out
+
+
+def _past_questions(session: Session, org_id: str) -> list[str]:
+    seen, out = set(), []
+    for r in (session.query(InterviewORM)
+              .filter(InterviewORM.org_id == org_id, InterviewORM.kind == "ai")
+              .order_by(InterviewORM.created_at.desc()).limit(5).all()):
+        for q in r.questions or []:
+            k = q.strip().lower()
+            if k and k not in seen:
+                seen.add(k)
+                out.append(q)
+    return out[:8]
 
 
 def _listing_of(session: Session, iv: InterviewORM) -> tuple[str, str, list[str]]:
@@ -217,7 +254,7 @@ def draft_interview(
     prof = session.get(StudentProfileORM, row.user_id)
     skills = [(s.get("name") if isinstance(s, dict) else s) for s in (prof.skills if prof else []) or []]
     draft = brain.draft(title=title, about=about, requirements=reqs, course=(prof.course if prof else "") or "",
-                        skills=[s for s in skills if s])
+                        skills=[s for s in skills if s], past_questions=_past_questions(session, current_user.org_id or ""))
     draft["weights"] = WEIGHT_LABELS
     return draft
 
@@ -312,12 +349,16 @@ def _employer_view(session: Session, iv: InterviewORM, with_answers: bool = Fals
         "answered": sum(1 for a in answers if not a.is_follow_up),
         "report": iv.report or {},
         "signals": _signals_total(answers),
+        "decision": iv.decision or "",
+        "decision_label": DECISIONS.get(iv.decision or "", ""),
+        "decision_note": iv.decision_note or "",
+        "decided_at": iv.decided_at,
     }
     if with_answers:
         out["answers"] = [
             {"id": a.id, "q_index": a.q_index, "is_follow_up": a.is_follow_up, "question": a.question,
              "answer": a.answer, "mode": a.mode, "seconds": a.seconds, "has_audio": a.audio is not None,
-             "signals": a.signals or {}, "created_at": a.created_at}
+             "signals": a.signals or {}, "reaction": a.reaction or "", "created_at": a.created_at}
             for a in answers
         ]
     return out
@@ -411,6 +452,46 @@ def answer_audio(
                     headers={"Cache-Control": "private, no-store"})
 
 
+class DecisionIn(BaseModel):
+    decision: Literal["advance", "hold", "reject"]
+    note: str = Field("", max_length=1000)
+    update_stage: bool = False
+
+
+@router.post("/ai-interviews/{interview_id}/decision")
+def decide(
+    interview_id: str,
+    payload: DecisionIn,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """The employer's final call. The AI score stays a suggestion; this is what counts
+    (and it is what the AI learns this employer's bar from)."""
+    iv = _ai_interview(session, interview_id)
+    if not (current_user.role == "employer" and current_user.org_id == iv.org_id):
+        raise HTTPException(status_code=403, detail="Only the hiring team can decide")
+    if iv.status != "completed":
+        raise HTTPException(status_code=409, detail="Decide once the candidate has finished the interview")
+    iv.decision = payload.decision
+    iv.decision_note = " ".join(payload.note.split())[:1000]
+    iv.decided_by = current_user.id
+    iv.decided_at = _now()
+    moved = ""
+    if payload.update_stage and iv.application_id:
+        row, kind = _application(session, iv.application_id)
+        stage = pipeline.current_stage(row)
+        wanted = ("rejected",) if payload.decision == "reject" else ("shortlist", "interview", "offer") if payload.decision == "advance" else ()
+        target = next((t for t in wanted if pipeline.transition_allowed(stage, t)), "")
+        if target:
+            pipeline.apply_transition(session=session, row=row, application_type=kind, to_stage=target,
+                                      note=f"After AI interview: {DECISIONS[payload.decision]}", actor_id=current_user.id)
+            moved = target
+    session.commit()
+    out = _employer_view(session, iv, with_answers=True)
+    out["moved_to"] = moved
+    return out
+
+
 # ---------- candidate ----------
 
 def _mine(session: Session, user: User, interview_id: str) -> InterviewORM:
@@ -420,10 +501,44 @@ def _mine(session: Session, user: User, interview_id: str) -> InterviewORM:
     return iv
 
 
+def _key(current: Optional[dict]) -> str:
+    return f"{current['q_index']}:{int(current['is_follow_up'])}" if current else ""
+
+
+def _lead_in(iv: InterviewORM, answers: list[InterviewAnswerORM], current: Optional[dict]) -> tuple[str, bool]:
+    """What the interviewer says before the current question, and whether it is a clarification."""
+    live = iv.live or {}
+    if current and (live.get("clarify") or {}).get("key") == _key(current):
+        return live["clarify"].get("text", ""), True
+    if answers and current:
+        return answers[-1].reaction or "", False
+    if current and not answers:
+        return "Hi, thanks for making time today. Let's start.", False
+    return "", False
+
+
+def _spoken(iv: InterviewORM, answers: list[InterviewAnswerORM]) -> str:
+    current = _current(iv, answers)
+    if current is None:
+        return ""
+    lead, clarifying = _lead_in(iv, answers, current)
+    if clarifying:
+        return lead
+    return f"{lead} {current['text']}".strip()
+
+
 def _session_view(session: Session, iv: InterviewORM) -> dict:
     answers = _answers(session, iv)
     current = _current(iv, answers) if iv.status in ("invited", "in_progress") else None
+    lead, clarifying = _lead_in(iv, answers, current)
     return {
+        "lead_in": lead,
+        "clarifying": clarifying,
+        "history": [
+            {"question": a.question, "answer": a.answer, "reaction": a.reaction or "", "is_follow_up": a.is_follow_up,
+             "mode": a.mode}
+            for a in answers
+        ],
         "id": iv.id,
         "title": _listing_of(session, iv)[0],
         "organisation": _org_name(session, iv.org_id),
@@ -513,6 +628,32 @@ def _speech(session: Session, voice: Optional[GroqVoiceClient], text: str) -> Re
     return Response(content=cached.audio, media_type=cached.content_type, headers={"Cache-Control": "private, max-age=86400"})
 
 
+@router.post("/ai-interviews/{interview_id}/clarify")
+def clarify(
+    interview_id: str,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+    brain: InterviewBrain = Depends(get_interview_brain),
+) -> dict:
+    """The candidate pressed "Explain the question": the interviewer rewords it."""
+    iv = _mine(session, current_user, interview_id)
+    if _status(iv) not in ("invited", "in_progress"):
+        raise HTTPException(status_code=409, detail="This interview is not open")
+    answers = _answers(session, iv)
+    current = _current(iv, answers)
+    if current is None:
+        raise HTTPException(status_code=409, detail="All questions are answered")
+    live = dict(iv.live or {})
+    used = int((live.get("used") or {}).get(_key(current), 0))
+    if used >= MAX_CLARIFICATIONS:
+        raise HTTPException(status_code=429, detail="Answer as best you can — any honest example is fine.")
+    live["clarify"] = {"key": _key(current), "text": brain.rephrase(role=_listing_of(session, iv)[0], question=current["text"])}
+    live["used"] = {**(live.get("used") or {}), _key(current): used + 1}
+    iv.live = live
+    session.commit()
+    return _session_view(session, iv)
+
+
 @router.get("/ai-interviews/{interview_id}/current/audio")
 def current_audio(
     interview_id: str,
@@ -522,10 +663,10 @@ def current_audio(
 ) -> Response:
     """The current question, spoken. Only the current prompt can be voiced."""
     iv = _mine(session, current_user, interview_id)
-    current = _current(iv, _answers(session, iv))
-    if current is None:
+    text = _spoken(iv, _answers(session, iv))
+    if not text:
         raise HTTPException(status_code=404, detail="No question to read")
-    return _speech(session, voice, current["text"])
+    return _speech(session, voice, text)
 
 
 @router.post("/ai-interviews/mic-check")
@@ -603,13 +744,39 @@ async def answer(
     if iv.status == "invited":
         iv.status = "in_progress"
         iv.started_at = _now()
+    title = _listing_of(session, iv)[0]
+    prior = _answers(session, iv)
+    live = dict(iv.live or {})
+    used = int((live.get("used") or {}).get(_key(current), 0))
+    next_q = ""
+    if not is_follow_up and q_index + 1 < len(iv.questions or []):
+        next_q = (iv.questions or [])[q_index + 1]
+    user = session.get(UserORM, iv.user_id)
+    reply = brain.respond(
+        role=title, question=current["text"], answer=answer_text,
+        history=[{"question": a.question, "answer": a.answer} for a in prior],
+        next_question=next_q, allow_follow_up=not is_follow_up,
+        name=((user.name or "").split() or [""])[0] if user else "",
+    )
+    if reply["kind"] == "clarify" and used < MAX_CLARIFICATIONS:
+        # They asked about the question: explain, save nothing, wait for the real answer.
+        live["clarify"] = {"key": _key(current), "text": reply["clarification"]}
+        live["used"] = {**(live.get("used") or {}), _key(current): used + 1}
+        iv.live = live
+        session.commit()
+        return _session_view(session, iv)
+    if reply["kind"] == "clarify":
+        reply = {"reaction": "Okay, let's go with that.", "follow_up": ""}
+    live.pop("clarify", None)
+    iv.live = live
     row = InterviewAnswerORM(
         id=uuid4().hex, interview_id=iv.id, q_index=q_index, is_follow_up=is_follow_up,
         question=current["text"], answer=answer_text, mode=mode, audio=audio_bytes, audio_type=audio_type,
         seconds=max(0, min(int(seconds or 0), (iv.answer_seconds or 120) + 60)), signals=sig, created_at=_now(),
     )
+    row.reaction = reply.get("reaction", "")
     if not is_follow_up:
-        row.follow_up_question = brain.follow_up(role=_listing_of(session, iv)[0], question=current["text"], answer=answer_text)
+        row.follow_up_question = reply.get("follow_up", "")
     session.add(row)
     session.commit()
 
@@ -619,9 +786,6 @@ async def answer(
         _score(session, iv, brain)
         session.commit()
         try:
-            title = _listing_of(session, iv)[0]
-            from app.infrastructure.orm import UserORM
-
             for member in session.query(UserORM).filter(UserORM.org_id == iv.org_id, UserORM.role == "employer").all():
                 NotificationService(session).notify(
                     user_id=member.id, kind="interview", title=f"AI interview finished: {title}",

@@ -60,10 +60,10 @@ function Signals({ r }: { r: ApplicantRow }) {
       {r.has_cv && <span className="tg" title="CV attached">CV</span>}
       {ai && (
         <span
-          className={`tg ${ai.score !== null ? "green" : ai.status === "completed" ? "gold" : "blue"}`}
+          className={`tg ${ai.decision ? (ai.decision === "reject" ? "red" : ai.decision === "hold" ? "gold" : "green") : ai.score !== null ? "gold" : "blue"}`}
           title="AI interview"
         >
-          <Icon name="mic" size={10} /> {ai.score !== null ? `${ai.score}/5` : ai.status === "completed" ? "Scoring" : ai.status === "in_progress" ? "In progress" : "Invited"}
+          <Icon name="mic" size={10} /> {ai.decision ? ({ advance: "Moved forward", hold: "On hold", reject: "Not selected" } as Record<string, string>)[ai.decision] : ai.score !== null ? `AI ${ai.score}/10 · decide` : ai.status === "completed" ? "Scoring" : ai.status === "in_progress" ? "In progress" : "Invited"}
         </span>
       )}
       {r.requirements_flag && <span className="tg red" title={`No longer meets: ${r.requirements_flag}`}><Icon name="alert-triangle" size={10} /> Rules changed</span>}
