@@ -444,7 +444,7 @@ def results(
 
     answered = {r.user_id for r in rows}
     waiting = [
-        {"name": u.name, "email": u.email, "course": c, "graduation_year": y}
+        {"user_id": u.id, "name": u.name, "email": u.email, "course": c, "graduation_year": y}
         for u, c, y in _targets(session, study)
         if u.id not in answered
     ]

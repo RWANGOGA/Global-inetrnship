@@ -912,3 +912,25 @@ class TracerResponseORM(Base):
     comments: Mapped[str] = mapped_column(Text, default="")
     submitted_at: Mapped[str] = mapped_column(String, nullable=False)
     updated_at: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class NoteORM(Base):
+    """A private note about a person or an application.
+
+    Office notes (org_id NULL) are seen only by the placement office;
+    employer notes only by members of that organisation. The person the
+    note is about never sees it.
+    """
+
+    __tablename__ = "notes"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    subject_type: Mapped[str] = mapped_column(String, nullable=False)  # user | application | job_application
+    subject_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    org_id: Mapped[str | None] = mapped_column(String, index=True, nullable=True)
+    author_id: Mapped[str] = mapped_column(String, nullable=False)
+    author_name: Mapped[str] = mapped_column(String, default="")
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[str] = mapped_column(String, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String, nullable=False)

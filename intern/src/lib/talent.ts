@@ -739,7 +739,7 @@ export interface TracerResults {
   hidden_small_groups: number;
   min_group: number;
   skills_gaps: { text: string; count: number }[];
-  not_responded: { name: string; email: string; course: string; graduation_year: string }[];
+  not_responded: { user_id: string; name: string; email: string; course: string; graduation_year: string }[];
 }
 
 export interface TracerAnswer {
@@ -794,3 +794,28 @@ export async function downloadTracerCsv(id: string): Promise<Blob> {
   if (!res.ok) throw new ApiError(res.status, "Could not export the answers");
   return res.blob();
 }
+
+// ---- Private notes ---------------------------------------------------------
+
+export type NoteSubject = "user" | "application" | "job_application";
+
+export interface Note {
+  id: string;
+  subject_type: NoteSubject;
+  subject_id: string;
+  author_name: string;
+  mine: boolean;
+  body: string;
+  pinned: boolean;
+  created_at: string;
+  updated_at: string;
+  edited: boolean;
+}
+
+export const fetchNotes = (type: NoteSubject, id: string) =>
+  request<Note[]>("GET", `/notes?subject_type=${type}&subject_id=${encodeURIComponent(id)}`);
+export const addNote = (type: NoteSubject, id: string, body: string) =>
+  request<Note>("POST", "/notes", { subject_type: type, subject_id: id, body });
+export const editNote = (noteId: string, patch: { body?: string; pinned?: boolean }) =>
+  request<Note>("PATCH", `/notes/${noteId}`, patch);
+export const deleteNote = (noteId: string) => request<void>("DELETE", `/notes/${noteId}`);
