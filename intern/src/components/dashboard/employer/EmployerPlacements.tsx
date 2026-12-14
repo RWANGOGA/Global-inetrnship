@@ -24,7 +24,8 @@ function StatusBadge({ status }: { status: string }) {
     amber: "tg gold",
     red: "tg red",
   };
-  return <span className={classMap[color] || "tg"}>{status.replace("_", " ")}</span>;
+  const label: Record<string, string> = { approved: "Live", pending_review: "Waiting for approval", rejected: "Not approved" };
+  return <span className={classMap[color] || "tg"}>{label[status] || status.replace("_", " ")}</span>;
 }
 
 /** Table copy for the posting type; the raw value can arrive empty from older records. */
@@ -847,6 +848,9 @@ export function EmployerPlacements() {
                   </td>
                   <td data-label="Status" style={{ padding: "18px 20px" }}>
                     <StatusBadge status={p.reviewStatus} />
+                    {p.reviewStatus === "rejected" && p.reviewReason && (
+                      <div style={{ fontSize: "11px", color: "var(--muted)", marginTop: "4px" }}>{p.reviewReason}</div>
+                    )}
                   </td>
                   <td className="hide-xs" data-label="Type" style={{ padding: "18px 20px" }}>
                     <TypeBadge type={p.opportunityType} />

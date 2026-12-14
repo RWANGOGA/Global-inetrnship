@@ -325,7 +325,15 @@ export function EmployerJobs() {
                     <td data-label="Type">{j.mode}</td>
                     <td className="num" data-label="Pay">{j.salary}</td>
                     <td className="num" data-label="Closes">{j.closesAt}</td>
-                    <td data-label="Status"><StatusBadge status={j.status} /></td>
+                    <td data-label="Status">
+                      {j.reviewStatus === "pending_review" ? (
+                        <span className="tg gold" title="The placement office reviews new jobs before job seekers can see them">Waiting for approval</span>
+                      ) : j.reviewStatus === "rejected" ? (
+                        <span className="tg red" title={j.reviewReason || ""}>Not approved{j.reviewReason ? ` · ${j.reviewReason}` : ""}</span>
+                      ) : (
+                        <StatusBadge status={j.status} />
+                      )}
+                    </td>
                     <td className="num" data-label="Applicants">{j.applicants || 0}</td>
                   </tr>
                 ))}

@@ -1,6 +1,6 @@
 """Platform administrator internship review workflow."""
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 from urllib.parse import quote
 from uuid import uuid4
@@ -32,6 +32,7 @@ from app.infrastructure.orm import (
 from app.infrastructure.repositories import SqlAlchemyPlacementRepository
 from app.presentation.deps import get_current_user, get_optional_current_user, get_student_document_service, get_admin_action_log_repository
 from app.presentation.schemas import (
+    OrganisationRead,
     AdminActionLogRead,
     AdminActionLogListResponse,
     AdminActivityItem,
@@ -297,6 +298,34 @@ def list_internship_review_queue(
     )
 
 
+def _tell_employer(session: Session, admin: User, org_id: str, kind: str, title: str, decision: str, reason: str) -> None:
+    """Notify the organisation's employers and log the decision."""
+    from app.application.notifications import NotificationService
+
+    live = decision == "approved"
+    view = "placements" if kind == "placement" else "jobs"
+    try:
+        notifier = NotificationService(session)
+        for member in session.query(UserORM).filter(UserORM.org_id == org_id, UserORM.role == "employer").all():
+            notifier.notify(
+                user_id=member.id,
+                kind="system",
+                title=f"{'Approved' if live else 'Not approved'}: {title}",
+                body=("It is now live and candidates can apply." if live
+                      else f"Reason: {reason}. Edit it and submit again, or contact the placement office."),
+                link=f"#dashboard-employer-{view}",
+                dedupe_key=f"review:{kind}:{title}:{decision}:{date.today().isoformat()}",
+            )
+    except Exception:
+        pass
+    session.add(AdminActionLogORM(
+        id=uuid4().hex, admin_id=admin.id, admin_email=admin.email, target_user_id=None, target_user_email=None,
+        action=f"{kind}_{decision}", reason=(f"{'Approved' if live else 'Rejected'} {kind} '{title}'" + ("" if live else f": {reason}")),
+        created_at=datetime.now(timezone.utc).isoformat(),
+    ))
+    session.commit()
+
+
 @router.patch("/internships/{internship_id}/review", response_model=InternshipPostingRead)
 def review_internship(
     internship_id: str,
@@ -323,6 +352,7 @@ def review_internship(
     else:
         row.status = "Closed"
     session.commit()
+    _tell_employer(session, current_user, row.org_id, "placement", row.title, decision, row.review_reason)
     placement = SqlAlchemyPlacementRepository(session).get(internship_id)
     if placement is None:
         raise HTTPException(status_code=500, detail="Reviewed internship could not be loaded")
@@ -336,10 +366,14 @@ def list_job_review_queue(
 ) -> JobPostingListResponse:
     _require_admin(current_user)
     rows = session.query(JobORM).filter(JobORM.review_status == "pending_review").order_by(JobORM.published_at, JobORM.id).all()
-    return JobPostingListResponse(
-        total=len(rows),
-        items=[JobRead.model_validate(row, from_attributes=True) for row in rows],
-    )
+    items = []
+    for row in rows:
+        item = JobRead.model_validate(row, from_attributes=True)
+        org = session.get(OrganisationORM, row.org_id)
+        if org is not None:
+            item.org = OrganisationRead.model_validate(org, from_attributes=True)
+        items.append(item)
+    return JobPostingListResponse(total=len(items), items=items)
 
 
 @router.patch("/jobs/{job_id}/review", response_model=JobRead)
@@ -363,7 +397,10 @@ def review_job(
     row.review_status = decision
     row.review_reason = payload.reason.strip() if decision == "rejected" else ""
     row.status = "Open" if decision == "approved" else "Closed"
+    if decision == "approved" and not row.published_at:
+        row.published_at = date.today().isoformat()
     session.commit()
+    _tell_employer(session, current_user, row.org_id, "job", row.title, decision, row.review_reason)
     session.refresh(row)
     return JobRead.model_validate(row, from_attributes=True)
 
