@@ -891,6 +891,23 @@ Settings: `ACCESS_TOKEN_TTL_MINUTES` (480), `REMEMBER_TOKEN_TTL_MINUTES` (10080)
 
 ---
 
+## Run analytics
+
+**Admin → Run analytics**: pick a measure, how to break it down and filters (dates, course, organisation type, internship/job, tracer study, poll), run it, and download the table as CSV.
+
+| Measure | Definition | Break down by |
+|---|---|---|
+| Applications | Number of internship and job applications | status, month, course, organisation, organisation type, internship/job, year of study |
+| Acceptance rate | Accepted ÷ (accepted + rejected) | course, organisation, organisation type, internship/job, month, year |
+| Placement rate | % of students with at least one accepted internship | course, year, month joined |
+| Time to placement | Median days from first application to an accepted one | course, year |
+| Listings | Internships and gigs posted | organisation type, organisation, status, month, kind, course |
+| Fill rate | Accepted applicants ÷ places offered | organisation type, organisation, kind, course |
+| Graduate employment | % of tracer-study respondents working or self-employed (groups under 3 hidden) | course, graduation year, study |
+| Poll results | Votes per answer of one poll | answer, group, course |
+
+Definitions live in `backend/app/presentation/routers/insights.py`; no extra tables.
+
 ## Polls
 
 The placement office asks one quick question (2–6 answers) from **Admin → Polls**.
@@ -1032,7 +1049,7 @@ npm run build
 ```
 
 ### Test Coverage
-- **Backend**: 375 tests passing (unit + integration), incl. `test_polls.py`, `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
+- **Backend**: 382 tests passing (unit + integration), incl. `test_insights.py`, `test_polls.py`, `test_notes.py`, `test_tracer_studies.py`, `test_requirements_rules.py`, `test_account_security.py`, `test_sessions_api.py`, `test_partners_api.py`, `test_candidate_billing.py`, `test_jobseeker_apply.py`, `test_billing_loopholes.py`, `test_document_checks.py`, `test_document_review_api.py`, `test_resume_extraction.py`, `test_talent_suite_api.py`, `test_security_hardening_api.py` and `test_oversight_api.py`
 - **Frontend**: TypeScript compilation + production build
 
 ---

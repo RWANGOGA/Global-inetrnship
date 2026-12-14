@@ -458,6 +458,7 @@ export const NAV: Record<UserRole, [string, string, string][]> = {
     ["partners", "Partners", "18"],
     ["tracer", "Tracer studies", "19"],
     ["polls", "Polls", "20"],
+    ["run-analytics", "Run analytics", "21"],
   ],
   employee: [
     ["overview", "Overview", "01"],
