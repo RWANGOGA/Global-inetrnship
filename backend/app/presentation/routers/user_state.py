@@ -236,10 +236,16 @@ def list_my_applications(
                 a = replace(a, requirements_flag=flag)
         refreshed.append(a)
     session.commit()
-    return ApplicationsResponse(
-        total=len(refreshed),
-        items=[ApplicationRead.model_validate(a, from_attributes=True) for a in refreshed]
-    )
+    items = []
+    for a in refreshed:
+        item = ApplicationRead.model_validate(a, from_attributes=True)
+        prow = session.get(PlacementORM, a.placement_id)
+        if prow is not None:
+            org = session.get(OrganisationORM, prow.org_id)
+            item.placement_title = prow.title or ""
+            item.org_name = org.name if org else ""
+        items.append(item)
+    return ApplicationsResponse(total=len(items), items=items)
 
 @router.post("/applications/{application_id}/withdraw", response_model=ApplicationRead)
 def withdraw_application(

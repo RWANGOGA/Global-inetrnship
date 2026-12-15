@@ -84,6 +84,8 @@ export function EmployerApplicants() {
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openOffer, setOpenOffer] = useState(false);
+  const openApplicant = (id: string, offer = false) => { setOpenOffer(offer); setOpenId(id); };
   const [busy, setBusy] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overCol, setOverCol] = useState<string | null>(null);
@@ -167,6 +169,10 @@ export function EmployerApplicants() {
   }, [postings]);
 
   async function move(r: ApplicantRow, stage: string) {
+    // An offer is a real document the candidate answers — open the offer form.
+    if (stage === "offer" && r.next_stages.includes("offer")) { openApplicant(r.id, true); return; }
+    if (stage === "hired" && r.next_stages.includes("hired") &&
+        !window.confirm(`Record ${r.name} as hired? Use this when they accepted outside the platform — any open offer is marked accepted.`)) return;
     if (!r.next_stages.includes(stage)) {
       toast(`${r.name} can't go from ${STAGE_LABEL[r.stage]} to ${STAGE_LABEL[stage]}`);
       return;
@@ -216,7 +222,8 @@ export function EmployerApplicants() {
         <button type="button" className="ap-back" onClick={() => { setOpenId(null); refresh(); }}>
           <Icon name="chevron-left" size={14} /> All applicants{posting && tab !== "shortlisted" ? ` · ${posting.title}` : ""}
         </button>
-        <ApplicantDetailView applicationId={openId} onClose={() => { setOpenId(null); refresh(); }} />
+        <ApplicantDetailView applicationId={openId} initialTab={openOffer ? "evaluation" : "overview"} startOffer={openOffer}
+          onClose={() => { setOpenId(null); setOpenOffer(false); refresh(); }} />
       </>
     );
   }
@@ -244,7 +251,7 @@ export function EmployerApplicants() {
           {visible.map((r) => {
             const next = quickNext(r);
             return (
-              <tr key={r.id} className="click" onClick={() => setOpenId(r.id)}>
+              <tr key={r.id} className="click" onClick={() => openApplicant(r.id)}>
                 <td>
                   <div className="ap-who">
                     <span className="ap-av">{initials(r.name)}</span>
@@ -265,7 +272,7 @@ export function EmployerApplicants() {
                   <div className="acts">
                     {next && (
                       <button type="button" className="btn btn-sm" disabled={busy === r.id} onClick={() => move(r, next)}>
-                        {MOVE_LABEL[next]}
+                        {next === "offer" ? "Make an offer" : MOVE_LABEL[next]}
                       </button>
                     )}
                     {(r.shortlisted || next !== "shortlist") && <button
@@ -278,7 +285,7 @@ export function EmployerApplicants() {
                     >
                       <Icon name={r.shortlisted ? "check" : "plus"} size={12} /> {r.shortlisted ? "On shortlist" : "Shortlist"}
                     </button>}
-                    <button type="button" className="btn btn-sm btn-blue" onClick={() => setOpenId(r.id)}>
+                    <button type="button" className="btn btn-sm btn-blue" onClick={() => openApplicant(r.id)}>
                       Open <Icon name="arrow" size={12} />
                     </button>
                   </div>
@@ -318,7 +325,7 @@ export function EmployerApplicants() {
                   className="ap-card"
                   draggable
                   onDragStart={() => setDragId(r.id)}
-                  onClick={() => setOpenId(r.id)}
+                  onClick={() => openApplicant(r.id)}
                 >
                   <div className="ap-who">
                     <span className="ap-av">{initials(r.name)}</span>

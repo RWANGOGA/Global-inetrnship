@@ -72,6 +72,8 @@ import csv
 from app.core.csv_safe import safe_csv_writer
 import io
 
+from app.presentation.document_files import document_file_response
+
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
@@ -429,46 +431,7 @@ def get_document_file(
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    content = document.content
-    content_type = document.content_type or "application/octet-stream"
-    docx_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    if not download and content_type == docx_type:
-        try:
-            with ZipFile(BytesIO(content)) as archive:
-                document_xml = archive.getinfo("word/document.xml")
-                if document_xml.file_size > 5 * 1024 * 1024:
-                    raise HTTPException(status_code=413, detail="Word document is too large to preview")
-                root = ElementTree.fromstring(archive.read(document_xml))
-        except (BadZipFile, KeyError, ElementTree.ParseError) as exc:
-            raise HTTPException(status_code=422, detail="Word document preview is unavailable") from exc
-
-        word_namespace = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-        paragraphs = []
-        for paragraph in root.iter(f"{word_namespace}p"):
-            pieces = []
-            for element in paragraph.iter():
-                if element.tag == f"{word_namespace}t":
-                    pieces.append(element.text or "")
-                elif element.tag == f"{word_namespace}tab":
-                    pieces.append("\t")
-                elif element.tag == f"{word_namespace}br":
-                    pieces.append("\n")
-            paragraphs.append("".join(pieces))
-        content = "\n".join(paragraphs).encode("utf-8")
-        content_type = "text/plain; charset=utf-8"
-
-    disposition = "attachment" if download else "inline"
-    filename = quote(document.filename, safe="")
-    return Response(
-        content=content,
-        media_type=content_type,
-        headers={
-            "Content-Disposition": f"{disposition}; filename*=UTF-8''{filename}",
-            "Cache-Control": "private, no-store",
-            "X-Content-Type-Options": "nosniff",
-            "X-Frame-Options": "SAMEORIGIN",
-        },
-    )
+    return document_file_response(document, download)
 
 
 @router.patch("/documents/{document_id}/verify", response_model=StudentDocumentVerifyResponse)
@@ -741,6 +704,10 @@ def get_organization_detail(
             session.query(PlacementORM.id).filter(PlacementORM.org_id == org.id)
         ),
         ApplicationORM.status == "Accepted"
+    ).count()
+    total_hired += session.query(JobApplicationORM).filter(
+        JobApplicationORM.job_id.in_(session.query(JobORM.id).filter(JobORM.org_id == org.id)),
+        JobApplicationORM.status == "Accepted",
     ).count()
     
     active_postings = session.query(PlacementORM).filter(
@@ -1658,7 +1625,32 @@ def get_hires_report(
             stipend=placement.stipend if placement else "",
             duration=placement.duration if placement else "",
         ))
-    
+
+    # Job hires count too (they live in their own table).
+    if not filters.placement_id or session.get(JobORM, filters.placement_id) is not None:
+        jq = session.query(JobApplicationORM, UserORM, JobORM, OrganisationORM).join(
+            UserORM, JobApplicationORM.user_id == UserORM.id
+        ).join(JobORM, JobApplicationORM.job_id == JobORM.id).join(
+            OrganisationORM, JobORM.org_id == OrganisationORM.id
+        ).filter(JobApplicationORM.status == "Accepted")
+        if filters.start_date:
+            jq = jq.filter(JobApplicationORM.updated_at >= filters.start_date)
+        if filters.end_date:
+            jq = jq.filter(JobApplicationORM.updated_at <= filters.end_date)
+        if filters.org_id:
+            jq = jq.filter(OrganisationORM.id == filters.org_id)
+        if filters.placement_id:
+            jq = jq.filter(JobORM.id == filters.placement_id)
+        for app, user, job, org in jq.all():
+            items.append(HireReportItem(
+                application_id=app.id, user_id=app.user_id,
+                user_name=user.name if user else "", user_email=user.email if user else "",
+                placement_id=job.id, placement_title=f"{job.title} (job)",
+                organization=org.name if org else "", org_type=org.type if org else "",
+                hired_at=app.updated_at, stipend=job.salary or "", duration=job.employment_type or "",
+            ))
+        items.sort(key=lambda i: i.hired_at or "", reverse=True)
+
     total = len(items)
     by_org_type = {}
     for item in items:

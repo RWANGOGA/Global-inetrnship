@@ -257,6 +257,7 @@ export interface ApplicationDto {
   user_email?: string;
   placement_id: string;
   placement_title?: string;
+  org_name?: string;
   job_id?: string;
   job_title?: string;
   type?: "internship" | "job";

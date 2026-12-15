@@ -67,6 +67,7 @@ from app.presentation.routers import (
     career_paths,
     ai_interviews,
     applicant_board,
+    employer_documents,
 )
 
 
@@ -143,6 +144,7 @@ def create_sub_app() -> FastAPI:
     sub.include_router(career_paths.router)
     sub.include_router(ai_interviews.router)
     sub.include_router(applicant_board.router)
+    sub.include_router(employer_documents.router)
     return sub
 
 

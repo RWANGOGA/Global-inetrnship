@@ -3145,3 +3145,36 @@ export async function fetchApplicantRows(kind: PostingKind | "shortlisted", post
   if (postingId) q.set("posting_id", postingId);
   return getJson<ApplicantRow[]>(`/organization/applicant-rows?${q.toString()}`);
 }
+
+// ---------- Employer: an applicant's documents (open + read; verifying is the admin's) ----------
+export interface EmployerApplicantDocument {
+  id: string;
+  document_type: string;
+  label: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  uploaded_at: string;
+  status: "verified" | "pending";
+  status_text: string;
+  required: boolean;
+  attached: boolean;
+  summary: string;
+}
+export async function fetchEmployerApplicantDocuments(applicationId: string) {
+  return getJson<{ items: EmployerApplicantDocument[]; missing_required: string[]; verified: number; pending: number }>(
+    `/employer/applications/${encodeURIComponent(applicationId)}/documents`
+  );
+}
+export async function fetchEmployerApplicantDocumentFile(applicationId: string, documentId: string, download = false) {
+  const path = `/employer/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}/file${download ? "?download=true" : ""}`;
+  const response = await fetch(`${API_BASE}${path}`, { headers: authHeader() });
+  if (!response.ok) await readError(response, path);
+  const blob = await response.blob();
+  return { blob, contentType: response.headers.get("content-type") || blob.type };
+}
+export async function fetchEmployerApplicantDocumentReading(applicationId: string, documentId: string) {
+  return getJson<import("./talent").DocReport & { status: string; status_text: string }>(
+    `/employer/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}/reading`
+  );
+}
