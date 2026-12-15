@@ -8,6 +8,8 @@ import {
   ApiError,
   fetchOrganizationInternships,
   fetchOrganizationJobs,
+  fetchEmployerPostings,
+  type EmployerPosting,
   fetchOrganizationApplicants,
   toggleInternshipApplicationShortlist,
   isApiEnabled,
@@ -17,6 +19,7 @@ import { Placement, ApplicationDto, Job } from "../../../types";
 export function EmployerOverview() {
   const { session, dashGo, organizationPlacements, toast } = useApp();
   const [placements, setPlacements] = useState<Placement[]>([]);
+  const [postings, setPostings] = useState<EmployerPosting[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [applicants, setApplicants] = useState<ApplicationDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,6 +42,7 @@ export function EmployerOverview() {
       ]);
       setPlacements(placementsRes);
       setJobs(jobsRes);
+      fetchEmployerPostings().then(setPostings).catch(() => undefined);
       const results = await Promise.all(
         placementsRes.map((pl) =>
           fetchOrganizationApplicants(pl.id).catch(() => [] as ApplicationDto[])
@@ -75,8 +79,13 @@ export function EmployerOverview() {
   const waiting = posts.filter((p) => p.review === "pending_review");
   const rejected = posts.filter((p) => p.review === "rejected");
   const totalPlacements = placements.length;
-  const totalApplicants = applicants.length;
-  const shortlisted = applicants.filter((a) => a.status === "Accepted").length;
+  // Real pipeline counts across placements AND jobs (the old "shortlisted"
+  // figure was counting hires, and job applicants were missing).
+  const stageTotal = (st: string) => postings.reduce((n, p) => n + (p.by_stage[st] || 0), 0);
+  const totalApplicants = postings.length ? postings.reduce((n, p) => n + p.total, 0) : applicants.length;
+  const shortlisted = postings.reduce((n, p) => n + p.shortlisted, 0);
+  const offersOut = stageTotal("offer");
+  const hires = stageTotal("hired");
 
   return (
     <>
@@ -86,7 +95,7 @@ export function EmployerOverview() {
           <p>
             {totalPlacements} placement{totalPlacements === 1 ? "" : "s"} · {jobs.length} job{jobs.length === 1 ? "" : "s"} ·{" "}
             {totalApplicants} applicant{totalApplicants === 1 ? "" : "s"} ·{" "}
-            {shortlisted} shortlisted
+            {shortlisted} shortlisted · {offersOut} offer{offersOut === 1 ? "" : "s"} waiting · {hires} hired
           </p>
         </div>
         <button
@@ -122,9 +131,9 @@ export function EmployerOverview() {
           <b>{totalApplicants}</b>
           <span className="lbl">applicants</span>
         </div>
-        <div className="kpi">
-          <b>{shortlisted}</b>
-          <span className="lbl">shortlisted</span>
+        <div className="kpi" style={{ cursor: "pointer" }} onClick={() => dashGo("offers")}>
+          <b>{hires}</b>
+          <span className="lbl">hired{offersOut ? ` · ${offersOut} offer${offersOut === 1 ? "" : "s"} out` : ""}</span>
         </div>
 
       </div>

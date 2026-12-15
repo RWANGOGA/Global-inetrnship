@@ -12,9 +12,17 @@ function StatusBadge({ status }: { status: string }) {
   const colors: Record<string, string> = {
     Submitted: "blue",
     "In Review": "amber",
+    Shortlisted: "blue",
+    Interview: "amber",
+    Offer: "green",
     Accepted: "green",
     Rejected: "red",
     Withdrawn: "ink",
+  };
+  const labels: Record<string, string> = {
+    Accepted: "Hired",
+    Offer: "Offer — reply in Offers",
+    Rejected: "Not selected",
   };
   const color = colors[status] || "ink";
   const classMap: Record<string, string> = {
@@ -24,7 +32,7 @@ function StatusBadge({ status }: { status: string }) {
     red: "tg red",
     ink: "tg dark",
   };
-  return <span className={classMap[color] || "tg"}>{status}</span>;
+  return <span className={classMap[color] || "tg"}>{labels[status] || status}</span>;
 }
 
 function ApplicationDetail({ application, timeline }: { application: ApplicationDto; timeline: ApplicationTimelineDto | null }) {
@@ -36,9 +44,9 @@ function ApplicationDetail({ application, timeline }: { application: Application
     <div style={{ display: "grid", gap: "20px", fontSize: "var(--fs-base)", color: "var(--ink-2)" }}>
       <div className="dpane-h">
         <div>
-          <h3 style={{ fontSize: "var(--fs-lg)", fontWeight: 700 }}>{placement?.title || "Internship Application"}</h3>
+          <h3 style={{ fontSize: "var(--fs-lg)", fontWeight: 700 }}>{placement?.title || application.placement_title || "Internship application"}</h3>
           <p style={{ color: "var(--ink-2)", marginTop: "4px" }}>
-            {org?.name || "Organisation"} · Applied {application.created_at.split("T")[0]}
+            {org?.name || application.org_name || "Organisation"} · Applied {application.created_at.split("T")[0]}
           </p>
         </div>
         <StatusBadge status={application.status} />
@@ -227,9 +235,9 @@ export function StudentApplications() {
                   onClick={() => toggleExpand(application.id)}
                 >
                   <span>
-                    <b>{placement?.title || "Internship application"}</b>
+                    <b>{placement?.title || application.placement_title || "Internship application"}</b>
                     <small>
-                      {org?.name || "Organisation"} · submitted {application.created_at.split("T")[0]}
+                      {org?.name || application.org_name || "Organisation"} · submitted {application.created_at.split("T")[0]}
                     </small>
                   </span>
                   <span style={{ display: "flex", alignItems: "center", gap: "10px" }}>

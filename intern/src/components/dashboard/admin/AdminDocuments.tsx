@@ -78,7 +78,7 @@ function RecTag({ item }: { item: { recommendation: DocRecommendation | null; sc
 
 /* ------------------------------------------------------------------ review */
 
-function ReportPanel({ report, busy, onRerun }: { report: DocReport | null; busy: boolean; onRerun: () => void }) {
+export function ReportPanel({ report, busy = false, onRerun, footnote }: { report: DocReport | null; busy?: boolean; onRerun?: () => void; footnote?: string }) {
   if (!report) return <div className="catalog-state"><Icon name="spinner" size={14} /> Running automatic checks…</div>;
   const r = REC[report.recommendation];
   const checks = [...report.checks].sort((a, b) => CHECK_ORDER.indexOf(a.status) - CHECK_ORDER.indexOf(b.status));
@@ -102,9 +102,11 @@ function ReportPanel({ report, busy, onRerun }: { report: DocReport | null; busy
       <div>
         <div className="trow" style={{ justifyContent: "space-between", marginBottom: "6px" }}>
           <span className="lbl">What was checked</span>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={onRerun} disabled={busy}>
-            <Icon name={busy ? "spinner" : "arrow"} size={12} /> Re-run
-          </button>
+          {onRerun && (
+            <button type="button" className="btn btn-sm btn-ghost" onClick={onRerun} disabled={busy}>
+              <Icon name={busy ? "spinner" : "arrow"} size={12} /> Re-run
+            </button>
+          )}
         </div>
         <ul className="dv-checks">
           {checks.map((c) => (
@@ -147,7 +149,7 @@ function ReportPanel({ report, busy, onRerun }: { report: DocReport | null; busy
           <pre>{excerpt}</pre>
         </details>
       )}
-      <p className="tsub">Checked {when(report.run_at)}. These checks are advice — you make the final decision.</p>
+      <p className="tsub">Checked {when(report.run_at)}. {footnote || "These checks are advice — you make the final decision."}</p>
     </div>
   );
 }

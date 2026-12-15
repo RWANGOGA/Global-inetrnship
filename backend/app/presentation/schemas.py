@@ -340,6 +340,9 @@ class ApplicationRead(BaseModel):
     shortlisted: bool = False
     # Set when the requirements changed and the applicant no longer meets them
     requirements_flag: str = ""
+    # Names kept with the application so history reads well after a posting closes
+    placement_title: str = ""
+    org_name: str = ""
 
 
 class PlacementApplicantsRead(BaseModel):

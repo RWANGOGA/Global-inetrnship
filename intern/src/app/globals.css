@@ -1853,3 +1853,4 @@ select.input{padding-right:32px}
 .ivd-ul{margin:6px 0 0;padding-left:18px;list-style:disc;font-size:12.5px;line-height:1.6}
 .ivd-chat{display:flex;flex-direction:column;gap:8px;background:var(--paper-2)}
 @media (max-width:900px){.ivd-top{grid-template-columns:1fr}.ivd-opts{grid-template-columns:1fr}}
+.doc-card .doc-sum{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5;margin-top:6px;color:var(--ink-2)}

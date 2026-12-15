@@ -5,11 +5,12 @@ import { NotesPanel } from "../NotesPanel";
 import { ApplicantInterviews } from "./ApplicantInterviews";
 import { downloadInterviewIcs } from "../../../lib/talent";
 import { useApp } from "../../../context/AppContext";
-import { downloadApplicantCv, fetchApplicantDetail, ApplicantDetail, createOrgInterview, fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
+import { downloadApplicantCv, fetchEmployerApplicantDocuments, fetchApplicantDetail, ApplicantDetail, createOrgInterview, fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
 import type { ApplicationTimelineDto } from "../../../types";
 import { Icon, IconName } from "../../icons/Icons";
 import { sendDirectMessage } from "../../../lib/chat";
 import { ApplicantEvaluation } from "./ApplicantEvaluation";
+import { ApplicantDocuments } from "./ApplicantDocuments";
 import { FLOW, MOVE_LABEL, STAGE_LABEL, STAGE_TAG, employerMoves, initials, shortDate } from "./stages";
 
 function StatusBadge({ status }: { status: string }) {
@@ -73,12 +74,22 @@ function SectionHeader({ title, icon, subtitle }: { title: string; icon?: IconNa
   );
 }
 
-export function ApplicantDetailView({ applicationId, onClose }: { applicationId: string; onClose: () => void }) {
+export function ApplicantDetailView({ applicationId, onClose, initialTab = "overview", startOffer = false }: {
+  applicationId: string;
+  onClose: () => void;
+  initialTab?: "overview" | "evaluation" | "interviews" | "documents" | "match" | "references";
+  startOffer?: boolean;
+}) {
   const { toast } = useApp();
   const [detail, setDetail] = useState<ApplicantDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "evaluation" | "interviews" | "documents" | "match" | "references">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "evaluation" | "interviews" | "documents" | "match" | "references">(initialTab);
+  const [offerIntent, setOfferIntent] = useState(startOffer);
+  const [docCount, setDocCount] = useState<number | null>(null);
+  useEffect(() => {
+    fetchEmployerApplicantDocuments(applicationId).then((r) => setDocCount(r.items.length)).catch(() => undefined);
+  }, [applicationId]);
   const [interviewOpen, setInterviewOpen] = useState(false);
   const [interviewWhen, setInterviewWhen] = useState("");
   const [interviewDuration, setInterviewDuration] = useState(30);
@@ -180,7 +191,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
     { id: "interviews", label: "Interviews", icon: "mic" },
     { id: "evaluation", label: "Evaluation & offer", icon: "shield-check" },
     { id: "match", label: "Skills match", icon: "check" },
-    { id: "documents", label: `Documents (${d.documents.length})`, icon: "doc" },
+    { id: "documents", label: `Documents${docCount !== null ? ` (${docCount})` : ""}`, icon: "doc" },
     { id: "references", label: "References", icon: "user-check" },
   ];
 
@@ -243,9 +254,13 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                 type="button"
                 className={`btn btn-sm ${i === 0 ? "btn-blue" : ""}`}
                 disabled={timelineBusy}
-                onClick={() => moveTo(st)}
+                onClick={() => {
+                  if (st === "offer") { setOfferIntent(true); setActiveTab("evaluation"); return; }
+                  if (st === "hired" && !window.confirm(`Record ${name} as hired? Use this when they accepted outside the platform — any open offer is marked accepted.`)) return;
+                  moveTo(st);
+                }}
               >
-                {MOVE_LABEL[st] || st}
+                {st === "offer" ? "Make an offer" : MOVE_LABEL[st] || st}
               </button>
             ))}
             {moves.includes("rejected") && (
@@ -281,7 +296,9 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
           postingTitle={oppTitle || ""}
           stage={stage}
           verifiedSkills={d.verified_skills || []}
+          startOffer={offerIntent}
           onChanged={() => {
+            setOfferIntent(false);
             fetchApplicationTimeline(d.application_id).then(setTimeline).catch(() => undefined);
           }}
         />
@@ -343,7 +360,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                   <span style={{ color: "var(--muted)" }}>No CV or links attached.</span>
                 )}
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setActiveTab("documents")}>
-                  <Icon name="doc" size={13} /> {d.documents.length} document{d.documents.length === 1 ? "" : "s"}
+                  <Icon name="doc" size={13} /> Open documents
                 </button>
               </div>
             </div>
@@ -404,40 +421,7 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
       {/* Other tabs */}
       {activeTab !== "evaluation" && activeTab !== "interviews" && activeTab !== "overview" && (
       <div style={{ background: "var(--white)", border: "1px solid var(--rule)", borderRadius: "var(--r-md)", padding: "24px" }}>
-        {activeTab === "documents" && (
-          <div>
-            <SectionHeader title="Documents" icon="doc" subtitle={`${d.documents.length} document${d.documents.length !== 1 ? "s" : ""} uploaded`} />
-            {d.documents.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "60px 40px", color: "var(--muted)" }}>
-                <div style={{ opacity: 0.25, marginBottom: "16px" }}>
-                  <Icon name="doc" size={48} />
-                </div>
-                <h3 style={{ fontWeight: 700, fontSize: "var(--fs-lg)", marginBottom: "6px", color: "var(--ink)" }}>No documents uploaded</h3>
-                <p style={{ fontSize: "var(--fs-base)", color: "var(--muted)", maxWidth: "320px", margin: "0 auto" }}>This candidate has not uploaded any documents yet.</p>
-              </div>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--fs-base)" }}>
-                  <thead>
-                    <tr style={{ background: "var(--paper-2)", borderBottom: "1px solid var(--rule)" }}>
-                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Type</th>
-                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Filename</th>
-                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Status</th>
-                      <th style={{ padding: "14px 16px", textAlign: "left", fontWeight: 600, fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)" }}>Uploaded</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.documents.map((doc: any) => (
-                      <tr key={doc.id}>
-                        <DocumentRow doc={doc} />
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
+        {activeTab === "documents" && <ApplicantDocuments applicationId={d.application_id} onCount={setDocCount} />}
 
         {activeTab === "match" && (
           <div>

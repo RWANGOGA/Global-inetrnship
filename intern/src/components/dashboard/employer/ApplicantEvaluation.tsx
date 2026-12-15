@@ -53,6 +53,7 @@ export function ApplicantEvaluation({
   stage,
   verifiedSkills,
   onChanged,
+  startOffer = false,
 }: {
   applicationId: string;
   candidateId: string;
@@ -61,6 +62,8 @@ export function ApplicantEvaluation({
   stage: string;
   verifiedSkills: VerifiedSkill[];
   onChanged?: () => void;
+  /** Open the offer form straight away (from "Make an offer"). */
+  startOffer?: boolean;
 }) {
   const { toast } = useApp();
   const [cards, setCards] = useState<ScorecardList | null>(null);
@@ -70,7 +73,11 @@ export function ApplicantEvaluation({
   const [summary, setSummary] = useState("");
   const [saving, setSaving] = useState(false);
   const [offer, setOffer] = useState<Offer | null>(null);
-  const [offerOpen, setOfferOpen] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(startOffer);
+  const offerRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    if (startOffer) window.setTimeout(() => offerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+  }, [startOffer]);
   const [draft, setDraft] = useState({ role_title: postingTitle, compensation: "", start_date: "", expires_at: plusDays(7), location: "", message: "", terms: "" });
   const [offerBusy, setOfferBusy] = useState(false);
   const [offerError, setOfferError] = useState("");
@@ -342,7 +349,7 @@ export function ApplicantEvaluation({
           </div>
         </div>
 
-        <div className="panel">
+        <div className="panel" ref={offerRef}>
           <div className="ph">
             <span className="lbl ink">Offer</span>
             {offer && <span className={`tg ${OFFER_TONE[offer.status]}`}>{OFFER_LABEL[offer.status]}</span>}

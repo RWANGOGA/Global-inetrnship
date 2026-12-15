@@ -135,6 +135,9 @@ def apply_transition(
     )
     session.add(event)
 
+    if to_stage == "hired":
+        _complete_hire(session, row, application_type, actor_id)
+
     if to_stage in ("rejected", "withdrawn"):
         # A closed application cannot keep a live offer: otherwise the
         # candidate could still "accept" after being rejected.
@@ -145,6 +148,44 @@ def apply_transition(
             )
             offer.updated_at = datetime.utcnow().isoformat()
     return event
+
+
+def _complete_hire(session: Session, row, application_type: str, actor_id: str | None) -> None:
+    """Everything a hire touches, however it happened (offer accepted, or the
+    employer recording it): a still-open offer is marked accepted, and a
+    placement whose places are now all taken closes to new applicants."""
+    now = datetime.utcnow().isoformat()
+    for offer in session.query(OfferORM).filter_by(application_id=row.id, status="sent").all():
+        offer.status = "accepted"
+        offer.response_note = offer.response_note or "Recorded as accepted by the employer"
+        offer.responded_at = now
+        offer.updated_at = now
+    if application_type != "internship":
+        return
+    placement = session.get(PlacementORM, row.placement_id)
+    if placement is None or not placement.slots or placement.slots <= 0 or placement.status == "Closed":
+        return
+    hired = (
+        session.query(ApplicationORM)
+        .filter(ApplicationORM.placement_id == placement.id, ApplicationORM.id != row.id)
+        .filter((ApplicationORM.stage == "hired") | (ApplicationORM.status == "Accepted"))
+        .count()
+    ) + 1
+    if hired < placement.slots:
+        return
+    placement.status = "Closed"
+    try:
+        from app.application.notifications import NotificationService
+        from app.infrastructure.orm import UserORM
+
+        for member in session.query(UserORM).filter(UserORM.org_id == placement.org_id, UserORM.role == "employer").all():
+            NotificationService(session).notify(
+                user_id=member.id, kind="posting", title=f"All places filled: {placement.title}",
+                body=f"You hired {hired} of {placement.slots}. The posting is now closed to new applicants.",
+                link="#dashboard-employer-placements", dedupe_key=f"filled:{placement.id}",
+            )
+    except Exception:
+        pass  # the hire is the fact; a failed notification must not undo it
 
 
 def _ensure_slot_free(session: Session, row: ApplicationORM) -> None:
