@@ -5,9 +5,11 @@ so importing this module does not open a socket). SQLite in-memory uses a
 StaticPool so the single connection — and its data — survives across sessions,
 which is what lets the test harness reuse an in-memory database.
 """
+import os
+
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 from app.core.config import get_settings
 
@@ -22,7 +24,23 @@ def _build_engine(url: str):
         if ":memory:" in url:
             kwargs["poolclass"] = StaticPool
         return create_engine(url, **kwargs)
-    return create_engine(url, pool_pre_ping=True)
+    if _serverless(url):
+        # Neon (and other scale-to-zero Postgres) bills compute while any
+        # connection is open. A normal pool keeps a few connections open
+        # forever, so the database never sleeps. NullPool closes each
+        # connection when the request ends; with Neon's pooled endpoint
+        # ("-pooler" in the host) reconnecting costs a few milliseconds.
+        return create_engine(url, poolclass=NullPool)
+    return create_engine(url, pool_pre_ping=True, pool_recycle=300)
+
+
+def _serverless(url: str) -> bool:
+    mode = os.getenv("DB_POOL", "").lower()
+    if mode in ("null", "none", "off"):
+        return True
+    if mode in ("queue", "pool", "on"):
+        return False
+    return "neon.tech" in url or "neon.build" in url
 
 
 engine = _build_engine(get_settings().database_url)

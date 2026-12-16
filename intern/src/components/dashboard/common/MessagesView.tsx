@@ -66,6 +66,7 @@ import {
   uploadChatFile,
   utc,
 } from "../../../lib/chat";
+import { userIsActive } from "../../../lib/activity";
 
 type Filter = "all" | "unread" | "groups" | "direct" | "requests";
 
@@ -394,14 +395,16 @@ export function MessagesView() {
   // fallback polling only while the live connection is down; a slow safety refresh otherwise
   useEffect(() => {
     if (!canChat) return;
+    // The live connection delivers everything; these are safety nets that
+    // only run while someone is actually using the page (so the database can sleep).
     const t1 = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
+      if (!userIsActive()) return;
       void refreshThreads();
-    }, connected ? 60000 : 15000);
+    }, connected ? 300000 : 20000);
     const t2 = window.setInterval(() => {
       const open = activeRef.current;
-      if (!connected && open && document.visibilityState === "visible") void loadMessages(open, { quiet: true });
-    }, 5000);
+      if (!connected && open && userIsActive()) void loadMessages(open, { quiet: true });
+    }, 6000);
     return () => { window.clearInterval(t1); window.clearInterval(t2); };
   }, [canChat, connected, refreshThreads, loadMessages]);
 
