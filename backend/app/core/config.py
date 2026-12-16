@@ -32,6 +32,18 @@ class Settings(BaseSettings):
     # Auth. The signing secret comes from the environment only; tokens are short
     # lived. In production a real secret is required (guarded at startup).
     secret_key: str = ""
+    # Chat attachments: encrypted files in S3-compatible object storage
+    # (Cloudflare R2, AWS S3, Backblaze B2...). Without a bucket, files go to
+    # CHAT_LOCAL_DIR — fine for development, lost on redeploys in production.
+    chat_storage_endpoint: str = ""
+    chat_storage_bucket: str = ""
+    chat_storage_access_key: str = ""
+    chat_storage_secret_key: str = ""
+    chat_storage_region: str = "auto"
+    chat_local_dir: str = "uploads/chat-encrypted"
+    # 32-byte key (base64) that wraps each file's own key. Defaults to one
+    # derived from SECRET_KEY; set it to rotate independently.
+    chat_files_key: str = ""
     # A normal sign-in lasts 8 hours and is renewed while the person is active
     # (the browser forgets it when the tab closes). "Keep me signed in"
     # lasts 7 days; admin sessions never exceed 12 hours.

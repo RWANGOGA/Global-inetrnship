@@ -528,6 +528,8 @@ class GroupParticipantORM(Base):
     role: Mapped[str] = mapped_column(String, default="member")  # member, admin, owner
     joined_at: Mapped[str] = mapped_column(String, default="")
     last_read_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Newest message time this member's devices have received (✓✓ delivered).
+    last_delivered_at: Mapped[str | None] = mapped_column(String, nullable=True)
     is_muted: Mapped[bool] = mapped_column(Boolean, default=False)
     notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
@@ -559,6 +561,12 @@ class ChatMessageORM(Base):
     reply_to_id: Mapped[str | None] = mapped_column(ForeignKey("chat_messages.id"), nullable=True)
     # Translation cache
     translations: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Encrypted attachment (bytes live in object storage, never in the DB)
+    attachment_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    # People @mentioned in a channel message: [user_id, ...]
+    mentions: Mapped[list] = mapped_column(JSON, default=list)
+    # Who removed it: "" | "sender" | "admin"
+    deleted_by: Mapped[str] = mapped_column(String, default="")
 
 
 class DirectChatORM(Base):
@@ -571,6 +579,11 @@ class DirectChatORM(Base):
     last_message_at: Mapped[str | None] = mapped_column(String, nullable=True)
     user1_last_read_at: Mapped[str | None] = mapped_column(String, nullable=True)
     user2_last_read_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    user1_delivered_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    user2_delivered_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    # "active" | "request" (a stranger wrote first, waiting to be accepted) | "declined"
+    status: Mapped[str] = mapped_column(String, default="active")
+    requested_by: Mapped[str | None] = mapped_column(String, nullable=True)
 
     __table_args__ = (UniqueConstraint('user1_id', 'user2_id', name='uq_direct_chat'),)
 
@@ -588,6 +601,71 @@ class UserChatSettingsORM(Base):
     font_size: Mapped[int] = mapped_column(Integer, default=14)
     created_at: Mapped[str] = mapped_column(String, default="")
     updated_at: Mapped[str] = mapped_column(String, default="")
+    # Presence + privacy (WhatsApp-style)
+    last_seen_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    show_last_seen: Mapped[bool] = mapped_column(Boolean, default=True)
+    read_receipts: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class ChatAttachmentORM(Base):
+    """An encrypted chat file. The ciphertext lives in object storage; this row
+    holds only what is needed to find and decrypt it, and who may open it."""
+    __tablename__ = "chat_attachments"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    storage_key: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(String, default="file")  # image | voice | file
+    file_name: Mapped[str] = mapped_column(String, default="")
+    content_type: Mapped[str] = mapped_column(String, default="application/octet-stream")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    sha256: Mapped[str] = mapped_column(String, default="")
+    wrapped_key: Mapped[str] = mapped_column(Text, default="")  # per-file key, encrypted with the server key
+    # Set when sent: the group id, or "dm:<direct chat id>"
+    conversation: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    created_at: Mapped[str] = mapped_column(String, default="")
+    deleted_at: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class ChatReactionORM(Base):
+    __tablename__ = "chat_reactions"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    message_id: Mapped[str] = mapped_column(ForeignKey("chat_messages.id"), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    emoji: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[str] = mapped_column(String, default="")
+
+    __table_args__ = (UniqueConstraint("message_id", "user_id", name="uq_chat_reaction"),)
+
+
+class ChatBlockORM(Base):
+    __tablename__ = "chat_blocks"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    blocker_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    blocked_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    created_at: Mapped[str] = mapped_column(String, default="")
+
+    __table_args__ = (UniqueConstraint("blocker_id", "blocked_id", name="uq_chat_block"),)
+
+
+class ChatReportORM(Base):
+    """A message reported to the placement office."""
+    __tablename__ = "chat_reports"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    message_id: Mapped[str] = mapped_column(ForeignKey("chat_messages.id"), index=True, nullable=False)
+    reporter_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    reported_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    reason: Mapped[str] = mapped_column(String, default="other")  # spam | harassment | scam | inappropriate | other
+    note: Mapped[str] = mapped_column(Text, default="")
+    snapshot: Mapped[str] = mapped_column(Text, default="")  # message text at report time
+    status: Mapped[str] = mapped_column(String, default="open")  # open | removed | dismissed
+    reviewed_by: Mapped[str | None] = mapped_column(String, nullable=True)
+    reviewed_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    resolution_note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[str] = mapped_column(String, default="")
 
 
 # =============================================================================
