@@ -45,3 +45,9 @@ def revoke_all(session: Session, user_id: str) -> None:
     else:
         row.not_before = now
     session.commit()
+    # Tokens issued at or before the cutoff millisecond count as signed out.
+    # Callers often mint a fresh token for the current device right after this
+    # (change password, "sign out other devices"); on a fast machine that can
+    # land in the same millisecond and be signed out too. Let the clock pass.
+    while int(time.time() * 1000) <= now:
+        time.sleep(0.0005)
