@@ -1048,6 +1048,10 @@ npm run export  # outputs to /out for GitHub Pages
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `DATABASE_URL` | Yes | Neon/PostgreSQL connection string |
+| `CHAT_STORAGE_BUCKET` | For chat files | S3-compatible bucket for encrypted chat attachments (e.g. Cloudflare R2). Without it files go to a local folder and are lost on redeploys |
+| `CHAT_STORAGE_ENDPOINT` | With a bucket | e.g. `https://<account>.r2.cloudflarestorage.com` (leave empty for AWS S3) |
+| `CHAT_STORAGE_ACCESS_KEY` / `CHAT_STORAGE_SECRET_KEY` | With a bucket | Bucket API token |
+| `CHAT_FILES_KEY` | Optional | 32-byte base64 key that wraps every file's key; defaults to one derived from `SECRET_KEY` |
 | `SECRET_KEY` | Yes | JWT signing key (32+ chars) |
 | `NEXT_PUBLIC_API_BASE_URL` | Frontend | Backend URL (e.g. `https://api.example.com/api`) |
 | `ENVIRONMENT` | **Yes in production** | `production` / `test` / `development`. Must be `production` on the live server: in `development`/`test` payments settle locally against simulated gateways (sandbox). |

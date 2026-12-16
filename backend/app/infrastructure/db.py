@@ -113,12 +113,30 @@ def ensure_schema() -> None:
         dc_additions = {
             "user1_last_read_at": "VARCHAR",
             "user2_last_read_at": "VARCHAR",
+            "user1_delivered_at": "VARCHAR",
+            "user2_delivered_at": "VARCHAR",
+            "status": "VARCHAR DEFAULT 'active'",
+            "requested_by": "VARCHAR",
         }
         statements.extend(
             f"ALTER TABLE direct_chats ADD COLUMN {name} {definition}"
             for name, definition in dc_additions.items()
             if name not in dc_columns
         )
+
+    # Chat: delivery cursors, attachments, mentions, presence & privacy.
+    for table, additions in (
+        ("group_participants", {"last_delivered_at": "VARCHAR"}),
+        ("chat_messages", {"attachment_id": "VARCHAR", "mentions": "JSON DEFAULT '[]'", "deleted_by": "VARCHAR DEFAULT ''"}),
+        ("user_chat_settings", {"last_seen_at": "VARCHAR", "show_last_seen": "BOOLEAN DEFAULT TRUE", "read_receipts": "BOOLEAN DEFAULT TRUE"}),
+    ):
+        if table in inspector.get_table_names():
+            have = {c["name"] for c in inspector.get_columns(table)}
+            statements.extend(
+                f"ALTER TABLE {table} ADD COLUMN {name} {definition}"
+                for name, definition in additions.items()
+                if name not in have
+            )
 
     if "organisations" in inspector.get_table_names():
         org_columns = {c["name"] for c in inspector.get_columns("organisations")}

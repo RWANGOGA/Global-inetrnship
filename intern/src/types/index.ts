@@ -364,6 +364,7 @@ export type DashboardView =
   | "polls"
   | "run-analytics"
   | "career-guides"
+  | "chat-reports"
   | "careers"
   | "interviews";
 

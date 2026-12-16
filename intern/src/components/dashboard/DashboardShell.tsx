@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminChatReports } from "./admin/AdminChatReports";
 import React, { useEffect, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { NAV, ROLE_META } from "../../data";
@@ -142,6 +143,7 @@ export function DashboardShell() {
     polls: "Polls",
     "run-analytics": "Run analytics",
     "career-guides": "Career guides",
+    "chat-reports": "Chat reports",
     careers: "Career guidance",
     interviews: "Interviews",
     learning: "Learning resources",
@@ -227,6 +229,8 @@ export function DashboardShell() {
           return <AdminRunAnalytics />;
         case "career-guides":
           return <AdminCareerGuides />;
+        case "chat-reports":
+          return <AdminChatReports />;
         case "activity":
           return <AdminActivity />;
         case "billing":
