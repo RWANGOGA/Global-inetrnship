@@ -1,5 +1,6 @@
 "use client";
 
+import { userIsActive } from "../../lib/activity";
 import { AdminChatReports } from "./admin/AdminChatReports";
 import React, { useEffect, useState } from "react";
 import { useApp } from "../../context/AppContext";
@@ -114,10 +115,14 @@ export function DashboardShell() {
         .catch(() => undefined);
     };
     load();
-    const timer = window.setInterval(load, 60000);
+    // Only while someone is looking: an idle or hidden tab must not keep the database awake.
+    const timer = window.setInterval(() => { if (userIsActive()) load(); }, 120000);
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [dash]);
 

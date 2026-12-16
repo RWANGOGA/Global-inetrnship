@@ -1,5 +1,6 @@
 "use client";
 
+import { userIsActive } from "../../../lib/activity";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../../../context/AppContext";
 import { Icon } from "../../icons/Icons";
@@ -125,7 +126,7 @@ export function AdminActivity() {
 
   useEffect(() => {
     if (!live || !isApiEnabled) return;
-    const timer = window.setInterval(load, 60000);
+    const timer = window.setInterval(() => { if (userIsActive()) void load(); }, 60000);
     return () => window.clearInterval(timer);
   }, [live, load, isApiEnabled]);
 
