@@ -90,6 +90,15 @@
   --on-dark-muted:#A1A1AA;
   --on-dark-rule:#3F3F46;
   --on-dark-accent:var(--cream);
+
+  /* Safe-area insets reported by notched phones and standalone app windows.
+     The 0px fallback keeps desktop browsers and older devices unchanged.
+     Bottom/left/right insets matter in the installed app; top is also
+     exposed for modals and any future edge-to-edge status-bar treatment. */
+  --safe-top:env(safe-area-inset-top, 0px);
+  --safe-right:env(safe-area-inset-right, 0px);
+  --safe-bottom:env(safe-area-inset-bottom, 0px);
+  --safe-left:env(safe-area-inset-left, 0px);
 }
 
 *,*::before,*::after{box-sizing:border-box}
@@ -116,8 +125,18 @@ svg{display:block}
 ::selection{background:var(--blue);color:var(--paper)}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 
+/* Safe-area utilities (viewport-fit=cover + env() insets). These are used by
+   the installed standalone app on notched phones in landscape and on phones
+   with a home indicator. Values collapse to 0px in a normal desktop browser. */
+.pt-safe{padding-top:var(--safe-top)}
+.pb-safe{padding-bottom:var(--safe-bottom)}
+.px-safe{padding-left:var(--safe-left);padding-right:var(--safe-right)}
+.safe-bottom{bottom:calc(20px + var(--safe-bottom))}
+
 /* ---------------- primitives ---------------- */
-.wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
+/* Keep page gutters clear of notch insets in either orientation while keeping
+   the original 40px/22px rhythm on devices without cutouts. */
+.wrap{max-width:var(--max);margin:0 auto;padding:0 calc(var(--gut) + var(--safe-right)) 0 calc(var(--gut) + var(--safe-left))}
 .lbl{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:500}
 /* Empty-state and secondary copy. Referenced by 15 components but never
    defined, so those lines rendered at full ink weight instead of receding. */
@@ -255,8 +274,47 @@ nav[aria-label="Primary"]{display:flex}
 .burger{display:none;width:40px;height:40px;border:1px solid var(--rule-2);border-radius:var(--r-sm);align-items:center;justify-content:center;flex-direction:column;gap:4px}
 .burger span{display:block;width:16px;height:1px;background:var(--ink)}
 
+/* ---------------- install app control ----------------
+   One install entry point, always mounted on public headers, the mobile menu,
+   dashboard top bars and dashboard sidebars. It does not wait for the
+   browser's install banner, because iOS never shows one and desktop Chrome
+   only shows its own after heuristics. The brand red icon and bordered chip
+   keep it visibly secondary to the main red/cream call to action. */
+.install-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  height:40px;padding:0 13px;flex:0 0 auto;
+  border:1px solid var(--rule-2);border-radius:var(--r-sm);
+  background:var(--white);color:var(--ink);
+  font-size:12px;font-weight:600;line-height:1;white-space:nowrap;
+  transition:background .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease);
+}
+.install-btn .ic{color:var(--blue);flex:0 0 auto;transition:color .16s var(--ease)}
+.install-btn:hover{background:var(--blue-tint);border-color:var(--blue);color:var(--blue)}
+.install-btn:hover .ic{color:var(--blue)}
+.install-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+/* After installation the same control remains, now explaining how to open
+   the app. The green check echoes the dashboard's completed-state colour. */
+.install-btn.is-installed{border-color:var(--rule);color:var(--ink)}
+.install-btn.is-installed .ic{color:var(--green)}
+.install-btn.is-installed:hover{background:var(--white);border-color:var(--ink);color:var(--ink)}
+.install-btn.is-installed:hover .ic{color:var(--green)}
+
+.install-btn-header{height:40px;padding:0 12px}
+.install-btn-menu{width:100%;height:46px;font-size:13px;background:var(--paper)}
+.install-btn-dashboard{height:36px;padding:0 11px;font-size:11.5px}
+.install-btn-sidebar{
+  width:100%;height:auto;justify-content:flex-start;gap:8px;
+  padding:8px 10px;border:0;border-radius:0;background:transparent;
+  color:var(--muted);font-size:11.5px;font-weight:400;
+}
+.install-btn-sidebar .ic{color:var(--muted)}
+.install-btn-sidebar:hover{background:transparent;border-color:transparent;color:var(--ink)}
+.install-btn-sidebar:hover .ic{color:var(--ink)}
+.install-btn-sidebar.is-installed .ic{color:var(--green)}
+.install-btn-sidebar.is-installed:hover{background:transparent;border-color:transparent;color:var(--ink)}
+
 /* mobile menu */
-.mmenu{position:fixed;inset:0;z-index:120;background:var(--paper);display:none;flex-direction:column;padding:20px;overflow-y:auto}
+.mmenu{position:fixed;inset:0;z-index:120;background:var(--paper);display:none;flex-direction:column;padding:calc(20px + var(--safe-top)) calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(20px + var(--safe-left));overflow-y:auto}
 .mmenu.on{display:flex}
 .mmenu .m-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
 .mmenu details{border-bottom:1px solid var(--rule)}
@@ -583,12 +641,16 @@ rhythm survives descenders and longer labels. */
 #app{display:none}
 #app.on{display:grid;grid-template-columns:236px 1fr;min-height:100vh;background:#FFFFFF}
 
-.side{background:var(--white);border-right:1px solid var(--rule);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding-top:16px;z-index:50}
-.side .logo{padding:0 18px 18px}
-.side .rolechip{margin:0 18px 16px;padding:10px 12px;border:1px solid var(--rule);border-radius:var(--r-sm);display:flex;gap:9px;align-items:center}
-.side .rolechip .rc{width:26px;height:26px;background:var(--blue);color:#fff;display:grid;place-items:center;font-family:var(--mono);font-size:9px;border-radius:50%}
-.side .rolechip b{display:block;font-size:11.5px;line-height:1.2}
-.side .rolechip span{font-size:9.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.side{background:var(--white);border-right:1px solid var(--rule);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding-top:16px;padding-bottom:var(--safe-bottom);padding-left:var(--safe-left);z-index:50}
+/* The dashboard sidebar markup is rendered twice: once in the fixed desktop
+   .side and once inside the mobile .sidedrawer sheet. These rules therefore
+   match both scopes so the drawer is a real copy of the sidebar instead of
+   unstyled text when the install control and footer links open on phones. */
+.side .logo,.sidedrawer .logo{padding:0 18px 18px}
+.side .rolechip,.sidedrawer .rolechip{margin:0 18px 16px;padding:10px 12px;border:1px solid var(--rule);border-radius:var(--r-sm);display:flex;gap:9px;align-items:center;min-width:0}
+.side .rolechip .rc,.sidedrawer .rolechip .rc{width:26px;height:26px;flex:0 0 auto;background:var(--blue);color:#fff;display:grid;place-items:center;font-family:var(--mono);font-size:9px;border-radius:50%}
+.side .rolechip b,.sidedrawer .rolechip b{display:block;font-size:11.5px;line-height:1.2;overflow-wrap:anywhere}
+.side .rolechip span,.sidedrawer .rolechip span{font-size:9.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
 .snav{padding:0 10px;display:grid;gap:2px}
 .snav .ghead{padding:14px 8px 6px;font-family:var(--mono);font-size:8.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
 .sitem{display:grid;grid-template-columns:22px 1fr auto;gap:9px;align-items:center;padding:9px 11px;font-size:12.5px;color:var(--ink-2);border-radius:var(--r-sm)}
@@ -599,7 +661,7 @@ rhythm survives descenders and longer labels. */
 .sitem .cnt{font-family:var(--mono);font-size:9px;padding:1px 5px;border:1px solid currentColor;border-radius:var(--r-pill);opacity:.6}
 .snav-badge{justify-self:end;min-width:18px;padding:1px 5px;border-radius:var(--r-pill);background:var(--blue);color:#fff;font-family:var(--mono);font-size:9px;font-weight:600;text-align:center}
 .sitem.on .snav-badge{background:#fff;color:var(--blue)}
-.side .sfoot{margin-top:auto;border-top:1px solid var(--rule);padding:10px}
+.side .sfoot,.sidedrawer .sfoot{margin-top:auto;border-top:1px solid var(--rule);padding:10px}
 .slink{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:11.5px;color:var(--muted)}
 .slink:hover{color:var(--ink)}
 
@@ -684,12 +746,14 @@ rhythm survives descenders and longer labels. */
 /* drawer + modal + toast */
 .drawer-veil{position:fixed;inset:0;background:rgba(14,17,20,.32);z-index:88;opacity:0;pointer-events:none;transition:.22s}
 .drawer-veil.on{opacity:1;pointer-events:auto}
-.sidedrawer{position:fixed;top:0;left:0;bottom:0;width:270px;background:var(--white);border-right:1px solid var(--rule);z-index:90;transform:translateX(-101%);transition:transform .25s var(--ease);display:flex;flex-direction:column;padding-top:16px}
+.sidedrawer{position:fixed;top:0;left:0;bottom:0;width:270px;max-width:calc(100vw - var(--safe-right));background:var(--white);border-right:1px solid var(--rule);z-index:90;transform:translateX(-101%);transition:transform .25s var(--ease);display:flex;flex-direction:column;padding-top:calc(16px + var(--safe-top));padding-bottom:var(--safe-bottom);padding-left:var(--safe-left);overflow-y:auto}
 .sidedrawer.on{transform:none}
 
-.modal{position:fixed;inset:0;z-index:100;display:none;place-items:center;background:rgba(14,17,20,.45);padding:18px}
+/* Modal overlays and their cards keep clear of cutouts. The extra max-height
+   subtraction keeps a tall card inside the visible area when insets exist. */
+.modal{position:fixed;inset:0;z-index:100;display:none;place-items:center;background:rgba(14,17,20,.45);padding:calc(18px + var(--safe-top)) calc(18px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(18px + var(--safe-left))}
 .modal.on{display:grid}
-.mcard{background:var(--paper);border:1px solid var(--rule);border-radius:var(--r-lg);width:720px;max-width:100%;max-height:92vh;overflow:auto;box-shadow:var(--shadow)}
+.mcard{background:var(--paper);border:1px solid var(--rule);border-radius:var(--r-lg);width:720px;max-width:100%;max-height:92vh;max-height:calc(92vh - var(--safe-top) - var(--safe-bottom));overflow:auto;box-shadow:var(--shadow)}
 .mcard .mh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--paper);z-index:2}
 .mcard .mh h3{font-family:var(--serif);font-size:22px;font-weight:800}
 .mcard .mb{padding:18px}
@@ -719,7 +783,7 @@ select.input{padding-right:32px}
 .field .checks label{font-family:inherit;font-size:12px;letter-spacing:0;text-transform:none;color:var(--ink-2);white-space:nowrap}
 .field .checks input[type=checkbox]{width:14px;height:14px;padding:0;border:0;flex:none}
 
-.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,12px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:var(--r-pill);font-family:var(--mono);font-size:10px;letter-spacing:.06em;opacity:0;pointer-events:none;transition:.22s;z-index:130;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:calc(22px + var(--safe-bottom));transform:translate(-50%,12px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:var(--r-pill);font-family:var(--mono);font-size:10px;letter-spacing:.06em;opacity:0;pointer-events:none;transition:.22s;z-index:130;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* ---------------- responsive ---------------- */
@@ -763,7 +827,10 @@ select.input{padding-right:32px}
   .hdr-actions .btn-blue{display:none}
   .burger{display:flex}
   .orgs{grid-template-columns:1fr}
-  .spec{grid-template-columns:1fr}
+  /* minmax(0,1fr) instead of 1fr: the requirement specimen's header/badges
+     have a min-content width that pushed the card ~4px past a 320px phone.
+     A zero minimum lets the card shrink and wrap inside the page gutter. */
+  .spec{grid-template-columns:minmax(0,1fr)}
   .band-grid{grid-template-columns:1fr;gap:30px}
   .quote{grid-template-columns:1fr;gap:18px}
   .fgrid{grid-template-columns:1fr 1fr;gap:32px 24px}
@@ -1120,7 +1187,7 @@ select.input{padding-right:32px}
 
 /* ===================== ASSISTANT ===================== */
 .chat-fab{
-  position:fixed;right:22px;bottom:22px;z-index:85;height:44px;padding:0 16px;
+  position:fixed;right:calc(var(--safe-right) + 22px);bottom:calc(var(--safe-bottom) + 22px);z-index:85;height:44px;padding:0 16px;
   background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:9px;
   border:1px solid var(--rule);border-radius:var(--r-pill);
   font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
@@ -1130,6 +1197,7 @@ select.input{padding-right:32px}
 .chat-fab .dot{width:5px;height:5px;border-radius:50%;background:#8FC5A9}
 .chat{
   position:fixed;top:0;right:0;bottom:0;width:404px;max-width:100vw;z-index:96;
+  padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background:var(--white);border-left:1px solid var(--rule);
   transform:translateX(101%);transition:transform .26s cubic-bezier(.2,.6,.2,1);
   display:flex;flex-direction:column;
@@ -1415,7 +1483,7 @@ select.input{padding-right:32px}
 .wa-members em{font-size:10px;font-style:normal;color:var(--muted);text-transform:capitalize}
 
 /* ---- people picker ---- */
-.wa-modal-veil{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;background:rgba(24,24,27,.45)}
+.wa-modal-veil{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:calc(18px + var(--safe-top)) calc(18px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(18px + var(--safe-left));background:rgba(24,24,27,.45)}
 .wa-modal{display:flex;flex-direction:column;width:min(460px,100%);max-height:86vh;background:var(--white);border:1px solid var(--rule);border-radius:16px;box-shadow:0 30px 80px rgba(24,24,27,.28);overflow:hidden}
 .wa-modal header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 17px 12px;border-bottom:1px solid var(--rule)}
 .wa-modal header h3{font-size:14px;font-weight:700}
@@ -1650,11 +1718,11 @@ select.input{padding-right:32px}
 
 /* Assistant launcher: a labelled pill on wide screens, a small round button
    on phones so it never sits over forms. */
-.assistant-fab{position:fixed;right:20px;bottom:20px;z-index:900;display:flex;align-items:center;gap:8px;height:48px;padding:0 18px 0 15px;border:0;border-radius:999px;background:var(--blue);color:var(--white);font:600 13px/1 var(--sans);box-shadow:0 8px 24px rgba(196,30,58,.28);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.assistant-fab{position:fixed;right:calc(20px + var(--safe-right));bottom:calc(20px + var(--safe-bottom));z-index:900;display:flex;align-items:center;gap:8px;height:48px;padding:0 18px 0 15px;border:0;border-radius:999px;background:var(--blue);color:var(--white);font:600 13px/1 var(--sans);box-shadow:0 8px 24px rgba(196,30,58,.28);cursor:pointer;transition:transform .15s,box-shadow .15s}
 .assistant-fab:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(196,30,58,.34)}
 .assistant-fab:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 @media (max-width:620px){
-  .assistant-fab{right:14px;bottom:14px;width:44px;height:44px;padding:0;justify-content:center}
+  .assistant-fab{right:calc(14px + var(--safe-right));bottom:calc(14px + var(--safe-bottom));width:44px;height:44px;padding:0;justify-content:center}
   .assistant-fab-label{display:none}
 }
 
@@ -1975,3 +2043,95 @@ select.input{padding-right:32px}
 .cr-line.hot{background:var(--red-tint);border-left:3px solid var(--red)}
 .cr-note{flex:1;min-width:200px;height:32px;border:1px solid var(--rule);border-radius:var(--r-md);padding:0 10px;font-size:12.5px}
 @media (max-width:700px){.cr-line{grid-template-columns:1fr}.wa-menu{min-width:190px}}
+
+/* ===================== INSTALL APP (PWA) ===================== */
+/*
+  The guide body shown in the existing global modal. Steps use numbered
+  circles and plain text, never emoji. Max-width keeps lines readable inside
+  the 720px modal card on desktop and inside the full-width card on phones.
+*/
+.install-guide{display:grid;gap:16px;max-width:560px}
+.install-lead{margin:0;font-size:13px;line-height:1.65;color:var(--ink-2)}
+.install-steps{display:grid;gap:0;margin:0;padding:0;list-style:none;border-top:1px solid var(--rule)}
+.install-step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start;padding:13px 0;border-bottom:1px solid var(--rule)}
+.install-step-no{
+  display:grid;place-items:center;width:28px;height:28px;border-radius:50%;
+  background:var(--blue-tint);color:var(--blue);
+  font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.04em;
+}
+.install-step b{display:block;margin:1px 0 3px;font-size:13.5px;line-height:1.35;font-weight:600;color:var(--ink)}
+.install-step-detail{display:block;font-size:12px;line-height:1.6;color:var(--muted)}
+.install-note{
+  display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;
+  padding:11px 12px;border:1px solid var(--rule);border-radius:var(--r-md);background:var(--paper-2);
+}
+.install-note .ic{color:var(--blue);margin-top:1px}
+.install-note p{margin:0;font-size:11.5px;line-height:1.6;color:var(--ink-2)}
+.install-installed{display:grid;gap:14px;justify-items:start;max-width:560px}
+.install-installed-mark{
+  display:grid;place-items:center;width:48px;height:48px;border-radius:50%;
+  background:var(--green-tint);color:var(--green);
+}
+.install-installed .install-note{width:100%}
+
+/*
+  Header install control. It stays visible at every width; on phones the label
+  collapses to the icon so the brand and burger keep their room, and the
+  accessible name is supplied by aria-label. Tablets and desktops show the
+  full "Install app" chip.
+*/
+@media (max-width:620px){
+  .hdr-actions{gap:8px}
+  .install-btn-header{width:40px;height:40px;padding:0}
+  .install-btn-header .install-label{display:none}
+  /* Keep the mobile menu action comfortable to tap and full-width. */
+  .install-btn-menu{height:46px}
+  /* Dashboard top bar fits the install control, bell and avatar by using the
+     icon-only form on narrow screens. */
+  .install-btn-dashboard{width:36px;padding:0}
+  .install-btn-dashboard .install-label{display:none}
+}
+
+/* Very narrow phones (320-360px): tighten the wordmark and both square
+   controls so the sticky header cannot overflow horizontally. */
+@media (max-width:360px){
+  .hdr .wrap{gap:8px}
+  .hdr .logo{gap:7px}
+  .hdr .logo b{font-size:15.5px;letter-spacing:.12em}
+  .hdr .logo small{font-size:6.5px;letter-spacing:.1em}
+  .hdr .logo i{width:7px;height:7px}
+  .install-btn-header,.burger{width:36px;height:36px;flex:0 0 36px}
+  .dash-top{gap:8px;padding:0 10px}
+  .dash-actions{gap:6px}
+  .install-btn-dashboard,.dash-actions .iconbtn{width:34px;height:34px}
+}
+
+/* Modal card sizing inside the installed app on phones: keep the sticky
+   header/footer visible and leave the home indicator clear. */
+@media (max-width:620px){
+  .modal{padding:calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left))}
+  .mcard{max-height:calc(100vh - var(--safe-top) - var(--safe-bottom))}
+  .mcard .mb{max-height:calc(100vh - 120px - var(--safe-top) - var(--safe-bottom))}
+  .toast{bottom:calc(18px + var(--safe-bottom))}
+}
+
+/* Header width guard for the always-visible install control.
+   The public bar carries brand, six nav entries, sign-in, the placement CTA,
+   the install chip and the burger. Between tablet landscape and small desktop
+   there is not enough room for all labels, so compact the same controls
+   instead of letting them push past the viewport or overlap. Below 1000px the
+   nav and placement CTA fold into the existing burger sheet (which already
+   carries an Install app action); the install control itself stays on the bar
+   at every width. */
+@media (min-width:1001px) and (max-width:1199px){
+  .hdr .wrap{gap:14px}
+  .nav > li > a,.nav > li > button{padding:0 10px}
+  .hdr-signin{display:none}
+  .install-btn-header{width:40px;padding:0}
+  .install-btn-header .install-label{display:none}
+}
+@media (max-width:1000px){
+  .nav{display:none}
+  .hdr-actions .btn-blue{display:none}
+  .burger{display:flex}
+}

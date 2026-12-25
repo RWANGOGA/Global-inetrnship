@@ -2,6 +2,7 @@
 
 import React from "react";
 import { AppProvider, useApp } from "../context/AppContext";
+import { InstallProvider } from "../context/InstallContext";
 import { SvgDefs } from "../components/icons/Icons";
 import { PublicSite } from "../components/public/PublicSite";
 import { DashboardShell } from "../components/dashboard/DashboardShell";
@@ -44,10 +45,18 @@ function MainApp() {
   );
 }
 
+/*
+  InstallProvider lives inside AppProvider so it can reuse the existing Modal
+  and Toast overlays for the install guide and install confirmation. It wraps
+  the whole app so the header, mobile menu and every dashboard can render the
+  always-visible install control.
+*/
 export default function Page() {
   return (
     <AppProvider>
-      <MainApp />
+      <InstallProvider>
+        <MainApp />
+      </InstallProvider>
     </AppProvider>
   );
 }

@@ -64,12 +64,14 @@ export function AssistantWidget() {
       <div
         style={{
           position: "fixed",
-          right: "20px",
-          bottom: "20px",
+          // Respect notches and the home indicator when BrighterWorks is
+          // opened from the home screen in standalone mode.
+          right: "calc(20px + var(--safe-right))",
+          bottom: "calc(20px + var(--safe-bottom))",
           width: "380px",
-          maxWidth: "calc(100vw - 32px)",
+          maxWidth: "calc(100vw - 32px - var(--safe-left) - var(--safe-right))",
           height: "560px",
-          maxHeight: "calc(100vh - 40px)",
+          maxHeight: "calc(100vh - 40px - var(--safe-top) - var(--safe-bottom))",
           background: "var(--white)",
           borderRadius: "var(--r-xl)",
           boxShadow: "0 20px 60px rgba(0,0,0,0.18)",

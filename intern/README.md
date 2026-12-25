@@ -15,12 +15,13 @@ Then open http://localhost:3000.
 
 ## Architecture
 
-- `src/app/page.tsx` — root, wires `AppProvider`, `PublicSite`, `DashboardShell`, and the global overlays.
+- `src/app/page.tsx` — root, wires `AppProvider`, `InstallProvider`, `PublicSite`, `DashboardShell`, and the global overlays.
 - `src/components/public/` — `HomeView`, `PlacementsView`, `PlacementDetailView`, `AboutView`, `UniversitiesView`, `EmployersView`, `ContactView`, `PlansView`, `SignInView`, `PublicSite`.
 - `src/components/dashboard/{admin,student,employer,jobseeker}/` — the four role dashboards.
-- `src/components/common/` — `Header`, `Footer`, `MobileMenu`, `ChatDrawer`, `Modal`, `Toast`.
+- `src/components/common/` — `Header`, `Footer`, `MobileMenu`, `ChatDrawer`, `Modal`, `Toast`, `InstallAppButton`, `InstallGuide`.
 - `src/components/icons/Icons.tsx` — all 16 SVG symbols + the `Icon` component.
 - `src/context/AppContext.tsx` — all state, hash routing, eligibility, chat assistant, modals, toasts and domain actions.
+- `src/context/InstallContext.tsx` — deferred install prompt, standalone detection, native prompt/guide fallback and `appinstalled` state.
 - `src/data/index.ts` and `src/types/index.ts` — the model.
 
 Every feature in the root prototype has a counterpart here. Hash routing is preserved (`#home`, `#placement-p1`, `#dashboard-admin-requirements`, etc.).
@@ -55,6 +56,32 @@ A placement office in software. Universities publish internships from **companie
 | Job seeker | `#dashboard-jobseeker` | Overview, Graduate roles, Applications |
 
 Deep links accept a view: `#dashboard-admin-requirements`, `#dashboard-student-documents`, `#dashboard-employer-applicants`.
+
+---
+
+## Installable app (PWA)
+
+BrighterWorks can be installed from the browser on phones and computers. It keeps the existing BrighterWorks name, light-only palette and brand red (`#BC2132`), and uses the shared SVG icons — no emoji anywhere in the install flow.
+
+- **Manifest:** `public/manifest.webmanifest` sets the name/short name, `display: "standalone"`, brand theme colour and 192/512 `any` + `maskable` icons. `id`, `start_url`, `scope` and icon paths are relative (`./`), so the same static export works at the nginx/Docker root and under GitHub Pages' `/Global-inetrnship/` subpath without a build-time `basePath`.
+- **iOS metadata:** `src/app/layout.tsx` adds `apple-web-app` tags, `application-name`, `mobile-web-app-capable`, the 180×180 opaque `public/apple-touch-icon.png` and `viewport-fit=cover`. iOS reads these instead of most of the manifest.
+- **Always-visible install control:** `InstallAppButton` is rendered in the public header (including desktop), the mobile menu, every dashboard top bar and the dashboard sidebar/drawer. It never waits for `beforeinstallprompt` to exist before showing itself.
+  - If Chrome/Edge has fired a native install prompt, the control opens it. A tiny inline script in `layout.tsx` captures the event before hydration, and `InstallContext.tsx` still listens for late events.
+  - If there is no native prompt (iOS Safari never fires one; desktop/Firefox browsers differ), it opens `InstallGuide` with matching steps for iOS, Android, macOS Safari or desktop Chromium.
+  - Once installed or running in standalone mode (`display-mode` or iOS `navigator.standalone`), the control remains, changes to **App installed**, and explains where to open the app.
+- **Installed app = the website:** standalone mode loads the same static export, hash routing, sign-in, dashboards and live API data. `globals.css` defines safe-area utilities (`--safe-*`, `.pt-safe`, `.pb-safe`, `.px-safe`) and applies `env(safe-area-inset-*)` to the header, menus, drawers, modals, toasts, the assistant panel and dashboard panes so notched phones and home indicators do not cover controls. The dashboard mobile drawer shares the sidebar styles so its install and footer links render the same as the desktop `.side`.
+- **No offline mode (deliberate):** there is no service worker or offline cache in this change, and the UI says an internet connection is still required to sign in and load live listings. Installing still requires a secure context: the deployed HTTPS site, or `localhost` during development.
+
+To try installation locally:
+
+```bash
+npm run dev            # http://localhost:3000 counts as a secure context
+# or test the exact static export:
+NEXT_EXPORT=1 npm run build
+npx serve out          # GitHub Pages-style subpath needs a matching server prefix
+```
+
+The manifest is a static file served by GitHub Pages as-is. `nginx.conf` includes an explicit `location` so the Docker deployment serves `.webmanifest` as `application/manifest+json`.
 
 ---
 

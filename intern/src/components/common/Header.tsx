@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { useApp } from "../../context/AppContext";
 import { UserRole } from "../../types";
+import { InstallAppButton } from "./InstallAppButton";
 
 /*
   A menu entry is a route, an organisation-type filter (a route plus a preset
@@ -262,6 +263,10 @@ export function Header() {
                 </a>
               </>
             )}
+            {/* Always present on every public page and every screen size,
+                including desktop. It falls back to a step-by-step guide when
+                the browser has no native install prompt to show. */}
+            <InstallAppButton variant="header" />
             <button
               type="button"
               className="burger"

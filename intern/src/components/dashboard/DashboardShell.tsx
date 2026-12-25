@@ -7,6 +7,7 @@ import { useApp } from "../../context/AppContext";
 import { NAV, ROLE_META } from "../../data";
 import { DashboardView, UserRole } from "../../types";
 import { Icon } from "../icons/Icons";
+import { InstallAppButton } from "../common/InstallAppButton";
 import { listThreads } from "../../lib/chat";
 import { MessagesView } from "./common/MessagesView";
 import { NotificationsView } from "./common/NotificationsView";
@@ -372,6 +373,10 @@ export function DashboardShell() {
       </nav>
 
       <div className="sfoot">
+        {/* The sidebar is the desktop dashboard's persistent surface; mobile
+            uses the sidedrawer copy of this same block. Keeping the install
+            control here makes it available on every dashboard screen too. */}
+        <InstallAppButton variant="sidebar" />
         <a
           className="slink"
           href="#home"
@@ -494,6 +499,10 @@ export function DashboardShell() {
           </div>
 
           <div className="dash-actions">
+            {/* Visible beside the bell on every dashboard, phone and desktop.
+                CSS tightens it to the icon on narrow screens so the top bar
+                never overflows. */}
+            <InstallAppButton variant="dashboard" />
             <button
               type="button"
               className="iconbtn"

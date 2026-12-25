@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { useApp } from "../../context/AppContext";
 import { Icon } from "../icons/Icons";
+import { InstallAppButton } from "./InstallAppButton";
 
 export function MobileMenu() {
   const { isMenuOpen, closeMenu, go, enterPortal, session, openDashboardFor, role, signOut } =
@@ -180,6 +181,11 @@ export function MobileMenu() {
       </a>
 
       <div className="m-cta">
+        {/* Same always-visible install control as the header, repeated in the
+            mobile sheet so it stays easy to find after opening the menu.
+            onInvoke closes the sheet before the guide modal or native prompt
+            appears, so nothing sits underneath the sheet. */}
+        <InstallAppButton variant="menu" onInvoke={closeMenu} />
         {session ? (
           <>
             <button
