@@ -22,6 +22,12 @@ export interface CompanyProfile {
   about: string;
   billing_email?: string | null;
   tax_id?: string | null;
+  tagline?: string;
+  website?: string;
+  brand_color?: string;
+  cover_url?: string;
+  culture?: string;
+  benefits?: string[];
 }
 
 export interface Placement {
@@ -348,7 +354,12 @@ export type DashboardView =
   | "messages"
   | "billing"
   | "notifications"
-  | "saved-searches";
+  | "saved-searches"
+  | "resume-import"
+  | "assessments"
+  | "offers"
+  | "talent-pools"
+  | "referrals";
 
 export interface OrganizationRead {
   id: string;
@@ -503,4 +514,215 @@ export interface SavedSearchListDto {
 export interface SavedSearchMatchesDto {
   total: number;
   items: Array<Record<string, any>>;
+}
+
+// ---- Resume import ---------------------------------------------------------
+
+export interface ResumeParseData {
+  name: string;
+  headline: string;
+  email: string;
+  phone: string;
+  github_url: string;
+  linkedin_url: string;
+  portfolio_url: string;
+  skills: string[];
+  education: string[];
+  experience: string[];
+  suggested_bio: string;
+  text_chars: number;
+  word_count: number;
+  lines_read: number;
+  source: string;
+  readable: boolean;
+  warning?: string;
+}
+
+export interface ResumeParseDto {
+  user_id: string;
+  filename: string;
+  content_type: string;
+  parsed: ResumeParseData;
+  created_at: string;
+}
+
+export interface ResumeApplyResult {
+  applied_skills: string[];
+  profile: Record<string, unknown>;
+}
+
+// ---- Skill assessments -----------------------------------------------------
+
+export interface AssessmentSummaryDto {
+  skill: string;
+  title: string;
+  category: string;
+  level: string;
+  pass_score: number;
+  question_count: number;
+  attempted: boolean;
+  passed: boolean;
+  best_score: number | null;
+}
+
+export interface AssessmentCatalogDto {
+  total: number;
+  items: AssessmentSummaryDto[];
+}
+
+export interface AssessmentQuestionDto {
+  prompt: string;
+  options: string[];
+}
+
+export interface AssessmentDetailDto {
+  skill: string;
+  title: string;
+  category: string;
+  level: string;
+  pass_score: number;
+  questions: AssessmentQuestionDto[];
+}
+
+export interface AssessmentAttemptDto {
+  id: string;
+  skill: string;
+  score: number;
+  correct: number;
+  total: number;
+  passed: boolean;
+  created_at: string;
+  explanations: string[];
+}
+
+export interface SkillBadgeDto {
+  skill: string;
+  title: string;
+  category: string;
+  score: number;
+  awarded_at: string;
+}
+
+export interface SkillBadgeListDto {
+  total: number;
+  items: SkillBadgeDto[];
+}
+
+// ---- Employer suite --------------------------------------------------------
+
+export interface ScorecardCriterion {
+  name: string;
+  score: number;
+  note?: string;
+}
+
+export interface ScorecardDto {
+  id: string;
+  org_id: string;
+  application_id: string;
+  application_type: string;
+  reviewer_id: string;
+  reviewer_name: string;
+  criteria: ScorecardCriterion[];
+  overall: number;
+  recommendation: string;
+  notes: string;
+  created_at: string;
+}
+
+export interface ScorecardListDto {
+  total: number;
+  average: number;
+  items: ScorecardDto[];
+}
+
+export interface OfferDto {
+  id: string;
+  org_id: string;
+  org_name: string;
+  application_id: string;
+  application_type: string;
+  user_id: string;
+  student_name: string;
+  student_email: string;
+  role_title: string;
+  salary: string;
+  start_date: string;
+  expires_at: string;
+  status: string;
+  message: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OfferListDto {
+  total: number;
+  items: OfferDto[];
+}
+
+export interface TalentPoolMemberDto {
+  user_id: string;
+  name: string;
+  email: string;
+  course: string;
+  university: string;
+  skills: string[];
+  verified_skills: string[];
+  added_at: string;
+}
+
+export interface TalentPoolDto {
+  id: string;
+  org_id: string;
+  name: string;
+  description: string;
+  created_at: string;
+  members: TalentPoolMemberDto[];
+}
+
+export interface TalentPoolListDto {
+  total: number;
+  items: TalentPoolDto[];
+}
+
+export interface ReferralDto {
+  id: string;
+  code: string;
+  org_id: string;
+  org_name: string;
+  referrer_id: string;
+  referrer_name: string;
+  candidate_name: string;
+  candidate_email: string;
+  opportunity_title: string;
+  opportunity_type: string;
+  note: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReferralListDto {
+  total: number;
+  items: ReferralDto[];
+}
+
+export interface PublicReferralDto {
+  code: string;
+  org_name: string;
+  org_tagline: string;
+  opportunity_title: string;
+  opportunity_type: string;
+  status: string;
+}
+
+export interface BrandingDto {
+  org_id: string;
+  name: string;
+  tagline: string;
+  website: string;
+  brand_color: string;
+  cover_url: string;
+  culture: string;
+  benefits: string[];
 }

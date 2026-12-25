@@ -34,6 +34,9 @@ import { StudentDocs } from "./student/StudentDocs";
 import { VerificationStatus } from "./student/VerificationStatus";
 import { StudentPack } from "./student/StudentPack";
 import { StudentTestimonial } from "./student/StudentTestimonial";
+import { ResumeImportView } from "./student/ResumeImportView";
+import { AssessmentsView } from "./student/AssessmentsView";
+import { StudentOffersView } from "./student/StudentOffersView";
 
 import { EmployerOverview } from "./employer/EmployerOverview";
 import { EmployerPlacements } from "./employer/EmployerPlacements";
@@ -45,6 +48,9 @@ import { EmployerTalentSearch } from "./employer/EmployerTalentSearch";
 import { EmployerTeam } from "./employer/EmployerTeam";
 import { EmployerAnalytics } from "./employer/EmployerAnalytics";
 import { EmployerBilling } from "./employer/EmployerBilling";
+import { OfferManagerView } from "./employer/OfferManagerView";
+import { TalentPoolsView } from "./employer/TalentPoolsView";
+import { ReferralsView } from "./employer/ReferralsView";
 
 import { EmployeeTestimonial } from "./employee/EmployeeTestimonial";
 
@@ -132,6 +138,11 @@ export function DashboardShell() {
     billing: "Billing",
     notifications: "Notifications",
     "saved-searches": "Saved searches",
+    "resume-import": "Resume import",
+    assessments: "Skill assessments",
+    offers: "Offers",
+    "talent-pools": "Talent pools",
+    referrals: "Referrals",
   };
 
   const currentTitle = titles[dash] || "Overview";
@@ -143,6 +154,13 @@ export function DashboardShell() {
     if (dash === "messages") return <MessagesView />;
     if (dash === "notifications") return <NotificationsView />;
     if (dash === "saved-searches") return <SavedSearchesView />;
+    if (dash === "resume-import") return <ResumeImportView />;
+    if (dash === "assessments") return <AssessmentsView />;
+    if (dash === "offers") {
+      return role === "employer" ? <OfferManagerView /> : <StudentOffersView />;
+    }
+    if (dash === "talent-pools") return <TalentPoolsView />;
+    if (dash === "referrals") return <ReferralsView />;
 
     if (role === "admin") {
       switch (dash) {

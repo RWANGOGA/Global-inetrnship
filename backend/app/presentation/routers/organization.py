@@ -413,6 +413,13 @@ def get_public_organization(
         loc=org.loc,
         seal=org.seal,
         about=org.about,
+        tagline=org.tagline or "",
+        website=org.website or "",
+        brand_color=org.brand_color or "",
+        cover_url=org.cover_url or "",
+        culture=org.culture or "",
+        benefits=list(org.benefits or []),
+        created_at=org.created_at or "",
     )
 
 

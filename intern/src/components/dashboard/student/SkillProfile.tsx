@@ -10,6 +10,7 @@ import {
 } from "../../../lib/skills";
 import {
   describeApiError,
+  fetchMyBadges,
   fetchRecommendedInternships,
   fetchSkillSuggestions,
   isApiEnabled,
@@ -99,6 +100,16 @@ export function SkillProfile() {
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [suggestionsError, setSuggestionsError] = useState(false);
   const [dismissed, setDismissed] = useState<string[]>([]);
+  const [verified, setVerified] = useState<{ skill: string; score: number }[]>([]);
+
+  useEffect(() => {
+    if (!isApiEnabled) return;
+    fetchMyBadges()
+      .then((res) =>
+        setVerified(res.items.map((b) => ({ skill: b.skill, score: b.score })))
+      )
+      .catch(() => setVerified([]));
+  }, []);
 
   const owned = student.skills;
   const rated = owned.filter((s) => student.skillsConfidence[s]).length;
@@ -306,6 +317,11 @@ export function SkillProfile() {
       >
         <Stat label="Skills" value={owned.length} hint="on your profile" />
         <Stat
+          label="Verified"
+          value={verified.length}
+          hint="skills assessed"
+        />
+        <Stat
           label="Course"
           value={student.course || "Not set"}
           hint={student.uni || "University not set"}
@@ -320,6 +336,22 @@ export function SkillProfile() {
           }
         />
       </div>
+
+      {verified.length > 0 && (
+        <div
+          className="panel"
+          style={{ marginBottom: "20px", padding: "14px 16px", display: "grid", gap: "10px" }}
+        >
+          <div className="lbl">Verified badges</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "7px" }}>
+            {verified.map((badge) => (
+              <span key={badge.skill} className="tg green">
+                <Icon name="shield-check" size={10} /> {badge.skill} · {badge.score}%
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {dataLoading ? (
         <div className="panel">

@@ -772,6 +772,12 @@ class OrganizationRead(BaseModel):
     billing_address: dict = {}
     created_at: str
     is_active: bool = True
+    tagline: str = ""
+    website: str = ""
+    brand_color: str = ""
+    cover_url: str = ""
+    culture: str = ""
+    benefits: list[str] = []
 
 
 class OrganizationUpdate(BaseModel):
@@ -784,6 +790,12 @@ class OrganizationUpdate(BaseModel):
     billing_email: Optional[str] = None
     tax_id: Optional[str] = None
     billing_address: Optional[dict] = None
+    tagline: Optional[str] = None
+    website: Optional[str] = None
+    brand_color: Optional[str] = None
+    cover_url: Optional[str] = None
+    culture: Optional[str] = None
+    benefits: Optional[list[str]] = None
 
 
 class OrganizationListResponse(BaseModel):

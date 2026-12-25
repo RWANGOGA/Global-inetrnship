@@ -23,6 +23,23 @@ import {
   SavedSearchDto,
   SavedSearchListDto,
   SavedSearchMatchesDto,
+  ResumeParseDto,
+  ResumeApplyResult,
+  AssessmentCatalogDto,
+  AssessmentDetailDto,
+  AssessmentAttemptDto,
+  SkillBadgeListDto,
+  ScorecardDto,
+  ScorecardCriterion,
+  ScorecardListDto,
+  OfferDto,
+  OfferListDto,
+  TalentPoolDto,
+  TalentPoolListDto,
+  ReferralDto,
+  ReferralListDto,
+  PublicReferralDto,
+  BrandingDto,
 } from "../types";
 
 export type { LearningResource } from "../types";
@@ -2174,6 +2191,12 @@ export interface OrganizationProfileUpdate {
   billing_email?: string;
   tax_id?: string;
   billing_address?: Record<string, unknown>;
+  tagline?: string;
+  website?: string;
+  brand_color?: string;
+  cover_url?: string;
+  culture?: string;
+  benefits?: string[];
 }
 
 export async function updateOrganizationProfile(
@@ -2917,4 +2940,198 @@ export async function deleteSavedSearch(id: string): Promise<{ deleted: boolean 
 
 export async function fetchSavedSearchMatches(id: string): Promise<SavedSearchMatchesDto> {
   return getJson<SavedSearchMatchesDto>(`/saved-searches/${id}/matches`);
+}
+
+// ---- Resume import ---------------------------------------------------------
+
+export async function parseResumeText(text: string): Promise<ResumeParseDto> {
+  const body = new FormData();
+  body.append("text", text);
+  const res = await fetch(`${API_BASE}/resume/parse`, {
+    method: "POST",
+    headers: authHeader(),
+    body,
+  });
+  if (!res.ok) await readError(res, "/resume/parse");
+  return (await res.json()) as ResumeParseDto;
+}
+
+export async function parseResumeFile(file: File): Promise<ResumeParseDto> {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${API_BASE}/resume/parse`, {
+    method: "POST",
+    headers: authHeader(),
+    body,
+  });
+  if (!res.ok) await readError(res, "/resume/parse");
+  return (await res.json()) as ResumeParseDto;
+}
+
+export async function fetchParsedResume(): Promise<ResumeParseDto | null> {
+  return getJsonOrNull<ResumeParseDto>("/resume/parsed");
+}
+
+export async function applyParsedResume(payload: {
+  skills: string[];
+  headline?: string;
+  bio?: string;
+  github_url?: string;
+  linkedin_url?: string;
+  portfolio_url?: string;
+}): Promise<ResumeApplyResult> {
+  return postJson<ResumeApplyResult>("/resume/parse/apply", payload);
+}
+
+// ---- Skill assessments -----------------------------------------------------
+
+export async function fetchAssessments(): Promise<AssessmentCatalogDto> {
+  return getJson<AssessmentCatalogDto>("/assessments");
+}
+
+export async function fetchAssessment(skill: string): Promise<AssessmentDetailDto> {
+  return getJson<AssessmentDetailDto>(`/assessments/${encodeURIComponent(skill)}`);
+}
+
+export async function submitAssessmentAttempt(
+  skill: string,
+  answers: number[]
+): Promise<AssessmentAttemptDto> {
+  return postJson<AssessmentAttemptDto>(
+    `/assessments/${encodeURIComponent(skill)}/attempts`,
+    { answers }
+  );
+}
+
+export async function fetchMyBadges(): Promise<SkillBadgeListDto> {
+  return getJson<SkillBadgeListDto>("/assessments/badges");
+}
+
+export async function fetchUserBadges(userId: string): Promise<SkillBadgeListDto> {
+  return getJson<SkillBadgeListDto>(`/users/${userId}/badges`);
+}
+
+// ---- Employer suite --------------------------------------------------------
+
+export async function fetchScorecards(applicationId: string): Promise<ScorecardListDto> {
+  return getJson<ScorecardListDto>(
+    `/employer/applications/${applicationId}/scorecards`
+  );
+}
+
+export async function createScorecard(
+  applicationId: string,
+  payload: {
+    criteria: ScorecardCriterion[];
+    recommendation: string;
+    notes?: string;
+  }
+): Promise<ScorecardDto> {
+  return postJson<ScorecardDto>(
+    `/employer/applications/${applicationId}/scorecards`,
+    payload
+  );
+}
+
+export async function fetchEmployerOffers(): Promise<OfferListDto> {
+  return getJson<OfferListDto>("/employer/offers");
+}
+
+export async function createOffer(payload: {
+  application_id: string;
+  role_title?: string;
+  salary?: string;
+  start_date?: string;
+  expires_at?: string;
+  message?: string;
+}): Promise<OfferDto> {
+  return postJson<OfferDto>("/employer/offers", payload);
+}
+
+export async function withdrawOffer(id: string): Promise<OfferDto> {
+  return patchJson<OfferDto>(`/employer/offers/${id}`, { status: "withdrawn" });
+}
+
+export async function fetchMyOffers(): Promise<OfferListDto> {
+  return getJson<OfferListDto>("/offers");
+}
+
+export async function respondToOffer(
+  id: string,
+  decision: "accept" | "decline"
+): Promise<OfferDto> {
+  return postJson<OfferDto>(`/offers/${id}/respond`, { decision });
+}
+
+export async function fetchTalentPools(): Promise<TalentPoolListDto> {
+  return getJson<TalentPoolListDto>("/employer/talent-pools");
+}
+
+export async function createTalentPool(payload: {
+  name: string;
+  description?: string;
+}): Promise<TalentPoolDto> {
+  return postJson<TalentPoolDto>("/employer/talent-pools", payload);
+}
+
+export async function deleteTalentPool(id: string): Promise<{ deleted: boolean }> {
+  return deleteJson<{ deleted: boolean }>(`/employer/talent-pools/${id}`);
+}
+
+export async function addTalentPoolMember(
+  poolId: string,
+  userId: string
+): Promise<TalentPoolDto> {
+  return postJson<TalentPoolDto>(`/employer/talent-pools/${poolId}/members`, {
+    user_id: userId,
+  });
+}
+
+export async function removeTalentPoolMember(
+  poolId: string,
+  userId: string
+): Promise<{ removed: boolean }> {
+  return deleteJson<{ removed: boolean }>(
+    `/employer/talent-pools/${poolId}/members/${userId}`
+  );
+}
+
+export async function fetchReferrals(): Promise<ReferralListDto> {
+  return getJson<ReferralListDto>("/employer/referrals");
+}
+
+export async function createReferral(payload: {
+  candidate_name: string;
+  candidate_email?: string;
+  opportunity_title?: string;
+  opportunity_type?: string;
+  note?: string;
+}): Promise<ReferralDto> {
+  return postJson<ReferralDto>("/employer/referrals", payload);
+}
+
+export async function updateReferral(
+  id: string,
+  status: string
+): Promise<ReferralDto> {
+  return patchJson<ReferralDto>(`/employer/referrals/${id}`, { status });
+}
+
+export async function fetchPublicReferral(code: string): Promise<PublicReferralDto> {
+  return getJson<PublicReferralDto>(`/referrals/${code}`);
+}
+
+export async function fetchBranding(): Promise<BrandingDto> {
+  return getJson<BrandingDto>("/employer/branding");
+}
+
+export async function updateBranding(payload: {
+  tagline?: string;
+  website?: string;
+  brand_color?: string;
+  cover_url?: string;
+  culture?: string;
+  benefits?: string[];
+}): Promise<BrandingDto> {
+  return putJson<BrandingDto>("/employer/branding", payload);
 }

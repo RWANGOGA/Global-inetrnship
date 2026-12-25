@@ -2,8 +2,26 @@
 
 import React, { useEffect, useState } from "react";
 import { useApp } from "../../../context/AppContext";
-import { fetchApplicantDetail, ApplicantDetail, createOrgInterview, interviewIcsUrl, fetchApplicationTimeline, transitionApplication } from "../../../lib/api";
-import type { ApplicationTimelineDto } from "../../../types";
+import {
+  fetchApplicantDetail,
+  ApplicantDetail,
+  createOrgInterview,
+  interviewIcsUrl,
+  fetchApplicationTimeline,
+  transitionApplication,
+  fetchUserBadges,
+  fetchScorecards,
+  createScorecard,
+  createOffer,
+  fetchTalentPools,
+  addTalentPoolMember,
+} from "../../../lib/api";
+import type {
+  ApplicationTimelineDto,
+  SkillBadgeDto,
+  ScorecardDto,
+  TalentPoolDto,
+} from "../../../types";
 import { Icon, IconName } from "../../icons/Icons";
 import { sendDirectMessage } from "../../../lib/chat";
 
@@ -73,7 +91,9 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
   const [detail, setDetail] = useState<ApplicantDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"overview" | "documents" | "match" | "references">("overview");
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "documents" | "match" | "references" | "hiring"
+  >("overview");
   const [interviewOpen, setInterviewOpen] = useState(false);
   const [interviewWhen, setInterviewWhen] = useState("");
   const [interviewDuration, setInterviewDuration] = useState(30);
@@ -84,6 +104,24 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
   const [lastInterviewId, setLastInterviewId] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<ApplicationTimelineDto | null>(null);
   const [timelineBusy, setTimelineBusy] = useState(false);
+  const [badges, setBadges] = useState<SkillBadgeDto[]>([]);
+  const [scorecards, setScorecards] = useState<ScorecardDto[]>([]);
+  const [pools, setPools] = useState<TalentPoolDto[]>([]);
+  const [poolId, setPoolId] = useState("");
+  const [poolBusy, setPoolBusy] = useState(false);
+  const [scores, setScores] = useState<Record<string, number>>({
+    Portfolio: 3,
+    Communication: 3,
+    "Problem solving": 3,
+    Motivation: 3,
+  });
+  const [recommendation, setRecommendation] = useState("yes");
+  const [scoreNotes, setScoreNotes] = useState("");
+  const [scoreBusy, setScoreBusy] = useState(false);
+  const [offerSalary, setOfferSalary] = useState("");
+  const [offerStart, setOfferStart] = useState("");
+  const [offerMessage, setOfferMessage] = useState("");
+  const [offerBusy, setOfferBusy] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -97,6 +135,18 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
         } catch {
           setTimeline(null);
         }
+        fetchUserBadges(data.student_id)
+          .then((res) => setBadges(res.items || []))
+          .catch(() => setBadges([]));
+        fetchScorecards(applicationId)
+          .then((res) => setScorecards(res.items || []))
+          .catch(() => setScorecards([]));
+        fetchTalentPools()
+          .then((res) => {
+            setPools(res.items || []);
+            if (res.items?.length) setPoolId(res.items[0].id);
+          })
+          .catch(() => setPools([]));
       } catch (err: any) {
         setError(err.message || "Failed to load applicant detail");
         toast("Failed to load applicant detail");
@@ -199,6 +249,9 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
         </button>
         <button type="button" className={`btn btn-sm ${activeTab === "references" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("references")}>
           <Icon name="user" size={14} /> References
+        </button>
+        <button type="button" className={`btn btn-sm ${activeTab === "hiring" ? "btn-blue" : "btn-ghost"}`} onClick={() => setActiveTab("hiring")}>
+          <Icon name="brief" size={14} /> Hiring
         </button>
       </div>
 
@@ -456,6 +509,245 @@ export function ApplicantDetailView({ applicationId, onClose }: { applicationId:
                 <p style={{ fontSize: "14px", maxWidth: "320px", margin: "0 auto" }}>This candidate has not listed any references.</p>
               </div>
             )}
+          </div>
+        )}
+
+        {activeTab === "hiring" && (
+          <div style={{ display: "grid", gap: "24px" }}>
+            <div>
+              <SectionHeader
+                title="Verified skills"
+                icon="shield-check"
+                subtitle="Evidence earned through platform assessments"
+              />
+              {badges.length === 0 ? (
+                <div style={{ fontSize: "var(--fs-base)", color: "var(--muted)" }}>
+                  This candidate has not completed any skill assessments yet.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+                  {badges.map((badge) => (
+                    <span key={badge.skill} className="tg green" title={badge.category}>
+                      <Icon name="check" size={10} /> {badge.skill} · {badge.score}%
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <SectionHeader
+                title="Interview scorecard"
+                icon="check"
+                subtitle={`${scorecards.length} review${scorecards.length === 1 ? "" : "s"} submitted`}
+              />
+              {scorecards.length > 0 && (
+                <div style={{ display: "grid", gap: 8, marginBottom: 16 }}>
+                  {scorecards.map((card) => (
+                    <div
+                      key={card.id}
+                      style={{
+                        borderLeft: "2px solid var(--rule)",
+                        paddingLeft: 10,
+                        fontSize: "var(--fs-sm)",
+                        color: "var(--ink-2)",
+                      }}
+                    >
+                      <div style={{ fontWeight: 600, color: "var(--ink)" }}>
+                        {card.reviewer_name || "Reviewer"} · {card.overall.toFixed(1)}/5 ·{" "}
+                        {card.recommendation.replace(/_/g, " ")}
+                      </div>
+                      <div>
+                        {card.criteria
+                          .map((c) => `${c.name} ${c.score}/5`)
+                          .join(" · ")}
+                      </div>
+                      {card.notes && <div>{card.notes}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div style={{ display: "grid", gap: 10 }}>
+                {Object.keys(scores).map((name) => (
+                  <div
+                    key={name}
+                    style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between" }}
+                  >
+                    <span style={{ fontSize: "var(--fs-sm)", fontWeight: 500 }}>{name}</span>
+                    <select
+                      className="input"
+                      style={{ width: 90, height: 34 }}
+                      value={scores[name]}
+                      onChange={(e) =>
+                        setScores((prev) => ({ ...prev, [name]: Number(e.target.value) }))
+                      }
+                    >
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <option key={n} value={n}>
+                          {n} / 5
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <select
+                    className="input"
+                    style={{ width: 170, height: 36 }}
+                    value={recommendation}
+                    onChange={(e) => setRecommendation(e.target.value)}
+                  >
+                    <option value="strong_yes">Strong yes</option>
+                    <option value="yes">Yes</option>
+                    <option value="no">No</option>
+                    <option value="strong_no">Strong no</option>
+                  </select>
+                  <input
+                    className="input"
+                    style={{ flex: "1 1 240px" }}
+                    placeholder="Notes for the hiring team (optional)"
+                    value={scoreNotes}
+                    onChange={(e) => setScoreNotes(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-blue"
+                    disabled={scoreBusy}
+                    onClick={async () => {
+                      setScoreBusy(true);
+                      try {
+                        const card = await createScorecard(d.application_id, {
+                          criteria: Object.entries(scores).map(([name, score]) => ({
+                            name,
+                            score,
+                          })),
+                          recommendation,
+                          notes: scoreNotes,
+                        });
+                        setScorecards((prev) => [card, ...prev]);
+                        setScoreNotes("");
+                        toast("Scorecard saved");
+                      } catch (e: any) {
+                        toast(e?.message || "Could not save the scorecard");
+                      } finally {
+                        setScoreBusy(false);
+                      }
+                    }}
+                  >
+                    <Icon name="save" size={12} /> Save scorecard
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <SectionHeader
+                title="Make an offer"
+                icon="send"
+                subtitle="Moves the application to Offer and notifies the candidate"
+              />
+              <div style={{ display: "grid", gap: 8 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <input
+                    className="input"
+                    style={{ flex: "1 1 180px" }}
+                    placeholder="Salary (e.g. $2,400 / month)"
+                    value={offerSalary}
+                    onChange={(e) => setOfferSalary(e.target.value)}
+                  />
+                  <input
+                    className="input"
+                    style={{ flex: "0 1 180px" }}
+                    type="date"
+                    value={offerStart}
+                    onChange={(e) => setOfferStart(e.target.value)}
+                  />
+                </div>
+                <textarea
+                  className="input"
+                  style={{ height: 74, paddingTop: 10, paddingBottom: 10 }}
+                  placeholder={`Message to ${d.student_name || "the candidate"} (optional)`}
+                  value={offerMessage}
+                  onChange={(e) => setOfferMessage(e.target.value)}
+                />
+                <div>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-blue"
+                    disabled={offerBusy}
+                    onClick={async () => {
+                      setOfferBusy(true);
+                      try {
+                        await createOffer({
+                          application_id: d.application_id,
+                          role_title: oppTitle || "",
+                          salary: offerSalary,
+                          start_date: offerStart,
+                          message: offerMessage,
+                        });
+                        toast("Offer sent");
+                        setOfferSalary("");
+                        setOfferStart("");
+                        setOfferMessage("");
+                      } catch (e: any) {
+                        toast(e?.message || "Could not send the offer");
+                      } finally {
+                        setOfferBusy(false);
+                      }
+                    }}
+                  >
+                    <Icon name="send" size={12} /> Send offer
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <SectionHeader
+                title="Talent pool"
+                icon="user-check"
+                subtitle="Keep this candidate for a future opening"
+              />
+              {pools.length === 0 ? (
+                <div style={{ fontSize: "var(--fs-base)", color: "var(--muted)" }}>
+                  No talent pools yet. Create one from the Talent pools page.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <select
+                    className="input"
+                    style={{ width: 220, height: 36 }}
+                    value={poolId}
+                    onChange={(e) => setPoolId(e.target.value)}
+                  >
+                    {pools.map((pool) => (
+                      <option key={pool.id} value={pool.id}>
+                        {pool.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    disabled={poolBusy || !poolId}
+                    onClick={async () => {
+                      setPoolBusy(true);
+                      try {
+                        await addTalentPoolMember(poolId, d.student_id);
+                        toast("Added to talent pool");
+                      } catch (e: any) {
+                        toast(e?.message || "Could not add to the pool");
+                      } finally {
+                        setPoolBusy(false);
+                      }
+                    }}
+                  >
+                    <Icon name="plus" size={12} /> Add candidate
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
 

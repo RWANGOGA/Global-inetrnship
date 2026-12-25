@@ -132,6 +132,11 @@ export function CompanyDetailView({ orgId, onClose }: CompanyDetailViewProps) {
           <p style={{ color: "var(--ink-2)", fontSize: "15px", margin: 0 }}>
             {org.sector} · {org.loc}
           </p>
+          {org.tagline && (
+            <p style={{ color: "var(--ink-2)", fontSize: "14px", marginTop: "6px", fontStyle: "italic" }}>
+              {org.tagline}
+            </p>
+          )}
         </div>
         <button type="button" className="btn btn-sm btn-ghost" onClick={onClose}>
           <span style={{ marginRight: "8px" }}>
@@ -144,7 +149,41 @@ export function CompanyDetailView({ orgId, onClose }: CompanyDetailViewProps) {
         <InfoRow label="Type" value={<TypeBadge type={org.type} />} />
         <InfoRow label="Sector" value={org.sector} icon="brief" />
         <InfoRow label="Location" value={org.loc} icon="brief" />
+        {org.website && (
+          <InfoRow
+            label="Website"
+            icon="arrow"
+            value={
+              <a
+                href={org.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "var(--blue)", textDecoration: "none" }}
+              >
+                {org.website.replace(/^https?:\/\//, "")}
+              </a>
+            }
+          />
+        )}
       </div>
+
+      {org.benefits && org.benefits.length > 0 && (
+        <DetailSection title="Benefits" icon="check">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+            {org.benefits.map((benefit) => (
+              <span key={benefit} className="tg green">
+                <Icon name="check" size={10} /> {benefit}
+              </span>
+            ))}
+          </div>
+        </DetailSection>
+      )}
+
+      {org.culture && (
+        <DetailSection title="Culture" icon="user">
+          <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{org.culture}</p>
+        </DetailSection>
+      )}
 
       <DetailSection title="About" icon="brief">
         <p style={{ whiteSpace: "pre-wrap" }}>{org.about || "No description provided."}</p>

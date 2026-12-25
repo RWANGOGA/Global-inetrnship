@@ -162,6 +162,11 @@ export function EmployerProfile() {
     about: "",
     billing_email: "",
     tax_id: "",
+    tagline: "",
+    website: "",
+    brand_color: "",
+    culture: "",
+    benefits: "",
   });
 
   useEffect(() => {
@@ -187,6 +192,11 @@ export function EmployerProfile() {
         about: data.about,
         billing_email: data.billing_email || "",
         tax_id: data.tax_id || "",
+        tagline: data.tagline || "",
+        website: data.website || "",
+        brand_color: data.brand_color || "",
+        culture: data.culture || "",
+        benefits: (data.benefits || []).join(", "),
       });
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "Unable to load profile");
@@ -201,7 +211,13 @@ export function EmployerProfile() {
     setSuccess("");
     setSaving(true);
     try {
-      const updated = await updateOrganizationProfile(form);
+      const updated = await updateOrganizationProfile({
+        ...form,
+        benefits: form.benefits
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean),
+      });
       setProfile(updated);
       setForm({
         name: updated.name,
@@ -212,6 +228,11 @@ export function EmployerProfile() {
         about: updated.about,
         billing_email: updated.billing_email || "",
         tax_id: updated.tax_id || "",
+        tagline: updated.tagline || "",
+        website: updated.website || "",
+        brand_color: updated.brand_color || "",
+        culture: updated.culture || "",
+        benefits: (updated.benefits || []).join(", "),
       });
       setSuccess("Profile saved successfully!");
       toast("Profile updated");
@@ -234,6 +255,11 @@ export function EmployerProfile() {
         about: profile.about,
         billing_email: profile.billing_email || "",
         tax_id: profile.tax_id || "",
+        tagline: profile.tagline || "",
+        website: profile.website || "",
+        brand_color: profile.brand_color || "",
+        culture: profile.culture || "",
+        benefits: (profile.benefits || []).join(", "),
       });
       setError("");
       setSuccess("");
@@ -368,6 +394,58 @@ export function EmployerProfile() {
               placeholder="Describe your organization, mission, culture, and what makes you a great place to work..."
             />
             <span className="lbl blue">Describe your mission, culture, and what makes you a great place to work</span>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title="Employer Brand"
+          icon="brief"
+          description="Shown on your public organisation page and placement headers"
+        >
+          <div className="row2">
+            <div className="field">
+              <label>Tagline</label>
+              <input
+                value={form.tagline}
+                onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+                placeholder="Design that ships"
+              />
+            </div>
+            <div className="field">
+              <label>Website</label>
+              <input
+                value={form.website}
+                onChange={(e) => setForm({ ...form, website: e.target.value })}
+                placeholder="https://company.com"
+              />
+            </div>
+            <div className="field">
+              <label>Brand Colour</label>
+              <input
+                value={form.brand_color}
+                onChange={(e) => setForm({ ...form, brand_color: e.target.value })}
+                placeholder="#1f6feb"
+              />
+              <span className="lbl blue">Hex colour used on your public page</span>
+            </div>
+            <div className="field">
+              <label>Benefits</label>
+              <input
+                value={form.benefits}
+                onChange={(e) => setForm({ ...form, benefits: e.target.value })}
+                placeholder="Remote, Learning budget, Mentor"
+              />
+              <span className="lbl blue">Comma separated</span>
+            </div>
+            <div className="field" style={{ gridColumn: "1 / -1" }}>
+              <label>Culture</label>
+              <textarea
+                rows={3}
+                value={form.culture}
+                onChange={(e) => setForm({ ...form, culture: e.target.value })}
+                placeholder="How your team works, what you value, and what a new intern can expect."
+              />
+            </div>
           </div>
         </SectionCard>
 

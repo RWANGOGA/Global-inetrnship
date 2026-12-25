@@ -5,7 +5,7 @@ fields (courses, docs, duties) are stored as JSON so the schema stays portable
 across Postgres and SQLite without association tables — keeping the project
 minimal for now.
 """
-from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, DateTime, DECIMAL, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, Text, DateTime, DECIMAL, UniqueConstraint
 from sqlalchemy import LargeBinary
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
@@ -31,6 +31,15 @@ class OrganisationORM(Base):
     tax_id: Mapped[str | None] = mapped_column(String, nullable=True)
     billing_address: Mapped[dict] = mapped_column(JSON, default=dict)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Public employer brand page. Kept on the organisation so every existing
+    # read (public profile, applicant detail, exports) can surface it without a
+    # second table.
+    tagline: Mapped[str] = mapped_column(String, default="")
+    website: Mapped[str] = mapped_column(String, default="")
+    brand_color: Mapped[str] = mapped_column(String, default="")
+    cover_url: Mapped[str] = mapped_column(String, default="")
+    culture: Mapped[str] = mapped_column(Text, default="")
+    benefits: Mapped[list] = mapped_column(JSON, default=list)
 
 
 class PlacementORM(Base):
@@ -211,6 +220,17 @@ class StudentProfileORM(Base):
     talent_search_opt_in: Mapped[bool] = mapped_column(Boolean, default=False)
     skills_confidence: Mapped[dict] = mapped_column(JSON, default=dict)
     skills_source: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Populated by resume import and editable on the skills profile. Optional
+    # because profiles created before this feature keep working unchanged.
+    headline: Mapped[str] = mapped_column(String, default="")
+    bio: Mapped[str] = mapped_column(Text, default="")
+    github_url: Mapped[str] = mapped_column(String, default="")
+    linkedin_url: Mapped[str] = mapped_column(String, default="")
+    portfolio_url: Mapped[str] = mapped_column(String, default="")
+    # Skills with a passed assessment, as [{skill, score, awarded_at}]. Kept
+    # denormalised so talent search and applicant detail can show evidence
+    # without joining the attempt table on every render.
+    verified_skills: Mapped[list] = mapped_column(JSON, default=list)
 
 
 class ApplicationPackORM(Base):
@@ -601,3 +621,105 @@ class ApplicationEventORM(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     actor_id: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[str] = mapped_column(String, default="", index=True)
+
+
+class ResumeParseORM(Base):
+    """The last parsed version of a student's CV.
+
+    The uploaded file itself still lives in ``resumes``. This row keeps the
+    extracted structure so the import screen survives a reload without
+    re-running the parser (or re-spending a model call if one is wired in).
+    """
+
+    __tablename__ = "resume_parses"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    filename: Mapped[str] = mapped_column(String, default="")
+    content_type: Mapped[str] = mapped_column(String, default="")
+    parsed: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[str] = mapped_column(String, default="")
+
+
+class AssessmentAttemptORM(Base):
+    __tablename__ = "assessment_attempts"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    skill: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    score: Mapped[int] = mapped_column(Integer, default=0)
+    correct: Mapped[int] = mapped_column(Integer, default=0)
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    answers: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[str] = mapped_column(String, default="", index=True)
+
+
+class ScorecardORM(Base):
+    """Structured interview feedback, one row per reviewer per application."""
+
+    __tablename__ = "scorecards"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    org_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    application_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    application_type: Mapped[str] = mapped_column(String, default="internship")
+    reviewer_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    criteria: Mapped[list] = mapped_column(JSON, default=list)
+    overall: Mapped[float] = mapped_column(Float, default=0.0)
+    recommendation: Mapped[str] = mapped_column(String, default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[str] = mapped_column(String, default="")
+
+
+class OfferORM(Base):
+    __tablename__ = "offers"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    org_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    application_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    application_type: Mapped[str] = mapped_column(String, default="internship")
+    user_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    role_title: Mapped[str] = mapped_column(String, default="")
+    salary: Mapped[str] = mapped_column(String, default="")
+    start_date: Mapped[str] = mapped_column(String, default="")
+    expires_at: Mapped[str] = mapped_column(String, default="")
+    status: Mapped[str] = mapped_column(String, default="sent", index=True)
+    message: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[str] = mapped_column(String, default="")
+    updated_at: Mapped[str] = mapped_column(String, default="")
+
+
+class TalentPoolORM(Base):
+    __tablename__ = "talent_pools"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    org_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String, default="")
+    created_at: Mapped[str] = mapped_column(String, default="")
+
+
+class TalentPoolMemberORM(Base):
+    __tablename__ = "talent_pool_members"
+
+    pool_id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, primary_key=True)
+    added_at: Mapped[str] = mapped_column(String, default="")
+
+
+class ReferralORM(Base):
+    __tablename__ = "referrals"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    code: Mapped[str] = mapped_column(String, index=True, unique=True, default="")
+    org_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    referrer_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    candidate_name: Mapped[str] = mapped_column(String, default="")
+    candidate_email: Mapped[str] = mapped_column(String, default="")
+    opportunity_title: Mapped[str] = mapped_column(String, default="")
+    opportunity_type: Mapped[str] = mapped_column(String, default="internship")
+    note: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String, default="invited", index=True)
+    created_at: Mapped[str] = mapped_column(String, default="")
+    updated_at: Mapped[str] = mapped_column(String, default="")

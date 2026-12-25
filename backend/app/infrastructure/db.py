@@ -129,11 +129,32 @@ def ensure_schema() -> None:
             "owner_id": "VARCHAR",
             "created_at": "VARCHAR DEFAULT ''",
             "is_active": "BOOLEAN DEFAULT TRUE",
+            "tagline": "VARCHAR DEFAULT ''",
+            "website": "VARCHAR DEFAULT ''",
+            "brand_color": "VARCHAR DEFAULT ''",
+            "cover_url": "VARCHAR DEFAULT ''",
+            "culture": "TEXT DEFAULT ''",
+            "benefits": "JSON",
         }
         statements.extend(
             f"ALTER TABLE organisations ADD COLUMN {name} {definition}"
             for name, definition in org_additions.items()
             if name not in org_columns
+        )
+    if "student_profiles" in inspector.get_table_names():
+        profile_columns = {c["name"] for c in inspector.get_columns("student_profiles")}
+        profile_additions = {
+            "verified_skills": "JSON",
+            "headline": "VARCHAR DEFAULT ''",
+            "bio": "TEXT DEFAULT ''",
+            "github_url": "VARCHAR DEFAULT ''",
+            "linkedin_url": "VARCHAR DEFAULT ''",
+            "portfolio_url": "VARCHAR DEFAULT ''",
+        }
+        statements.extend(
+            f"ALTER TABLE student_profiles ADD COLUMN {name} {definition}"
+            for name, definition in profile_additions.items()
+            if name not in profile_columns
         )
     if "subscriptions" in inspector.get_table_names():
         sub_columns = {c["name"] for c in inspector.get_columns("subscriptions")}
