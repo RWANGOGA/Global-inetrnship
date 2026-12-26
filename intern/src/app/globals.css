@@ -641,7 +641,10 @@ rhythm survives descenders and longer labels. */
 #app{display:none}
 #app.on{display:grid;grid-template-columns:236px 1fr;min-height:100vh;background:#FFFFFF}
 
-.side{background:var(--white);border-right:1px solid var(--rule);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding-top:16px;padding-bottom:var(--safe-bottom);padding-left:var(--safe-left);z-index:50}
+/* The sidebar scrolls on its own when a role has many links (the admin has
+   23 views). Without overflow-y the footer with install/sign-out was pushed
+   below the viewport and could not be reached while the column stayed fixed. */
+.side{background:var(--white);border-right:1px solid var(--rule);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;padding-top:16px;padding-bottom:var(--safe-bottom);padding-left:var(--safe-left);z-index:50}
 /* The dashboard sidebar markup is rendered twice: once in the fixed desktop
    .side and once inside the mobile .sidedrawer sheet. These rules therefore
    match both scopes so the drawer is a real copy of the sidebar instead of
@@ -661,7 +664,7 @@ rhythm survives descenders and longer labels. */
 .sitem .cnt{font-family:var(--mono);font-size:9px;padding:1px 5px;border:1px solid currentColor;border-radius:var(--r-pill);opacity:.6}
 .snav-badge{justify-self:end;min-width:18px;padding:1px 5px;border-radius:var(--r-pill);background:var(--blue);color:#fff;font-family:var(--mono);font-size:9px;font-weight:600;text-align:center}
 .sitem.on .snav-badge{background:#fff;color:var(--blue)}
-.side .sfoot,.sidedrawer .sfoot{margin-top:auto;border-top:1px solid var(--rule);padding:10px}
+.side .sfoot,.sidedrawer .sfoot{margin-top:auto;flex:0 0 auto;border-top:1px solid var(--rule);padding:10px}
 .slink{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:11.5px;color:var(--muted)}
 .slink:hover{color:var(--ink)}
 

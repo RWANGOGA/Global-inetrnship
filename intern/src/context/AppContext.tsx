@@ -654,6 +654,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // View ids can contain hyphens (action-logs, talent-search), so join
       // everything after the role instead of reading only the third segment.
       const d = (parts.slice(2).join("-") as DashboardView) || "overview";
+      // A signed-in account can never open another role's dashboard shell.
+      // Checking here (not only after the route changes) stops a hand-edited
+      // hash from swapping the UI to another role before the guard effect runs.
+      const accountRole = session ? mapApiRole(session.role) : null;
+      if (accountRole && r !== accountRole) {
+        setRole(accountRole);
+        setDash("overview");
+        setPortal(accountRole === "jobseeker" ? "jobs" : "internships");
+        setRoute("dashboard");
+        if (typeof window !== "undefined") {
+          window.history.replaceState(
+            null,
+            "",
+            `#dashboard-${accountRole}-overview`
+          );
+        }
+        return;
+      }
       setRole(r);
       setDash(d);
       setPortal(r === "jobseeker" ? "jobs" : "internships");
@@ -669,7 +687,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } else {
       setRoute(raw);
     }
-  }, []);
+  }, [session]);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -693,8 +711,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setCatalogStatus("error");
       return;
     }
+    // The filter tabs show title-case labels ("Gig", "Entry-level") while the
+    // API enum is lowercase snake_case ("gig", "entry_level"). Sending the raw
+    // label silently filtered every tab to zero results.
+    const opportunityType =
+      opportunityFilter === "All"
+        ? undefined
+        : opportunityFilter.toLowerCase().replace(/-/g, "_");
     let cancelled = false;
-    fetchCatalog(opportunityFilter === "All" ? undefined : opportunityFilter)
+    fetchCatalog(opportunityType)
       .then(({ placements: fromApi, orgs: apiOrgs }) => {
         if (cancelled) return;
         setPlacements(fromApi);
