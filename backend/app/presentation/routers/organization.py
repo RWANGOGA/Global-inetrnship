@@ -1020,8 +1020,10 @@ def search_student_profiles(
         query = query.filter(StudentProfileORM.university.ilike(f"%{filters.university}%"))
     
     if filters.location:
-        # Filter by user location (org location or student location)
-        query = query.filter(UserORM.loc.ilike(f"%{filters.location}%"))
+        # Candidate profiles do not carry a location field yet (UserORM has no
+        # location column), so no candidate can match a location filter. Treat
+        # it as an empty result set instead of raising AttributeError.
+        return []
     
     query = query.offset(filters.offset).limit(filters.limit)
     
@@ -1061,15 +1063,11 @@ def get_talent_search_locations(
     """Get unique locations from students who opted into talent search."""
     _require_employer(current_user)
     
-    locations = (
-        session.query(UserORM.loc)
-        .join(StudentProfileORM, UserORM.id == StudentProfileORM.user_id)
-        .filter(StudentProfileORM.talent_search_opt_in == True)
-        .filter(UserORM.loc != "")
-        .distinct()
-        .all()
-    )
-    return sorted([l[0] for l in locations if l[0]])
+    # Student profiles (and user accounts) do not store a location yet, so
+    # there are no candidate locations to list. Return an empty list until a
+    # location field exists; querying UserORM.loc crashed with AttributeError
+    # and broke the whole talent-search filter row.
+    return []
 
 
 @router.get("/talent-search/universities", response_model=list[str])
